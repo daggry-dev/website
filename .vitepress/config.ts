@@ -1,6 +1,6 @@
 import { defineConfig } from 'vitepress'
 
-// GitHub Pages serves the site under /website/; the cluster image serves it at /.
+// GitHub Pages serves the site under /website/; another host serves it at /.
 const base = process.env.SITE_BASE ?? '/'
 
 export default defineConfig({
@@ -36,14 +36,17 @@ export default defineConfig({
           { text: '7. How it works', link: '/guide/how-it-works' },
         ] },
         { text: 'How-to', items: [
+          { text: 'Install Daggry', link: '/guide/how-to/deploy' },
+          { text: 'Set up a tenant', link: '/guide/how-to/set-up-a-tenant' },
+          { text: 'Set up a project', link: '/guide/how-to/set-up-a-project' },
+          { text: 'Write a workflow', link: '/guide/how-to/write-a-workflow' },
+          { text: 'Add a validator', link: '/guide/how-to/add-a-validator' },
+          { text: 'Add a check', link: '/guide/how-to/add-a-check' },
+          { text: 'Ask a person to approve', link: '/guide/how-to/add-an-approver' },
+          { text: 'When work does not pass', link: '/guide/how-to/rework-and-attempts' },
+          { text: 'Share across projects', link: '/guide/how-to/use-a-catalog' },
           { text: 'From issue to merged pull request', link: '/guide/how-to/issue-to-pr' },
           { text: 'Send the team on a mission', link: '/guide/how-to/autonomy' },
-          { text: 'Install Daggry', link: '/guide/how-to/deploy' },
-          { text: 'Set up a project', link: '/guide/how-to/set-up-a-project' },
-          { text: 'Set up a tenant', link: '/guide/how-to/set-up-a-tenant' },
-          { text: 'Write a workflow', link: '/guide/how-to/write-a-workflow' },
-          { text: 'Add a loop', link: '/guide/how-to/add-a-loop' },
-          { text: 'Add a validator', link: '/guide/how-to/add-a-validator' },
           { text: 'Verify a run', link: '/guide/how-to/verify-a-run' },
           { text: 'Workflow examples', link: '/guide/how-to/workflow-patterns' },
         ] },
@@ -56,17 +59,21 @@ export default defineConfig({
       '/reference/': [
         { text: 'Overview', items: [
           { text: 'Reference', link: '/reference/' },
+          { text: 'The evidence trail', link: '/reference/evidence-trail' },
         ] },
         { text: 'What you write', items: [
           { text: 'Workflow file', link: '/reference/workflow-schema' },
           { text: 'Workflow rules', link: '/reference/workflow-rules' },
+          { text: 'References', link: '/reference/names' },
           { text: 'Project config', link: '/reference/project-config' },
+          { text: 'Catalog', link: '/reference/catalog' },
           { text: 'Tenant config', link: '/reference/tenant-config' },
+          { text: 'What Daggry ships', link: '/reference/platform' },
         ] },
         { text: 'Rules', items: [
+          { text: 'Approvals', link: '/reference/approvals' },
           { text: 'Validators', link: '/reference/validators' },
           { text: 'Judges', link: '/reference/judges' },
-          { text: 'Gate expressions', link: '/reference/gates' },
           { text: 'Protected paths', link: '/reference/protected-paths' },
           { text: 'Comments and approvals', link: '/reference/conversation' },
         ] },

@@ -10,9 +10,9 @@ Everything in Daggry leads to one thing: an evidence trail you can verify.
 
 <ModelOverview />
 
-The diagram reads in order. The tenant config defines personas, validators and the workflows on offer. The project config adds the project's own validators, areas and personas. A run follows one workflow on one workspace. Every step seals records, the records form the evidence trail, and `daggry verify` checks the trail on your own machine.
+The diagram reads in order. The workflow says how the work is wired. The project config says what the workflow's names mean in one repository: its specialists, validators and approvers. The tenant config says who the people are, what starts a run and what is allowed. A run follows one workflow on one workspace. Every step seals records, the records form the evidence trail, and `daggry verify` checks the trail on your own machine.
 
-You write the first three files, and Daggry writes the trail. All four formats are published, so your own tools can read them. See [Formats and versioning](/reference/open-formats).
+You write the workflow, the project config and the tenant config, and can share a catalog. Daggry writes the trail. All five formats are published, so your own tools can read them. See [Formats and versioning](/reference/open-formats). For which setting goes in which file, see [Configure Daggry](/guide/configure).
 
 ## A run from start to finish
 
@@ -22,13 +22,13 @@ An agent makes mistakes, and a mistake can damage whatever the agent can reach. 
 
 A run goes through five stages. The diagram numbers them, and the list names what each stage seals.
 
-1. **Work comes in.** You label an issue, and a trigger in the tenant config starts the workflow for that label. The issue is the objective of the run: what it is asked to do. A schedule or the CLI can start a run too, with an objective of its own. The control plane seals a run lock, which pins the validators, the judges, the personas and the workflow, and it seals the work item.
-2. **The conductor picks the next step.** It reads the order from the workflow and the limits from the tenant config, and starts a runner for the job. It holds no key and seals nothing.
-3. **The runner does the work.** It runs a step as a script, or with an agent: the persona the step names, on that persona's engine. The persona gets its standing instructions, the objective and the sealed outputs of earlier steps. What the runner sends back is only a claim.
-4. **The control plane checks and seals.** It checks the claim and seals a change, which carries the persona and the digest of its instructions. At a `verify` step, your validators measure the work on a clean copy and the judges decide. The control plane seals one measurement for each validator and one verdict for each judge.
-5. **The result goes out.** An `effect` step delivers the result to the forge, for example by opening a pull request, and the control plane seals a record of the delivery.
+1. **Work comes in.** You label an issue, and a trigger in the tenant config starts the workflow for that label. The issue is the objective of the run: what it is asked to do. A schedule or the CLI can start a run too, with an objective of its own. The control plane seals a run lock, which pins the workflow, every name the workflow uses and the groups of people with their members, and it seals the work item.
+2. **The conductor picks the next step.** A step can run when what it needs exists, so the order follows from the workflow. The conductor takes that order and the limits from the tenant config, and starts a runner for the job. It holds no key and seals nothing.
+3. **The runner does the work.** A command step runs a script. An agent step runs the specialist the step names, on that specialist's engine. The specialist gets its standing instructions, the objective and the evidence trail so far: every record of the run, not a chat history. What the runner sends back is only a claim.
+4. **The control plane checks and seals.** It checks the claim and seals a change, which carries the specialist and the digest of its folder. When a step hands in its work, the validators in its `approvals` measure it on a clean copy and the judges decide. The control plane seals a measurement for each validator and a verdict for each decision. Work that does not pass goes back to the step that made it, with the findings.
+5. **The result goes out.** An effect step delivers the result to the forge, for software a git host. One opens a draft pull request, and another merges it after its approvals pass. An effect runs in the control plane, which seals a record of the delivery.
 
-A step that needs you releases its runner and asks you in a comment on the issue or the pull request. You answer in your own words. The control plane seals a clear yes as an approval and anything else as input, each against the digest of what you saw, and the job continues in a new runner. If a runner stops responding, Daggry starts a new one from the last sealed change.
+A step can list a person among what must pass. The run then releases its runner and asks in a comment on the issue or the pull request, after the code listed before the person has passed. You answer in your own words. The control plane seals a clear yes as an approval and anything else as input, each against the digest of what you saw, and the job continues in a new runner. The next draft names your reply as one of its parents, so the trail shows which words led to which version. If a runner stops responding, Daggry starts a new one from the last sealed change.
 
 For the seven modules and what each one holds, see [The modules and where they run](/guide/concepts/modules).
 
@@ -39,9 +39,9 @@ Four rules make a pass worth something.
 - **A claim is not a record.** What an agent says it did counts for nothing until a validator has measured it and a judge has decided on it.
 - **Only the control plane signs.** The signing key never enters a runner, so no agent can sign a record.
 - **Each record is linked to the one before.** A record carries a digest, a short code computed from every byte. Change one byte, and `daggry verify` shows where.
-- **An agent cannot change the rules.** Its validators, its instructions and its limits are protected paths.
+- **An agent cannot change the rules.** Its validators, its specialist's folder and its limits are protected.
 
-For the details and the limits, see [Why you can trust a run](/guide/concepts/trust) and [What an agent cannot change](/guide/concepts/protection).
+For the details and the limits, see [Why you can trust a run](/guide/concepts/trust) and [What an agent cannot change](/guide/concepts/protection). For what the trail holds and how its records point at each other, see [The evidence trail](/reference/evidence-trail).
 
 ## Where to go from here
 

@@ -3,42 +3,42 @@ import DgGrid from './DgGrid.vue'
 const cols = [
   {
     "who": "level 1",
-    "t": "You approve the plan and the merge",
+    "t": "A person on the plan and the merge",
     "tone": "warm",
     "items": [
-      "a checkpoint on the plan",
-      "a checkpoint on the pull request",
-      "merge-pr after your yes"
+      "architect: approvals: [\"product_owner\"]",
+      "merge: approvals: [\"maintainer\"]",
+      "the merge waits for a yes"
     ],
-    "chip": "two decisions are yours"
+    "chip": "issue_to_pr"
   },
   {
     "who": "level 2",
-    "t": "You approve the plan only",
+    "t": "A person only when a threshold is missed",
     "tone": "cool",
     "items": [
-      "a checkpoint on the plan",
-      "merge-pr with auto_when",
-      "waits for you when the gate does not hold"
+      "no_migrations: { outside: [migrations], else: dba }",
+      "it holds: nobody is asked",
+      "it is missed: dba is asked"
     ],
-    "chip": "code decides the merge"
+    "chip": "a threshold with else"
   },
   {
     "who": "level 3",
-    "t": "No person below a threshold",
+    "t": "No person",
     "tone": "rose",
     "items": [
-      "a schedule starts the run",
-      "open-pr, then merge-pr with auto_when",
-      "a small, safe change merges itself"
+      "write: approvals: [\"docs_ok\", \"small_docs\"]",
+      "open and publish list no approvals",
+      "a change that is not small does not pass"
     ],
-    "chip": "code decides, the trail says why"
+    "chip": "fix_docs"
   }
 ]
 </script>
 
 <template>
   <DgGrid :cols="cols">
-    Three levels of autonomy. At level 1 you approve the plan and the merge. At level 2 you approve the plan, and a gate over sealed facts decides the merge, with a person as the fallback. At level 3 a scheduled run needs no person as long as the change stays under a threshold that code checks. At every level the tenant can still require a person, and every decision made without one is sealed with the facts that allowed it.
+    Three levels of autonomy, each as the approvals a workflow lists. At level 1, in issue_to_pr, the step that makes the plan lists the approver product_owner and the merge lists the approver maintainer, so a person says yes to both. At level 2, a step lists the threshold no_migrations, which names the approver dba in else: nobody is asked while the change stays outside the area migrations, and the database administrators are asked when it does not. At level 3, in fix_docs, the step that writes lists a check and a threshold and no approver, and the two effect steps list nothing: no person is asked, and a change that is not small does not pass. At every level the tenant can still require a person, and every threshold seals an observation with the facts it read.
   </DgGrid>
 </template>

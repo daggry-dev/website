@@ -6,7 +6,7 @@ The envelope is the one JSON shape every sealed record has. Whatever a step prod
 
 On this page an artifact is one sealed record, and the log or the chain is the evidence trail. A verifier that follows the rules on this page can check any trail, whoever produced it. For what an implementation must do, see [Conformance and module contracts](/reference/conformance).
 
-The hand-written values on this page are illustrative. The test vector in [Worked example](#worked-example-recompute-a-digest-and-a-link) is copied from the published test vector.
+The hand-written values on this page are illustrative. The test vector in [Worked example](#worked-example-recompute-a-digest-and-a-link) is the test vector for the chain. It is published on this page.
 
 ## Download
 
@@ -14,12 +14,12 @@ The envelope has a published JSON Schema (draft 2020-12): [evidence-envelope-v1.
 
 ## Fields
 
-An agent writes a draft that holds only `kind`, `id` and `body`. Code adds every other field when it seals the artifact.
+A runner hands in a draft that holds only `kind`, `id` and `body`. Code adds every other field when it seals the artifact.
 
 | Field | Type | Required | Set by | In the digest | Constraints |
 |---|---|---|---|---|---|
 | `format` | string | yes | seal | yes | Always `evidence/envelope@1`. |
-| `kind` | string | yes | draft | yes | `<namespace>/<name>@<major>`. Pattern `^[^/@]+/[^/@]+@[0-9]+$`. |
+| `kind` | string | yes | draft | yes | `<namespace>/<name>@<version>`. Pattern `^[^/@]+/[^/@]+@[0-9]+$`. |
 | `id` | string | yes | draft | yes | Any string. |
 | `body` | any JSON value | yes | draft | yes | Validated against the kind's schema before sealing. See [Artifact kinds](/reference/kinds). |
 | `parents` | array of digests | yes | seal | yes | Each a 64-digit lowercase hex digest. Can be empty. |
@@ -36,11 +36,11 @@ All hex in the format is lowercase and of exact length. Uppercase hex and wrong 
 
 ### Format and kind
 
-`format` names the envelope version, and `kind` names the schema of `body`. Both follow the rules in [Versioning](/reference/open-formats#versioning): a reader refuses a missing or malformed value and a major it does not know. The kinds and their bodies are in [Artifact kinds](/reference/kinds).
+`format` names the envelope version, and `kind` names the schema of `body`. Both follow the rules in [Versioning](/reference/open-formats#versioning): a reader refuses a missing or malformed value and a version it does not know. The kinds and their bodies are in [Artifact kinds](/reference/kinds).
 
 ### Parents and prev
 
-`parents` names artifacts by digest: the artifacts this one builds on. It is the artifact lineage. It is not the same as `prev`, which is the position of an entry in the tenant's chain. See [Chain link](#chain-link).
+`parents` names artifacts by digest: the artifacts this one builds on. It is the artifact lineage. Code fills it when it seals, and the order is kept. It is not the same as `prev`, which is the position of an entry in the tenant's chain. See [Chain link](#chain-link). For which kind names which, see [What points at what](/reference/evidence-trail#what-points-at-what).
 
 ## Meta
 
@@ -65,21 +65,25 @@ The control plane stamps the `daggry/*` keys from its own state. It never takes 
 | `daggry/tenant` | string, the tenant id | every artifact |
 | `daggry/run` | string, the run id | every artifact |
 | `daggry/job` | string, the job id | an artifact sealed for a job |
-| `daggry/attempt` | integer, 1 or more | an artifact sealed for an attempt |
-| `daggry/step` | string, the step id | an artifact sealed in a step |
-| `daggry/persona` | string, the name of the step's persona | an artifact sealed in an `agent` step |
-| `daggry/persona_digest` | string, the digest of that persona's instructions | an artifact sealed in an `agent` step |
+| `daggry/attempt` | integer, 1 or more: which try of the job this is | an artifact sealed while a runner works on a job |
+| `daggry/step` | string, the step name | an artifact sealed in a step |
+| `daggry/specialist` | string, the name of the step's specialist | an artifact an agent step sealed |
+| `daggry/specialist_digest` | string, the digest of that specialist's whole folder | an artifact an agent step sealed |
 
 The table lists which kinds carry which keys.
 
 | Kinds | Keys |
 |---|---|
 | `run-lock`, `work-item` | tenant, run |
-| `plan`, `measurement`, `change`, `observation`, `verdict` | tenant, run, job, attempt, step |
-| Any of those five, when an `agent` step seals it | Also persona and persona_digest. |
-| `approval` | tenant, run, job, step. No `daggry/attempt`, because a human step holds no attempt. |
+| `spec`, `plan`, `change`, a body of an extension kind, `measurement`, `verdict` | tenant, run, job, attempt, step |
+| Any of those, when an agent step sealed it | Also specialist and specialist_digest. |
+| An `approval`, and an `input` sealed while a step waits for a person | tenant, run, job, step. No `daggry/attempt`, because no runner works during the wait. |
+| Any other `input`, and a `spec` a person hands in as a run input | tenant, run |
+| `observation` | tenant, run, and the job, the attempt and the step it happened in, where there is one. An effect runs in the control plane, so the `observation` of an effect step carries the step and no attempt. |
 
-The two persona keys say who did the work: which persona, and which version of its instructions. The same name and digest are pinned in the [run lock](/reference/kinds#daggry-run-lock-1). Trace ids and a retention class are not stamped.
+`daggry/attempt` counts the tries of a job by a runner: a new runner that takes over after a crash is a retry of the job, and the number goes up. It does not count the attempts of a step, which `attempts` in a workflow bounds. To tell the tries of a step apart, read the ids of the versions it sealed: `change-2`, `change-3`. See [Bounds](/reference/workflow-rules#bounds).
+
+The two specialist keys say who did the work: which specialist, and which version of its folder, with its instructions and skills. The same name and digest are pinned in the [run lock](/reference/kinds#daggry-run-lock-1). Trace ids and a retention class are not stamped.
 
 ## Canonical JSON
 
@@ -143,8 +147,10 @@ An artifact sits in two chains. The table names each one.
 
 | Chain | Made of | Answers |
 |---|---|---|
-| Lineage | `parents`: a verdict names the records its judge was given, the measurement names the change, and the change names the plan. | What did this record build on? |
+| Lineage | `parents`: a verdict names the version it judges and the measurements, a measurement names the version it measured, and a change names the plan and the change before it. | What did this record build on? |
 | Log | `prev` and the link of each entry. | Has anything been changed, reordered or removed? |
+
+For both orders with a diagram of the lineage, see [The evidence trail](/reference/evidence-trail#two-orders-time-and-lineage).
 
 <ChainDiagram />
 
@@ -181,7 +187,7 @@ A log entry holds the previous link and one sealed artifact. This block is the s
       "daggry/run": "<run id>",
       "daggry/job": "<job id>",
       "daggry/attempt": 1,
-      "daggry/step": "<step id>"
+      "daggry/step": "<step name>"
     },
     "digest": "<digest>",
     "signature": "<signature>"
@@ -196,11 +202,19 @@ The table explains the placeholders.
 | `<link of the entry before, or the genesis digest>` | 64 lowercase hex digits. |
 | `<version id>` | The version of the workspace the measurement is of. In a git workspace it is a commit. |
 | `<unix milliseconds, a number>` | An integer, not a string. |
-| `<tenant id>`, `<run id>`, `<job id>`, `<step id>` | Ids the control plane stamps. |
+| `<tenant id>`, `<run id>`, `<job id>`, `<step name>` | The ids and the step name that the control plane stamps. |
 
 ## Verification errors
 
-`daggry verify` recomputes, for each entry and in this order, the link, the digest and the signature. It stops at the first failure. It then fetches every referenced blob and hashes it again. For the command, see [CLI](/reference/cli). For the task, see [Verify a run](/guide/how-to/verify-a-run).
+`daggry verify` works in five steps, and stops at the first mismatch.
+
+1. **Fetch.** It fetches every record of your tenant and the public half of each signing key.
+2. **Walk the chain.** For each record, in order, it recomputes the link from `prev`, the digest from the content, and checks the signature. It stops at the first mismatch.
+3. **Check the stored files.** It hashes each stored file that a record points at, such as the workflow of a run.
+4. **Walk the lineage.** It checks that every digest in `parents` names a record sealed earlier in the trail.
+5. **Check who approved.** For each approval, it checks that the author is a member of the group the approval names, as the run lock of the same run pinned it. For an approval that names no group, such as an unfreeze grant, it checks that the author is a member of a group the run pinned.
+
+See [How daggry verify walks the trail](/reference/evidence-trail#how-daggry-verify-walks-the-trail). For the command, see [CLI](/reference/cli). For the task, see [Verify a run](/guide/how-to/verify-a-run). The table lists the messages.
 
 | Error | Meaning |
 |---|---|
@@ -210,6 +224,8 @@ The table explains the placeholders.
 | `entry <i>: signature does not verify` | The signature is wrong for this link and key. The entry was not sealed by the control plane's key. |
 | `entry <i>: <canonicalisation failure>` | A field cannot be written as canonical JSON. |
 | `blob <digest> does not hash to its digest` | A referenced blob changed: a stored file that the log references. |
+| `entry <i>: parent <digest> is not an earlier entry` | A record names a parent that the trail does not hold before it. |
+| `entry <i>: approval by <author>, who is not in a group the run pinned` | An approval whose author is not a member of the group the approval names, as the run lock of the same run pinned it. For an approval that names no group, such as an unfreeze grant: the author is not a member of a group the run pinned. |
 
 `<i>` is the position of the entry in the chain, counted from 0.
 
@@ -219,13 +235,13 @@ The table lists the error text for the `meta`, number and format rules.
 |---|---|
 | `meta key "<key>" is not <namespace>/<key>` | A key without the one-slash form. |
 | `meta takes <n> canonical bytes, over the cap of 4096` | The map is too large. |
-| `meta value under "<key>" is not a scalar (a string, a number or a boolean)` | A null, object or array value. |
+| `meta value under "<key>" is not a scalar (a string, an integer or a boolean)` | A null, object or array value. |
 | `number 1.5 is not an integer, so it has no canonical form` | A non-integer number. |
-| `format "evidence/envelope@2" is a newer major than evidence/envelope@1 and unknown` | An unknown format major. |
+| `format "evidence/envelope@2" is a newer major than evidence/envelope@1 and unknown` | An unknown format version. |
 
 ## Worked example: recompute a digest and a link
 
-This example uses the published test vector: a two-entry chain. The signing key is a deterministic test key (32 bytes, each `07`). It is published for implementers and is for tests only. It is not a key of any factory and signs nothing real.
+This example uses the test vector on this page: a two-entry chain. The signing key is a deterministic test key (32 bytes, each `07`). It is published for implementers and is for tests only. It is not a key of any factory and signs nothing real.
 
 The bodies are not valid `measurement` bodies. They show the envelope only, where `body` accepts any JSON value. `acme/source` is a test `meta` key, not a key Daggry stamps.
 
@@ -372,7 +388,7 @@ link 2   3a77b48ce8bbf8438cb83e1ec3ec53072b7f16a17ac1f17aa9dd649bfc04bd3e
       "type": "string"
     },
     "meta": {
-      "description": "Stamped by code at seal time; part of the digest. Absent when empty. Its canonical JSON is at most 4096 bytes. A value is a string, a number or a boolean.",
+      "description": "Stamped by code at seal time; part of the digest. Absent when empty. Its canonical JSON is at most 4096 bytes. A value is a string, an integer or a boolean.",
       "type": "object",
       "minProperties": 1,
       "additionalProperties": {

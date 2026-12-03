@@ -43,7 +43,7 @@
       "enum": [
         "approver",
         "writer",
-        "persona",
+        "specialist",
         "code"
       ],
       "x-fact-class": "derived"
@@ -60,6 +60,12 @@
         "comment"
       ],
       "x-fact-class": "derived"
+    },
+    "channel": {
+      "type": "string",
+      "minLength": 1,
+      "x-fact-class": "derived",
+      "description": "The channel the reply came through, such as github-issue or cli."
     }
   }
 }

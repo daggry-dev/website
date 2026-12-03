@@ -12,7 +12,7 @@ const rows = [
     "note": "Always protected."
   },
   {
-    "code": "scripts/review.sh",
+    "code": "scripts/review-handbook.sh",
     "chips": [
       {
         "t": "never",
@@ -32,14 +32,14 @@ const rows = [
     "note": "The project lists it in protect.paths."
   },
   {
-    "code": "checks/leave-policy.sh",
+    "code": "tests/leave-policy.sh",
     "chips": [
       {
         "t": "frozen",
         "tone": "no"
       }
     ],
-    "note": "A proof step sealed it. Only a person's unfreeze grant opens it, once."
+    "note": "An earlier step with freeze: [\"tests\"] wrote it. Only a person's unfreeze grant opens it, for the next attempt."
   },
   {
     "code": "README.md",
@@ -49,7 +49,7 @@ const rows = [
         "tone": "no"
       }
     ],
-    "note": "Outside the scope of the step. The change is put back and recorded."
+    "note": "In no area the specialist can write. The change is put back and recorded."
   },
   {
     "code": "handbook/leave.md",
@@ -60,13 +60,13 @@ const rows = [
         "tone": "ok"
       }
     ],
-    "note": "Inside the scope of the step and of the run."
+    "note": "In the area handbook, which the specialist can write and the tenant allows for the workspace."
   }
 ]
 </script>
 
 <template>
   <DgRows :rows="rows" left="a path in the workspace" right="can the step write it?">
-    Six paths in a workspace and whether a step with the scope <code>["handbook/**", "checks/**"]</code> can write each. The project config, a validator's script and a path in <code>protect.paths</code> are protected and never writable. A frozen proof is writable only after a person's unfreeze grant. A path outside the scope is put back and recorded. A path inside the scope is writable.
+    Six paths in a workspace and whether a step can write each. The step produces a change, and its specialist has <code>writes: [handbook, tests]</code>. The project config, a validator's script and a path in <code>protect.paths</code> are protected and never writable. A file that an earlier step froze in the area <code>tests</code> is writable only after a person's unfreeze grant, although the specialist can write that area. A path in no area the specialist can write is put back and recorded. A path in the area <code>handbook</code> is writable, because the specialist can write the area and the tenant allows it for the workspace.
   </DgRows>
 </template>

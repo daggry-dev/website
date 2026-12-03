@@ -1,16 +1,20 @@
 <script setup lang="ts">
-// A swimlane: who acts at each stage of the issue-to-merge flow, and what is sealed.
-const lanes = ['You', 'A persona', 'Code']
+// A swimlane: who acts at each step of the workflow issue_to_pr, and what is sealed.
+const lanes = ['You', 'A specialist', 'Code']
 const stages = [
   { lane: 0, t: 'Label the issue', d: 'The issue is the objective.', rec: 'run-lock, work-item' },
-  { lane: 1, t: 'planner writes the plan', d: 'Asks on the issue when unclear.', rec: 'plan, input' },
-  { lane: 0, t: 'Approve the plan', d: 'Or reply, and the planner revises.', rec: 'approval' },
-  { lane: 1, t: 'developer writes the proofs, then the work', d: 'Repeats on what still fails.', rec: 'change' },
-  { lane: 2, t: 'Validators measure, judges decide', d: 'On a clean copy.', rec: 'measurement, verdict' },
-  { lane: 2, t: 'Open the pull request', d: 'open-pr', rec: 'observation' },
-  { lane: 1, t: 'reviewer posts its findings', d: 'Advice, as review comments.', rec: 'input' },
-  { lane: 0, t: 'Review the pull request', d: 'A yes continues. Anything else goes back to the team.', rec: 'input, approval' },
-  { lane: 2, t: 'Update, re-check, merge', d: 'A failed merge goes back to the team too.', rec: 'observation' },
+  { lane: 1, t: 'pm: the product manager writes the spec', d: 'Writes it again when you reply.', rec: 'spec' },
+  { lane: 0, t: 'Approve the spec', d: 'product_owner: a yes, or a reply.', rec: 'input, approval' },
+  { lane: 1, t: 'architect: the software architect writes the plan', d: 'Asks when something is unclear.', rec: 'plan' },
+  { lane: 0, t: 'Approve the plan', d: 'product_owner: a yes, or a reply.', rec: 'input, approval' },
+  { lane: 1, t: 'test_writer: the test engineer writes a test for each criterion', d: 'The tests are frozen when the step passes.', rec: 'change' },
+  { lane: 2, t: 'fails_on_baseline@1 decides', d: 'Each new test fails on the baseline.', rec: 'measurement, verdict' },
+  { lane: 1, t: 'dev: the developer does the work', d: 'Tries again on what still fails.', rec: 'change' },
+  { lane: 2, t: 'devgate@3 and coverage@1 decide', d: 'On a clean copy, after every try.', rec: 'measurement, verdict' },
+  { lane: 2, t: 'open: a draft pull request', d: 'open_pull_request@1', rec: 'observation' },
+  { lane: 1, t: 'code_review: the code reviewer writes a review', d: 'Reads the spec, the plan and the change.', rec: 'review' },
+  { lane: 0, t: 'Approve the change', d: 'maintainer: a yes, or a reply that goes back to dev.', rec: 'input, approval' },
+  { lane: 2, t: 'merge: the pull request is merged', d: 'merge_pull_request@1', rec: 'observation' },
 ]
 </script>
 
@@ -31,11 +35,13 @@ const stages = [
       </div>
     </div>
     <figcaption class="cap">
-      The whole flow, from a labelled issue to a merged pull request, in three lanes. You label the issue, approve the
-      plan and review the pull request. Three personas work in turn: the planner writes the plan and asks when
-      something is unclear, the developer writes the proofs and the work, and the reviewer posts its findings. Code
-      measures and judges on a clean copy, opens the pull request and merges it once the branch is up to date and the
-      checks pass. Every stage seals records, named in the last column.
+      The whole flow of the workflow issue_to_pr, from a labelled issue to a merged pull request, in three lanes. You
+      label the issue, approve the spec and the plan as a product owner, and approve the change as a maintainer. Five
+      specialists work in turn: the product manager writes the spec, the software architect the plan, the test engineer
+      a test for each criterion, the developer the work and the code reviewer a review. Code decides on the tests and
+      on the work: fails_on_baseline@1 on the tests, then devgate@3 and coverage@1 on a clean copy after every try of
+      the developer. Two effects deliver: one opens a draft pull request, and one merges it after your yes. Every stage
+      seals records, named in the last column.
     </figcaption>
   </figure>
 </template>

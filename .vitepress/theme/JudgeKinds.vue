@@ -2,17 +2,17 @@
 import DgGrid from './DgGrid.vue'
 const cols = [
   {
-    "who": "every verify step has it",
+    "who": "follows validators listed side by side in approvals",
     "t": "Default judge",
     "tone": "cool",
-    "d": "Every measurement passes and the thresholds hold.",
+    "d": "Every measurement passes and the validator thresholds hold.",
     "chip": "vouched for by Daggry"
   },
   {
-    "who": "you name it",
-    "t": "Named judge",
+    "who": "you list it by name",
+    "t": "Shipped judge",
     "tone": "cool",
-    "d": "One fixed condition: coverage or no_regression.",
+    "d": "One fixed condition: coverage@1, no_regression@1 or fails_on_baseline@1.",
     "chip": "vouched for by Daggry"
   },
   {
@@ -20,7 +20,7 @@ const cols = [
     "t": "Custom judge",
     "tone": "warm",
     "d": "Your command decides, from the same trail.",
-    "chip": "read from the baseline"
+    "chip": "read from the baseline or a pinned catalog"
   },
   {
     "who": "a person approves it",
@@ -34,6 +34,6 @@ const cols = [
 
 <template>
   <DgGrid :cols="cols">
-    The four kinds of judge. The default judge runs in every verify step and decides that every measurement passes. A named judge adds one fixed condition, coverage or no_regression. A custom judge is your command. A rubric judge is a bounded model that judges one criterion under a rubric a person approved. All four are given the same evidence trail, and Daggry seals a verdict for each.
+    The four sorts of judge. The default judge seals one verdict for validators listed next to each other in a step's approvals, and decides that every measurement passes. A shipped judge adds one fixed condition: coverage@1, no_regression@1 or fails_on_baseline@1. A custom judge is your command. A rubric judge is a bounded model that judges one criterion under a rubric a person approved. All four are given the same evidence trail, and Daggry seals a verdict for each.
   </DgGrid>
 </template>

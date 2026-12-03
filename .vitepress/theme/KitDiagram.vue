@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import ScrollFrame from './ScrollFrame.vue'
 
-// The three files you write, in the fixed order. Each is 200 wide.
+// The files you write, in the fixed order. Each is 214 wide (FW). The catalog is optional.
+const FW = 214
 const files = [
   { x: 20, t: 'Workflow', d: 'the steps of the work' },
-  { x: 240, t: 'Project config', d: 'how to check one project' },
-  { x: 460, t: 'Tenant config', d: 'how your factory works' },
+  { x: 249, t: 'Project config', d: 'what the names mean in a project' },
+  { x: 478, t: 'Catalog', d: 'what several projects share' },
+  { x: 707, t: 'Tenant config', d: 'people, triggers and limits' },
 ]
 
 // The parts in the order work passes through them. x and w are the slot; the
@@ -23,23 +25,22 @@ const parts = [
 <template>
   <figure class="dgm">
     <ScrollFrame label="Factory kit diagram">
-    <svg viewBox="0 0 960 440" role="img" aria-label="The factory kit. On top, the three files you write: workflow, project config and tenant config. In the middle, seven modules in a row, each in a slot you can refill: work comes in from the forge, the conductor picks the next step and starts a runner, the runner does the work on an engine, validators measure the work as code, the control plane holds the keys, signs the result and keeps it in the store, and the checked result goes out to the forge. Below, the evidence trail, which Daggry writes.">
+    <svg viewBox="0 0 960 440" role="img" aria-label="The factory kit. On top, the files you write: workflow, project config, catalog and tenant config. The modules read these files, and an agent can change none of them. In the middle, seven modules in a row, each in a slot you can refill: work comes in from the forge, the conductor picks the next step and starts a runner, the runner does the work on an engine, validators measure the work as code, the control plane holds the keys, signs the result and keeps it in the store, and the checked result goes out to the forge. Below, the evidence trail, which Daggry writes.">
       <defs>
         <marker id="kit-ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="arrow"/></marker>
         <marker id="kit-ah-hot" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="arrow hot"/></marker>
       </defs>
 
-      <!-- the three files you write -->
-      <text x="20" y="26" class="md">You write three files</text>
+      <!-- the files you write -->
+      <text x="20" y="26" class="md">You write these files</text>
+      <text x="921" y="26" text-anchor="end" class="sm">The modules read them. An agent can change none of them.</text>
       <g v-for="f in files" :key="f.t">
-        <path :d="`M${f.x + 10} 40H${f.x + 184}L${f.x + 200} 56V86a10 10 0 0 1-10 10H${f.x + 10}a10 10 0 0 1-10-10V50a10 10 0 0 1 10-10z`" class="cool"/>
-        <path :d="`M${f.x + 184} 40V56H${f.x + 200}`" class="fold"/>
+        <path :d="`M${f.x + 10} 40H${f.x + FW - 16}L${f.x + FW} 56V86a10 10 0 0 1-10 10H${f.x + 10}a10 10 0 0 1-10-10V50a10 10 0 0 1 10-10z`" class="cool"/>
+        <path :d="`M${f.x + FW - 16} 40V56H${f.x + FW}`" class="fold"/>
         <text :x="f.x + 16" y="65" class="md">{{ f.t }}</text>
         <text :x="f.x + 16" y="83" class="sm">{{ f.d }}</text>
-        <path :d="`M${f.x + 100} 96V116`" class="edge" marker-end="url(#kit-ah)"/>
+        <path :d="`M${f.x + FW / 2} 96V116`" class="edge" marker-end="url(#kit-ah)"/>
       </g>
-      <text x="682" y="63" class="sm">The modules read these files.</text>
-      <text x="682" y="81" class="sm">An agent can change none of them.</text>
 
       <!-- the tray of seven modules -->
       <rect x="14" y="120" width="932" height="204" rx="24" class="tray"/>
@@ -75,8 +76,8 @@ const parts = [
     </svg>
     </ScrollFrame>
     <figcaption class="cap">
-      The factory kit. You write three files: the workflow, the project config and the tenant config. Seven
-      modules read them, and each sits in a slot you can refill with your own: conductor, control plane, runner,
+      The factory kit. You write up to four kinds of file: the workflow, the project config, a catalog to share
+      between projects, and the tenant config. Seven modules read them, and each sits in a slot you can refill with your own: conductor, control plane, runner,
       engine, forge, store and validators. Work comes in from the forge. The conductor picks the next step, the
       runner does the work on an engine, validators measure it as code, judges judge, and the control plane signs the result and
       keeps it in the store. The checked result goes back to the forge. Daggry writes the evidence trail.

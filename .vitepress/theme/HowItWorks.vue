@@ -2,7 +2,13 @@
 import DgArrow from './DgArrow.vue'
 import DgIcon from './DgIcon.vue'
 
-const file = ['steps:', '  write a plan', '  agree it with you on the issue', '  repeat until the checks pass:', '    do the work, validate it', '  deliver the result']
+// The three steps of the example workflow build_from_spec, shortened: each step keeps `uses`, `produces` and
+// `approvals`, and loses `lead` and `consumes`. The label and the caption say that the file is shortened.
+const file = ['architect:', '  uses: "agent@1"', '  produces: ["plan@1"]', '  approvals: ["product_owner"]', 'build:', '  uses: "agent@1"', '  produces: ["change@1"]', '  approvals: ["project", "coverage@1"]', 'open:', '  uses: "open_pull_request@1"']
+// The two agent steps each run in a runner of their own: the wait for a person after the architect step gives the runner back.
+const pods = ['architect', 'build']
+// What the run of this workflow seals, newest first.
+const recs = ['every criterion covered', 'validators pass', 'plan approved']
 </script>
 
 <template>
@@ -12,43 +18,43 @@ const file = ['steps:', '  write a plan', '  agree it with you on the issue', ' 
         <li>
           <div class="step">
             <div class="art file" aria-hidden="true">
-              <span class="fname">workflow file</span>
-              <span v-for="(l, i) in file" :key="i" class="ln" :class="{ key: i === 0 }">{{ l }}</span>
+              <span class="fname">workflow file, shortened</span>
+              <span v-for="(l, i) in file" :key="i" class="ln" :class="{ key: !l.startsWith(' ') }">{{ l }}</span>
             </div>
             <h3><span class="n">1</span>Describe</h3>
-            <p>You describe the work as a file of fixed steps. The agent follows it and cannot change it.</p>
+            <p>You describe the work as a file of steps: what each one makes and what must pass on it. The agent follows the file and cannot change it.</p>
           </div>
           <DgArrow hot />
         </li>
         <li>
           <div class="step">
             <div class="art pods" aria-hidden="true">
-              <div v-for="p in ['plan', 'work', 'validate']" :key="p" class="pod">
+              <div v-for="p in pods" :key="p" class="pod">
                 <span class="job">{{ p }}</span>
                 <span class="repo"><DgIcon name="lock" />one workspace</span>
               </div>
             </div>
             <h3><span class="n">2</span>Run in isolation</h3>
-            <p>Each job runs in a throwaway runner that never holds the signing key.</p>
+            <p>Agents work in throwaway runners that never hold the signing key. A wait for a person gives the runner back.</p>
           </div>
           <DgArrow hot />
         </li>
         <li>
           <div class="step">
             <div class="art recs" aria-hidden="true">
-              <div v-for="(r, i) in ['test passes after', 'test failed before', 'plan approved']" :key="r" class="rec" :style="{ '--i': i }">
+              <div v-for="(r, i) in recs" :key="r" class="rec" :style="{ '--i': i }">
                 <DgIcon name="tick" /><span>{{ r }}</span>
               </div>
               <span class="seal">sealed</span>
             </div>
             <h3><span class="n">3</span>Check and record</h3>
-            <p>What an agent says it did is only a claim. Validators measure it as code. A judge decides from the evidence trail and Daggry signs the verdict. You can add your own validators.</p>
+            <p>What an agent says it did is only a claim. Validators measure it as code. A judge decides from the evidence trail and Daggry signs the verdict. Work that does not pass goes back to the step that made it.</p>
           </div>
         </li>
       </ol>
     </div>
     <figcaption class="cap">
-      Three steps. You describe the work once. Each job gets its own runner. Nothing moves on until validators have measured it and a judge has returned a verdict that Daggry signed into the evidence trail.
+      Three stages. You describe the work once, as steps that each name what they make and what must pass. The file in the picture is shortened to three steps of an example workflow. Agents work in throwaway runners. Nothing moves on until everything the step lists has passed: validators measure the work, a judge returns a verdict, and Daggry signs it into the evidence trail.
     </figcaption>
   </figure>
 </template>
@@ -65,11 +71,12 @@ const file = ['steps:', '  write a plan', '  agree it with you on the issue', ' 
 
 /* The little pictures share one minimum height, tall enough for the workflow
    file, so the headings line up; any of them may grow if its text needs more. */
-.art { min-height: 184px; border-radius: 16px; border: 1px solid var(--dg-surface-stroke); background: var(--dg-surface); padding: 14px; }
+.art { min-height: 252px; border-radius: 16px; border: 1px solid var(--dg-surface-stroke); background: var(--dg-surface); padding: 14px; }
 
-.file { display: flex; flex-direction: column; gap: 2px; background: var(--dg-code-bg); font: 12px/1.5 var(--vp-font-family-mono); color: var(--dg-ink); }
+.file { display: flex; flex-direction: column; gap: 2px; background: var(--dg-code-bg); font: 11.5px/1.5 var(--vp-font-family-mono); color: var(--dg-ink); }
 .fname { font-size: 11px; color: var(--dg-muted); padding-bottom: 6px; margin-bottom: 4px; border-bottom: 1px solid var(--dg-surface-stroke); }
-.ln { white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+/* A long line wraps with a hanging indent; nothing is cut off. */
+.ln { white-space: pre-wrap; overflow-wrap: anywhere; padding-left: 4ch; text-indent: -4ch; }
 .ln.key { color: var(--vp-c-brand-1); }
 
 .pods { display: flex; flex-direction: column; gap: 8px; justify-content: center; background: transparent; border-style: dashed; border-color: var(--dg-edge); }

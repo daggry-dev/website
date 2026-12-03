@@ -1,50 +1,94 @@
 # Configure Daggry
 
 A setting in the wrong place is hard to find and easy to get wrong.
-Three files hold every setting in Daggry, and this page tells you which file a setting goes in.
-Read it before you set up a project. Tenant settings matter only to the person who runs Daggry for a team.
+Five places hold everything a run uses, and this page tells you which place a setting goes in.
+Read it before you set up a project. Tenant settings matter only to the tenant admin.
 
-## Three files, three questions
+The examples on this page are illustrative.
 
-Each file answers one question and has one owner. Ask the question, and you know where a setting belongs and whom to ask for a change. The table lists the three files.
+## Five places, five questions
 
-| File | The question it answers | Who writes it | Example |
-|---|---|---|---|
-| Workflow | What is this piece of work? | You, or whoever designs the work | Write a plan, wait for approval, then do the work and validate it until every criterion is covered. |
-| Project config | What is true of this project? | The project owner | This is its main validator. These paths are protected. |
-| Tenant config | How does our factory work? | The tenant admin | These personas work for us. Plans need approval. This project gets the review workflow. |
+Each place answers one question and has one owner. Ask the question, and you know where a setting belongs and whom to ask for a change. The table lists the five places.
 
-Where two files disagree, the tenant config wins over the project config, which wins over the workflow. A project or a workflow can add limits. Only a person can remove one, and an agent can change none of the three files.
-
-## What each file defines
-
-You need this to know where to look when a run names something. A workflow names personas, validators and judges, and never defines them: the tenant config and the project config do.
+| Place | The question it answers | Who owns it |
+|---|---|---|
+| Workflow file | What happens in this piece of work, and what depends on what? | The workflow's author |
+| Project config | What is true of this repository, and what do its names mean? | The project owner |
+| Catalog | What do several projects share and pin by version? | A publisher: your organisation or a third party |
+| What Daggry ships | What has behaviour that needs code? | A release of Daggry |
+| Tenant config | Who are the people, what starts a run, what is allowed and what are the limits? | The tenant admin |
 
 <WhereThingsLive />
 
-The diagram shows four columns: what the tenant config defines, what the project config defines, what a workflow says and what a run adds.
+The diagram shows the five places side by side, with what each holds. You write up to four kinds of file. The fifth place ships with Daggry.
 
-- **The tenant config** defines what your projects share: personas, validators and judges, the workflows on offer, the engines, the approval rules and the limits.
-- **The project config** defines what is true of one project: its areas, its validators and judges, personas of its own and its protected paths. It never names a workflow.
-- **The workflow** says how one piece of work goes: the steps, the persona for each agent step, the validators and judges for each `verify` step, each step's scope, the loops with their gates, the approvals and the effect.
-- **The run** adds the rest: the work item, the baseline (the version of the workspace it starts from) and the sealed records.
+**The workflow file** says how one piece of work is wired: the steps, who does each, what it needs, what it makes and what must pass on the result. It holds no path, no command line, no person and no text for an agent. It lives in the repository, as `.daggry/workflows/<name>.yaml`, or in a catalog.
 
-A persona is a named agent: an engine and its instructions. A workflow step names a persona, so the instructions live in one place and not in every workflow. When a project and the tenant define the same name, the project's wins.
+```yaml
+dev:
+  uses: "agent@1"
+  lead: "developer"
+  consumes: ["plan@1", "change@1"]
+  produces: ["change@1"]
+  approvals: ["devgate@3", "coverage@1"]
+  attempts: 5
+```
+
+**The project config** says what the names mean in one repository: its areas, commands, validators, checks and approvers, and its specialists as folders beside the file. It never says which workflow runs or who is in a group. It lives in the repository, as `.daggry/project.yaml`.
+
+```yaml
+# .daggry/project.yaml (excerpt)
+areas:
+  tests:      { paths: ["tests/**"], role: tests }
+approvers:
+  maintainer:    { group: maintainers }
+```
+
+**A catalog** holds what several projects share, each entry with a version: workflows, specialists, commands, validators, checks. It holds no people and no paths of your project. It is a repository of its own.
+
+```yaml
+# catalog.yaml (excerpt)
+checks:
+  devgate@3: [project, licence_terms@1, no_regression@1]
+```
+
+**What Daggry ships** is everything that needs code: the agent step and the command step, the effects that open and merge a pull request, the record kinds, judges such as `coverage@1` and the approver `human@3`. It changes with a release, and it holds nothing of yours.
+
+**The tenant config** holds what your organisation decides: the people and their groups, what starts a run, which workflows and catalogs a repository can use, where a person must always approve, the limits and the secrets. It never holds a path of a project. It lives in the control plane, outside every run.
+
+```yaml
+# the tenant config (excerpt)
+projects:
+  example/shop-web:
+    triggers:
+      factory_label: { on: issue-labeled, label: factory, workflow: issue_to_pr }
+```
+
+For everything each place holds and never holds, see [The five places](/reference/names#the-five-places).
+
+## Three rules
+
+Three rules tie the five places together. They tell you what a name means, who can change a limit and what counts as a pass.
+
+- **The shape of a name says where it is defined.** A name with a version, such as `"devgate@3"`, is published: Daggry ships it, or a catalog your tenant allows does. A bare name, such as `"developer"`, is defined in your project. Nothing is searched in an order, and no definition hides another. See [References](/reference/names).
+- **A lower place can only narrow.** The order is what Daggry ships, the tenant config, a catalog, the project config, the workflow file. A project can lower a limit the tenant sets and cannot raise it. Only a person widens a rule, and the act is sealed. An agent can change none of the five places.
+- **Agents work, code decides, people approve.** An agent hands in work. Validators and judges decide whether it passes. Only a person seals an approval. Nothing an agent writes is evidence. See [Approvals](/reference/approvals).
 
 ## What a run pins
 
-A setting that changes during a run would make the trail hard to read. So the first record of every run is a run lock. It pins the validators, the judges, the personas with the digest of their instructions, the boundary rules, the runner image and the workflow.
+A setting that changes during a run would make the trail hard to read. So the first record of every run is a run lock. It pins the workflow and the order of its steps, every name the workflow uses with the digest of its definition, each check with its members, the groups with their members, the boundary rules and the runner image.
 
-The evidence trail therefore shows which rules a run ran under. A later change to a file applies to new runs only.
+A specialist is pinned by the digest of its whole folder, so a changed instruction shows in the trail. The evidence trail therefore shows which rules a run ran under. A later change to a file applies to new runs only.
 
-## The four tasks
+## The five tasks
 
-Configuring Daggry comes down to four tasks. Each has its own page.
+Configuring Daggry comes down to five tasks. Each has its own page.
 
-1. [Set up a project](/guide/how-to/set-up-a-project): tell Daggry how to check your project and what to protect in it.
-2. [Set up a tenant](/guide/how-to/set-up-a-tenant): define your personas, choose which workflows run where and say where a person must approve.
+1. [Set up a tenant](/guide/how-to/set-up-a-tenant): name your people and groups, say what starts a run and where a person must approve.
+2. [Set up a project](/guide/how-to/set-up-a-project): tell Daggry how to measure your project, who is on its team and what to protect in it.
 3. [Write a workflow](/guide/how-to/write-a-workflow): turn a piece of work into a file an agent must follow.
-4. [Add a validator](/guide/how-to/add-a-validator): make Daggry enforce a rule of your own on every run.
+4. [Add a validator](/guide/how-to/add-a-validator): make Daggry enforce a rule of your own.
+5. [Share a team and its checks across projects](/guide/how-to/use-a-catalog): publish what several projects use.
 
 For every key of each file, see the [Reference](/reference/).
 

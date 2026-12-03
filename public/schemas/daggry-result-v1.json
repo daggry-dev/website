@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "daggry/result@1",
-  "title": "daggry/result@1: the result document a check writes",
+  "title": "daggry/result@1: the result document a validator writes",
   "type": "object",
   "required": [
     "format",

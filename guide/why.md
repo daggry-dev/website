@@ -16,10 +16,10 @@ The comparison shows the same work reported twice: once in the agent's own words
 
 You get four things you can act on.
 
-- **You can leave the work alone.** A run follows the steps you wrote. A loop has a limit, so an agent cannot run all night on work that will not pass. If a machine dies in the night, a new runner starts from the last sealed change.
+- **You can leave the work alone.** A run follows the steps you wrote. An agent step has a limit on its tries, so an agent cannot run all night on work that will not pass. If a machine dies in the night, a new runner starts from the last sealed change.
 - **You decide only where it matters.** The run stops at the approvals you chose and says why. Normally that is twice: you approve the plan, then you review the result. Each approval is sealed against the exact plan or change you saw.
 - **A pass means the same thing every time.** A validator is code, so the same work gets the same result. An agent cannot talk its way to a pass, and it cannot change its validators, its instructions or its limits.
-- **You can prove what happened.** Every result is a signed record, linked to the one before it. The trail shows which persona did each step, what changed and what code measured. Run `daggry verify` on your own machine, and a record that anyone changed shows up.
+- **You can prove what happened.** Every result is a signed record, linked to the one before it. The trail shows which specialist did each step, what changed and what code measured. Run `daggry verify` on your own machine, and a record that anyone changed shows up.
 
 ## What it does not prove
 

@@ -38,7 +38,7 @@ The chart creates one control-plane Deployment with a single replica, a Service,
 
 ## Run the launcher in its own pod
 
-The launcher is the program that turns each job attempt into a pod, watches it and deletes it when it ends. By default it runs in the control-plane process. Run it in its own pod when the control plane must hold no right to create pods.
+The launcher is the program that turns each try of a job into a pod, watches it and deletes it when it ends. By default it runs in the control-plane process. Run it in its own pod when the control plane must hold no right to create pods.
 
 With `launcher.separatePod=true`, the table lists what each pod holds.
 

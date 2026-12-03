@@ -4,7 +4,7 @@
 
 The `daggry` CLI calls an HTTP API, and a tool of your own can call the same routes. This page lists the routes, their request and response fields, the status codes and the run states. Read it if you write a client or a script that starts or watches runs. If you use the CLI, the [CLI reference](/reference/cli) is enough.
 
-Two routes add to the evidence trail: `/v1/run` seals a run lock and the work item, and `/v1/approve` seals an approval bound to a digest. Three routes serve the trail so that a client can verify it: `/v1/chain`, `/v1/blob` and `/v1/seal-key`.
+Two routes add to the evidence trail: `/v1/run` seals a run lock and the work item, and `/v1/approve` seals a person's yes as an approval bound to a digest. Three routes serve the trail so that a client can verify it: `/v1/chain`, `/v1/blob` and `/v1/seal-key`.
 
 ## Conventions
 
@@ -63,14 +63,14 @@ Each body has these fields.
 
 | Body | Fields |
 |---|---|
-| run request | `workflow` (string, the workflow text), `workspace` (string), `item` (string, what names the work item), `objective` (string, the objective as text). At least one of `item` and `objective`. |
+| run request | `workflow` (string, the name of the workflow: a bare name for a file of the workspace, such as `issue_to_pr`, or a published name, such as `issue_to_pr@2`), `workspace` (string), `item` (string, what names the work item), `objective` (string, the objective as text). At least one of `item` and `objective`. |
 | run response | `run` (the run id) |
 | status request | `run` |
-| status report | `state` (a state), `attempts` (array of `{job, n, state}`, where `n` is a number), `waiting_for` (a reason or `null`), `trigger` (the name of the trigger that started the run, absent for a run a client started) |
+| status report | `state` (a state), `attempts` (array of `{job, n, state}`, one for each try of each job, where `n` is a number), `waiting_for` (a reason or `null`), `trigger` (the name of the trigger that started the run, absent for a run a client started) |
 | approve request | `run`, `unfreeze` (string path or `null`) |
 | accepted | no fields |
 | logs request | `run` |
-| log entries | `entries` (array of [log entries](/reference/envelope#log-entry)). The `/v1/chain` call answers with your tenant's whole evidence trail. |
+| log entries | `entries` (array of [log entries](/reference/envelope#log-entry)). The `/v1/chain` call answers with your tenant's whole evidence trail. Each entry carries its `prev` and its `parents`, so a client can walk both orders. See [The evidence trail](/reference/evidence-trail). |
 | blob request | `digest` |
 | blob response | `bytes` (hex) |
 | seal-key request | `key_id` |
@@ -78,9 +78,11 @@ Each body has these fields.
 
 A client accepts a status report with `waiting_for` missing as `null`.
 
+The run request names a workflow and never carries its text. The control plane reads the file from the baseline of the workspace, or from a catalog at its pinned digest, and the caller must be a member of a group in the workspace's `start` list. See [Where a workflow comes from](/reference/workflow-rules#where-a-workflow-comes-from). `daggry check` has no route in the table: it reads a file on your machine, and how it reaches the loader is an [open point](/roadmap#open-points).
+
 ## States and reasons
 
-A run and an attempt share one set of seven states, written in lowercase.
+A run has one of seven states, written in lowercase. Each entry of `attempts` in a status report has one of the same seven.
 
 <RunStates />
 
@@ -90,22 +92,33 @@ The diagram groups the seven states: two while the run works, two while it waits
 |---|---|
 | `queued` | The run is accepted and no job has started. |
 | `running` | A job is running. A run never reads `queued` again. |
-| `waiting` | A person is needed. `waiting_for` names the reason. |
+| `waiting` | A person is needed. `waiting_for` names the reason. No runner works during a wait. |
 | `parked` | A limit is reached, and the work waits for it to reset. |
-| `succeeded` | Terminal. The run finished. |
+| `succeeded` | Terminal. Every step has passed. |
 | `failed` | Terminal. The run failed. |
-| `stopped` | Terminal. A person stopped the run, for example by removing the label that started it or by closing the issue, or nobody answered for 14 days. |
+| `stopped` | Terminal. A person stopped the run, for example by removing the label that started it or by closing the issue, or a wait for a person expired. |
 
-The table lists the values of `waiting_for`.
+The table lists the five values of `waiting_for`.
 
-| `waiting_for` | Meaning |
-|---|---|
-| `approval` | The run is at a checkpoint. An approver's yes continues it. |
-| `answer` | A persona asked a question on the issue. The next reply from a person continues the step. |
+| `waiting_for` | The run waits because | What continues it |
+|---|---|---|
+| `approval` | A step has reached an approver in its `approvals`. | A yes from a member of the group that is asked. Any other reply from that group sends the work back. See [Approvers](/reference/approvals#approvers). |
+| `answer` | An agent asked a question. | A reply from a member of a group the run pinned. See [Questions from an agent](/reference/conversation#questions-from-an-agent). |
+| `stuck` | A step has used its attempts, or an agent its turns, and the step's `approvals` name a person. | A grant of one more allowance. See [Bounds](/reference/workflow-rules#bounds). |
+| `input` | The workflow starts with a run input, such as a spec, that nobody has handed in yet. | A member of a group the run pinned hands it in, through the thread. No command for it is defined yet: see [Open points](/roadmap#open-points) and [File shape](/reference/workflow-schema#file-shape). |
+| `workflow` | A model wrote the workflow file, and the tenant requires a person's yes to it. | A yes to the digest of the file. See [Workflows a model writes](/reference/workflow-rules#workflows-a-model-writes). |
+
+A wait does not last for ever. The run reminds the people it asked, and when the wait expires, the run ends `stopped`. Where the tenant sets no limit, the reminder comes after 172800 seconds (2 days) and the stop after 1209600 seconds (14 days). See [limits](/reference/tenant-config#limits).
+
+::: details Steps, jobs and the two meanings of "attempt"
+A run state says nothing about a single step. Each step has a state of its own: `blocked`, `ready`, `running`, `judging`, `waiting`, `passed`, `stale` or `failed`. See [The resolved view](/reference/workflow-rules#the-resolved-view).
+
+A job is a group of steps that share one runner, and a run is one job by default. `attempts` in a status report counts the tries of a job: a new entry is a retry of the job, when a new runner takes over after a crash. An attempt of a step is something else: one try of an agent step, counted against `attempts` in the workflow. A retry of a job is never an attempt of a step.
+:::
 
 ## Next steps
 
 The list names the pages to read next.
 
 - For the commands built on these routes, see the [CLI reference](/reference/cli).
-- For the workflow that a run carries, see the [Workflow file](/reference/workflow-schema).
+- For the workflow that a run names, see the [Workflow file](/reference/workflow-schema).

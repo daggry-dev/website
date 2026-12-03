@@ -11,51 +11,28 @@ const rows = [
         "t": "work-item"
       }
     ],
-    "note": "What the run pinned, and the objective: what was asked, and who asked."
+    "note": "What the run pinned, with the groups and their members, and the objective: what was asked, and who asked. Also one record for each run input a person hands in."
   },
   {
-    "t": "agent step",
-    "d": "A persona does the work.",
+    "t": "An agent or command step",
+    "d": "A specialist works, or your command runs.",
     "tone": "cool",
     "chips": [
       {
-        "t": "change"
+        "t": "spec"
       },
       {
         "t": "plan"
-      }
-    ],
-    "note": "Each carries the persona and the digest of its instructions."
-  },
-  {
-    "t": "Proof step",
-    "d": "An agent step with freeze, in a loop.",
-    "tone": "cool",
-    "chips": [
-      {
-        "t": "change"
       },
-      {
-        "t": "measurement"
-      },
-      {
-        "t": "verdict"
-      }
-    ],
-    "note": "The proof is frozen and shown to fail on the baseline, before the work starts."
-  },
-  {
-    "t": "command step",
-    "d": "Your program runs.",
-    "chips": [
       {
         "t": "change"
       }
-    ]
+    ],
+    "note": "Each kind in produces, one version for each try that sealed it. An agent step's records carry the specialist and the digest of its folder. With freeze: also the frozen files, and a measurement for each criterion."
   },
   {
-    "t": "verify step",
-    "d": "Validators measure, judges decide.",
+    "t": "Its approvals",
+    "d": "Validators measure, judges decide, a person approves.",
     "tone": "rose",
     "chips": [
       {
@@ -63,15 +40,10 @@ const rows = [
       },
       {
         "t": "verdict"
-      }
-    ],
-    "note": "One measurement for each validator, one verdict for each judge."
-  },
-  {
-    "t": "human step",
-    "d": "A checkpoint: you decide.",
-    "tone": "warm",
-    "chips": [
+      },
+      {
+        "t": "observation"
+      },
       {
         "t": "approval"
       },
@@ -79,10 +51,10 @@ const rows = [
         "t": "input"
       }
     ],
-    "note": "Your yes, or your reply. Anything you say in the thread at other times is sealed as input too."
+    "note": "One measurement for each validator, one verdict for each judge and for each list of validators that stand next to each other, one observation for each threshold, and an approval or an input for each reply. Each is bound to the version it judges."
   },
   {
-    "t": "effect step",
+    "t": "An effect step",
     "d": "Daggry delivers.",
     "tone": "ok",
     "chips": [
@@ -90,13 +62,40 @@ const rows = [
         "t": "observation"
       }
     ],
-    "note": "What was delivered, such as the pull request."
+    "note": "After its approvals: what was delivered, such as the pull request."
+  },
+  {
+    "t": "A step at its bound",
+    "d": "The step has used its attempts.",
+    "tone": "warm",
+    "chips": [
+      {
+        "t": "observation"
+      },
+      {
+        "t": "approval"
+      }
+    ],
+    "note": "The event attempts-exhausted. With a person listed, the run waits, and a grant of one more allowance is sealed as an approval. With no person, the run fails."
+  },
+  {
+    "t": "At any time",
+    "d": "Whatever the step.",
+    "chips": [
+      {
+        "t": "input"
+      },
+      {
+        "t": "observation"
+      }
+    ],
+    "note": "An input for each comment from a person who can write. An observation for a path put back (the step goes on), for a stale step that will run again, for a wait that expired and for a step that fails the run."
   }
 ]
 </script>
 
 <template>
   <DgRows :rows="rows" left="in a run" right="records sealed">
-    What each step adds to the evidence trail. The start of a run seals a run lock and the work item, which holds the objective. An agent step seals a change and its outputs, such as a plan, each with the persona and the digest of its instructions. A proof step also seals a measurement and a verdict that show the proof fails on the baseline. A command step seals a change. A verify step seals one measurement for each validator and one verdict for each judge. A human step seals your answer bound to a digest: an approval, or an input in free text. An effect step seals an observation of what it delivered.
+    What each part of a run adds to the evidence trail. The start of a run seals a run lock and the work item, which holds the objective, and one record for each run input. An agent or command step seals each kind it produces, such as a spec, a plan or a change, one version for each try; an agent step's records carry the specialist and the digest of its folder, and with freeze the step also seals the frozen files and a measurement for each criterion. Its approvals seal one measurement for each validator, one verdict for each judge and for each list of validators that stand next to each other, one observation for each threshold and an approval or an input for each reply. An effect step seals an observation of what it delivered. A step that has used its attempts seals an observation, and a person's grant of one more allowance is sealed as an approval. At any time, a comment is sealed as an input, and a path put back, a stale step, an expired wait or a failed step as an observation.
   </DgRows>
 </template>

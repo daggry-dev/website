@@ -6,13 +6,13 @@ import DgIcon from './DgIcon.vue'
 const examples = [
   { a: 'review-a-document', i: 'doc', k: 'any work', t: 'Review a document', w: 'A contract, a policy or a specification must meet a list of review rules.', v: 'Every required section is present and no banned phrase appears.' },
   { a: 'refresh-and-publish-data', i: 'data', k: 'any work', t: 'Refresh and publish data', w: 'A dataset is rebuilt from its sources again and again. No agent is needed.', v: 'Every required column is filled and the row count is in range.' },
-  { a: 'ship-a-change-from-an-issue', i: 'branch', k: 'software', t: 'Ship a change from an issue', w: 'You want an issue turned into a pull request, with tests written first.', v: 'Each new test fails first, then passes.' },
+  { a: 'ship-a-change-from-an-issue', i: 'branch', k: 'software', t: 'Ship a change from an issue', w: 'You want an issue turned into a merged pull request, with tests written first.', v: 'Each new test fails first, then passes.' },
   { a: 'write-a-sourced-report', i: 'link', k: 'software', t: 'Write a sourced report', w: 'The result is a document and every statement needs a source.', v: 'Every paragraph cites a source and every link resolves.' },
-  { a: 'process-a-list-of-items', i: 'list', k: 'software', t: 'Process a list of items', w: 'You work through a list one item at a time, such as a backlog.', v: 'Each note has a label, a priority and a reason.' },
-  { a: 'migrate-files-in-batches', i: 'stack', k: 'software', t: 'Migrate files in batches', w: 'A large mechanical change must land in small pieces.', v: 'The build and the tests pass on each batch.' },
-  { a: 'update-documentation', i: 'pen', k: 'software', t: 'Update documentation', w: 'Wording matters more than structure, and you read the draft before it is delivered.', v: 'The links work and the required headings are present.' },
-  { a: 'run-a-release-check', i: 'tag', k: 'software', t: 'Run a release check', w: 'You prepare a release and approve it before it goes out.', v: 'The build output and the changelog format are right.' },
-  { a: 'audit-and-report', i: 'search', k: 'software', t: 'Audit and report', w: 'You scan dependencies or configuration and want the findings written up.', v: 'The summary has the fixed format.' },
+  { a: 'process-a-list-of-items', i: 'list', k: 'software', t: 'Process a list of items', w: 'You work through a list, such as a backlog, with one run for each item.', v: 'Each note has a label, a priority and a reason.' },
+  { a: 'migrate-files-in-batches', i: 'stack', k: 'software', t: 'Migrate files in batches', w: 'A large mechanical change is planned in batches that code checks in one step.', v: 'Every migrated file parses in the new format.' },
+  { a: 'update-documentation', i: 'pen', k: 'software', t: 'Update documentation', w: 'A reported documentation issue is fixed, and a small fix is merged with no person.', v: 'The links work and the change stays small.' },
+  { a: 'verify-a-release', i: 'tag', k: 'software', t: 'Verify a release', w: 'You prepare a release and approve it before it goes out.', v: 'The build output and the changelog format are right.' },
+  { a: 'audit-and-report', i: 'search', k: 'software', t: 'Audit and report', w: 'You scan dependencies or configuration and want the findings written up.', v: 'The summary names every finding of the scan.' },
 ] as const
 </script>
 

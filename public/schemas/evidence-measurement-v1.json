@@ -31,8 +31,9 @@
     },
     "validator": {
       "type": "string",
-      "pattern": "^[a-z][a-z0-9_-]*$",
-      "x-fact-class": "derived"
+      "pattern": "^(?!project$)(?!(evidence|daggry)/)(([a-z][a-z0-9_]*/)?[a-z][a-z0-9_]*@[1-9][0-9]*|[a-z][a-z0-9_]*)$",
+      "x-fact-class": "derived",
+      "description": "The validator that measured: a bare name (a lowercase letter, then lowercase letters, digits and _) or a published name such as licence_terms@1. A catalog prefix goes with a published name only. Never project: a measurement names the validator that ran."
     },
     "output": {
       "type": "string",

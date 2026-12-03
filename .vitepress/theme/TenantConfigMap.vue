@@ -2,47 +2,43 @@
 import DgRows from './DgRows.vue'
 const rows = [
   {
-    "code": "personas:\n  planner:\n    engine: <engine>",
+    "code": "people:\n  anna: { github: 4411, cli: anna }\ngroups:\n  maintainers: [anna, ben]",
     "tone": "cool",
     "chips": [],
-    "note": "Who works. A step names one: persona: planner."
+    "note": "Who Daggry listens to. Any one member of a group can say yes."
   },
   {
-    "code": "workflows:\n  review:\n    source: ...",
-    "tone": "cool",
-    "chips": [],
-    "note": "The work on offer, pinned to one revision."
-  },
-  {
-    "code": "agents:\n  approval:\n    require: [plan]",
+    "code": "approval:\n  require: [plan]\n  default_group: maintainers",
     "tone": "warm",
     "chips": [
       {
         "t": "approval"
       }
     ],
-    "note": "Where every run waits for a person."
+    "note": "Where every run asks a person, whatever the workflow lists."
   },
   {
-    "code": "validators:\n  scripts:\n    licence-terms: ...",
-    "tone": "rose",
-    "chips": [
-      {
-        "t": "measurement"
-      }
-    ],
-    "note": "Checks that every project shares."
-  },
-  {
-    "code": "projects:\n  handbook:\n    workflows: ...",
+    "code": "catalogs:\n  own:\n    source: example/factory-catalog\n    digest: \"<digest>\"\n    ...",
+    "tone": "cool",
     "chips": [],
-    "note": "Which workflows and personas each project gets."
+    "note": "What projects share, such as devgate@3, pinned at a digest."
+  },
+  {
+    "code": "limits:\n  attempts: { default: 3, max: 8 }\n  wait: 1209600",
+    "tone": "rose",
+    "chips": [],
+    "note": "A number for everything that repeats. A project can lower one, never raise it."
+  },
+  {
+    "code": "projects:\n  example/shop-web:\n    start: [maintainers, product_owners]\n    triggers: ...",
+    "chips": [],
+    "note": "Who can start a run on a repository, what starts one and which workflows it can use."
   }
 ]
 </script>
 
 <template>
   <DgRows :rows="rows" left="the tenant config" right="what it gives a run">
-    The main sections of a tenant config and what each gives a run. Personas say who works, and a step names one. Workflows are the work on offer, pinned to one revision. Approval rules say where every run waits for a person, and each approval is sealed. Shared validators check every project, and their measurements are sealed. Projects say which workflows and personas each project gets.
+    The main sections of a tenant config and what each gives a run. People and groups say who Daggry listens to, and any one member of a group can say yes. Approval says where every run asks a person, whatever the workflow lists, and each approval is sealed. Catalogs hold what projects share, pinned at a digest. Limits give a number to everything that repeats. Projects say who can start a run on a repository, what starts one and which workflows it can use.
   </DgRows>
 </template>

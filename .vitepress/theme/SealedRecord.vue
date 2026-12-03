@@ -3,10 +3,10 @@ import DgIcon from './DgIcon.vue'
 
 const label =
   'One sealed record, in four layers. The result: what the step produced, with its kind, its id and its body. ' +
-  'Added by code at sealing: who produced it, when, which records it builds on and which key signs it. For an agent step, who is the persona and the digest of its instructions. ' +
+  'Added by code at sealing: who produced it, when, which records it builds on and which key signs it. For an agent step, who is the specialist and the digest of its folder. ' +
   'The digest: a short code computed from everything above it. ' +
   'The signature: made with the signing key, which never enters a runner. ' +
-  'A seal proves that a validator ran and that the record is unchanged. ' +
+  'A seal proves that code checked the result and that the record is unchanged. ' +
   'It does not prove that you chose the right validators.'
 </script>
 
@@ -24,7 +24,7 @@ const label =
           <div class="dg-node cool">
             <span class="dg-who">added by code at sealing</span>
             <b>Who, when and from what</b>
-            <span>Who produced it, when, which records it builds on and which key signs it. For an agent step, who is the persona and the digest of its instructions.</span>
+            <span>Who produced it, when, which records it builds on and which key signs it. For an agent step, who is the specialist and the digest of its folder.</span>
           </div>
           <div class="dg-node cool">
             <span class="dg-who">digest</span>
@@ -40,7 +40,7 @@ const label =
         <div class="says">
           <div class="dg-node ok">
             <b>A seal proves</b>
-            <span class="pt"><DgIcon name="tick" />A validator ran.</span>
+            <span class="pt"><DgIcon name="tick" />Code checked the result.</span>
             <span class="pt"><DgIcon name="tick" />The record is unchanged.</span>
           </div>
           <div class="dg-node">
@@ -53,9 +53,9 @@ const label =
     <figcaption class="cap">
       What a sealed record contains. The result is what the step produced: its kind, its id and its body. Code
       adds who produced it, when, which records it builds on and which key signs it. For an agent step, who is
-      the persona and the digest of its instructions. The digest is computed
-      from all of that, and the signature is made with a key that never enters a runner. A seal proves that a
-      validator ran and that the record is unchanged. It does not prove that you chose the right validators.
+      the specialist and the digest of its folder. The digest is computed
+      from all of that, and the signature is made with a key that never enters a runner. A seal proves that
+      code checked the result and that the record is unchanged. It does not prove that you chose the right validators.
     </figcaption>
   </figure>
 </template>

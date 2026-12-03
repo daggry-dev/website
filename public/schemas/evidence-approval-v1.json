@@ -10,7 +10,11 @@
     "source_ref",
     "cited_phrase",
     "intent_read",
-    "author"
+    "author",
+    "approver",
+    "group",
+    "channel",
+    "step"
   ],
   "additionalProperties": false,
   "properties": {
@@ -55,7 +59,38 @@
     "author": {
       "type": "string",
       "minLength": 1,
-      "x-fact-class": "derived"
+      "x-fact-class": "derived",
+      "description": "The identity of the person who said yes, on the channel the yes came through, such as github:4411."
+    },
+    "approver": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "x-fact-class": "derived",
+      "description": "The approver that was asked, as the workflow names it, such as maintainer or human@3. null for an unfreeze grant."
+    },
+    "group": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "x-fact-class": "derived",
+      "description": "The group the approver names, as the run lock pinned it. null when approver is null."
+    },
+    "channel": {
+      "type": "string",
+      "minLength": 1,
+      "x-fact-class": "derived",
+      "description": "The channel the yes came through, such as github-issue or cli."
+    },
+    "step": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "x-fact-class": "derived",
+      "description": "The step a stuck grant gives one more allowance. null for any other approval."
     }
   }
 }

@@ -3,13 +3,14 @@ import DgSteps from './DgSteps.vue'
 const steps = [
   {
     "who": "you write",
-    "t": "Three files",
-    "d": "Personas, validators and the steps of the work, each defined once.",
+    "t": "The files you write",
+    "d": "The steps of the work, what its names mean and who the people are, each defined once.",
     "tone": "cool",
     "chips": [
-      "tenant config",
+      "workflow",
       "project config",
-      "workflow"
+      "catalog",
+      "tenant config"
     ]
   },
   {
@@ -41,6 +42,6 @@ const steps = [
 
 <template>
   <DgSteps :steps="steps">
-    The whole model, in order. You write three files: the tenant config, the project config and the workflow. Daggry runs one workflow on one workspace for one objective, such as an issue. After every step, code checks the result and seals it as a record. The records, linked in order, are the evidence trail, and <code>daggry verify</code> checks the trail on your own machine.
+    The whole model, in order. You write up to four kinds of file: the workflow, the project config, a catalog and the tenant config. With what Daggry ships, they are the five places that hold everything a run uses. Daggry runs one workflow on one workspace for one objective, such as an issue. After every step, code checks the result and seals it as a record. The records, linked in order, are the evidence trail, and <code>daggry verify</code> checks the trail on your own machine.
   </DgSteps>
 </template>

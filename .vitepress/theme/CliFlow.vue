@@ -2,6 +2,11 @@
 import DgRows from './DgRows.vue'
 const rows = [
   {
+    "code": "daggry check",
+    "chips": [],
+    "note": "Prints what Daggry made of a workflow file: the order of the steps and every name. Seals nothing."
+  },
+  {
     "code": "daggry run",
     "tone": "cool",
     "chips": [
@@ -22,7 +27,7 @@ const rows = [
   {
     "code": "daggry logs",
     "chips": [],
-    "note": "Lists the sealed records of the run."
+    "note": "Lists the sealed records of the run, and shows a superseded approval."
   },
   {
     "code": "daggry approve",
@@ -32,7 +37,7 @@ const rows = [
         "t": "approval"
       }
     ],
-    "note": "Bound to the digest of the plan or the change you approve."
+    "note": "Your yes, bound to the digest of the version the run asks about."
   },
   {
     "code": "daggry verify",
@@ -45,6 +50,6 @@ const rows = [
 
 <template>
   <DgRows :rows="rows" left="you run" right="in the trail">
-    The five commands and what each does to the evidence trail. <code>daggry run</code> starts a run, which seals a run lock and the work item. <code>daggry status</code> and <code>daggry logs</code> read. <code>daggry approve</code> seals an approval bound to a digest. <code>daggry verify</code> recomputes the trail on your machine.
+    The six commands and what each does to the evidence trail. <code>daggry check</code> reads a workflow file and starts nothing. <code>daggry run</code> starts a run, which seals a run lock and the work item. <code>daggry status</code> and <code>daggry logs</code> read. <code>daggry approve</code> seals an approval bound to a digest. <code>daggry verify</code> recomputes the trail on your machine.
   </DgRows>
 </template>

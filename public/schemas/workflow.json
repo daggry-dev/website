@@ -5,7 +5,7 @@
   "type": "object",
   "required": [
     "format",
-    "steps"
+    "workflow"
   ],
   "additionalProperties": false,
   "patternProperties": {
@@ -15,377 +15,271 @@
     "format": {
       "const": "daggry/workflow@1"
     },
-    "steps": {
-      "type": "array",
-      "items": {
-        "$ref": "#/$defs/entry"
+    "workflow": {
+      "type": "object",
+      "required": [
+        "name",
+        "purpose",
+        "inputs",
+        "outputs",
+        "steps"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
+      },
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The title people see. It is not an identifier: a trigger refers to the workflow by its file name or its catalog key."
+        },
+        "purpose": {
+          "type": "string",
+          "minLength": 1,
+          "description": "One line for people. No agent receives it."
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/kindRef"
+          },
+          "uniqueItems": true,
+          "description": "The kinds a run starts with. Daggry seals work_item@1 for every run. A person hands in any other kind, and the run waits for it."
+        },
+        "outputs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/kindRef"
+          },
+          "uniqueItems": true,
+          "description": "The kinds a run ends with. A step must produce each."
+        },
+        "steps": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "$ref": "#/$defs/stepName"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/step"
+          },
+          "description": "The steps, keyed by step name. Order is derived from consumes and produces."
+        }
       }
     }
   },
   "$defs": {
-    "id": {
+    "bareName": {
       "type": "string",
-      "minLength": 1
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "description": "A name this project defines: a lowercase letter, then lowercase letters, digits and _."
     },
-    "validatorRef": {
+    "publishedName": {
       "type": "string",
-      "pattern": "^(?!(daggry|coverage|no_regression|baseline_proof)$)[a-z][a-z0-9_-]*$",
-      "description": "project, or the name of a validator you define. project, daggry, coverage, no_regression and baseline_proof are reserved."
+      "pattern": "^(?!(evidence|daggry)/)([a-z][a-z0-9_]*/)?[a-z][a-z0-9_]*@[1-9][0-9]*$",
+      "description": "A published name, name@N: the platform's, an allowed catalog's, or an effect the tenant registered. An optional catalog prefix, catalog/name@N, names one catalog. evidence and daggry are never catalog names."
     },
-    "judgeRef": {
-      "type": "string",
-      "pattern": "^(?!(project|daggry|baseline_proof)$)[a-z][a-z0-9_-]*$",
-      "description": "coverage, no_regression, or the name of a judge you declare."
-    },
-    "personaRef": {
-      "type": "string",
-      "pattern": "^[a-z][a-z0-9_-]*$",
-      "description": "The name of a persona that the project config or the tenant config defines."
-    },
-    "scopeEntry": {
-      "type": "string",
-      "minLength": 1,
-      "description": "A glob, or an area reference of the form area:<name>.",
+    "ref": {
       "anyOf": [
         {
-          "pattern": "^area:[a-z][a-z0-9_-]*$"
+          "$ref": "#/$defs/bareName"
+        },
+        {
+          "$ref": "#/$defs/publishedName"
+        }
+      ],
+      "description": "A bare name or a published name."
+    },
+    "kindRef": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/ref"
         },
         {
           "not": {
-            "pattern": "^area:"
+            "pattern": "^([a-z][a-z0-9_]*/)?(input@1|measurement@1|verdict@1|approval@1|observation@1|run_lock@1)$"
           }
         }
-      ]
+      ],
+      "description": "A kind. input@1, measurement@1, verdict@1, approval@1, observation@1 and run_lock@1 cannot be named in a workflow, with or without a catalog prefix."
     },
-    "scope": {
-      "anyOf": [
+    "stepName": {
+      "allOf": [
         {
-          "enum": [
-            "nothing",
-            "anywhere"
-          ]
+          "$ref": "#/$defs/bareName"
         },
         {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/scopeEntry"
+          "not": {
+            "enum": [
+              "spec",
+              "plan",
+              "change",
+              "work_item",
+              "input",
+              "measurement",
+              "verdict",
+              "approval",
+              "observation",
+              "run_lock",
+              "pull_request",
+              "merge_commit"
+            ]
           }
         }
-      ]
-    },
-    "entry": {
-      "type": "object",
-      "if": {
-        "required": [
-          "kind"
-        ]
-      },
-      "then": {
-        "$ref": "#/$defs/step"
-      },
-      "else": {
-        "$ref": "#/$defs/loopEntry"
-      }
+      ],
+      "description": "A step name. It cannot be the name of a kind."
     },
     "step": {
       "type": "object",
       "required": [
-        "id",
-        "kind"
+        "uses",
+        "produces"
       ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
+      },
       "properties": {
-        "id": {
-          "$ref": "#/$defs/id"
+        "uses": {
+          "$ref": "#/$defs/publishedName",
+          "description": "What does the step: agent@1, command@1 or an effect such as open_pull_request@1."
         },
-        "kind": {
-          "anyOf": [
-            {
-              "enum": [
-                "command",
-                "agent",
-                "verify",
-                "human",
-                "effect"
-              ]
-            },
-            {
-              "type": "string",
-              "pattern": "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$",
-              "description": "An extension kind that the tenant registers. Its registered schema defines the step's other keys."
-            }
-          ]
+        "lead": {
+          "$ref": "#/$defs/ref",
+          "description": "With agent@1: the specialist that leads the step."
+        },
+        "runs": {
+          "$ref": "#/$defs/ref",
+          "description": "With command@1: the name of a command. Its argv is in the command's definition."
+        },
+        "consumes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/kindRef"
+          },
+          "uniqueItems": true,
+          "description": "The kinds that must exist before the step starts. They are also the parents of what the step hands in."
+        },
+        "produces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/kindRef"
+          },
+          "uniqueItems": true,
+          "description": "The kinds the step must seal, all of them. For an effect: the one fact kind it delivers.",
+          "minItems": 1
+        },
+        "approvals": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "allOf": [
+              {
+                "$ref": "#/$defs/ref"
+              },
+              {
+                "not": {
+                  "pattern": "^([a-z][a-z0-9_]*/)?(agent@1|command@1)$"
+                }
+              }
+            ]
+          },
+          "description": "Everything that must pass on what the step produced, in listed order: validators, judges, checks, thresholds and approvers."
+        },
+        "freeze": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/bareName"
+          },
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Area names. The files the step wrote inside them are frozen when its change becomes available."
+        },
+        "attempts": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The most tries the step gets, the first included. Agent steps only. Absent: the tenant's default."
         }
       },
       "allOf": [
         {
           "if": {
             "properties": {
-              "kind": {
-                "const": "command"
+              "uses": {
+                "const": "agent@1"
               }
-            }
+            },
+            "required": [
+              "uses"
+            ]
           },
           "then": {
-            "$ref": "#/$defs/commandStep"
+            "required": [
+              "lead"
+            ],
+            "properties": {
+              "runs": false
+            }
           }
         },
         {
           "if": {
             "properties": {
-              "kind": {
-                "const": "agent"
+              "uses": {
+                "const": "command@1"
               }
-            }
+            },
+            "required": [
+              "uses"
+            ]
           },
           "then": {
-            "$ref": "#/$defs/agentStep"
+            "required": [
+              "runs"
+            ],
+            "properties": {
+              "lead": false,
+              "attempts": false
+            }
           }
         },
         {
           "if": {
             "properties": {
-              "kind": {
-                "const": "verify"
+              "uses": {
+                "allOf": [
+                  {
+                    "$ref": "#/$defs/publishedName"
+                  },
+                  {
+                    "not": {
+                      "enum": [
+                        "agent@1",
+                        "command@1"
+                      ]
+                    }
+                  }
+                ]
               }
-            }
+            },
+            "required": [
+              "uses"
+            ]
           },
           "then": {
-            "$ref": "#/$defs/verifyStep"
-          }
-        },
-        {
-          "if": {
             "properties": {
-              "kind": {
-                "const": "human"
-              }
+              "produces": {
+                "maxItems": 1
+              },
+              "lead": false,
+              "runs": false,
+              "attempts": false,
+              "freeze": false
             }
-          },
-          "then": {
-            "$ref": "#/$defs/humanStep"
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "kind": {
-                "const": "effect"
-              }
-            }
-          },
-          "then": {
-            "$ref": "#/$defs/effectStep"
           }
         }
       ]
-    },
-    "loopEntry": {
-      "type": "object",
-      "required": [
-        "id",
-        "loop"
-      ],
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "$ref": "#/$defs/id"
-        },
-        "loop": {
-          "type": "object",
-          "required": [
-            "until",
-            "max",
-            "steps"
-          ],
-          "additionalProperties": false,
-          "patternProperties": {
-            "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-          },
-          "properties": {
-            "over": {
-              "$ref": "#/$defs/id"
-            },
-            "as": {
-              "$ref": "#/$defs/id"
-            },
-            "until": {
-              "type": "string",
-              "minLength": 1
-            },
-            "max": {
-              "type": "integer",
-              "minimum": 1
-            },
-            "steps": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/step"
-              }
-            }
-          },
-          "dependentRequired": {
-            "over": [
-              "as"
-            ],
-            "as": [
-              "over"
-            ]
-          }
-        }
-      }
-    },
-    "commandStep": {
-      "required": [
-        "id",
-        "kind",
-        "run",
-        "scope"
-      ],
-      "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
-      "properties": {
-        "id": {
-          "$ref": "#/$defs/id"
-        },
-        "kind": true,
-        "run": {
-          "$ref": "#/$defs/command"
-        },
-        "scope": {
-          "$ref": "#/$defs/scope"
-        }
-      }
-    },
-    "agentStep": {
-      "required": [
-        "id",
-        "kind",
-        "persona",
-        "outputs",
-        "scope"
-      ],
-      "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
-      "properties": {
-        "id": {
-          "$ref": "#/$defs/id"
-        },
-        "kind": true,
-        "persona": {
-          "$ref": "#/$defs/personaRef"
-        },
-        "outputs": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "freeze": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "scope": {
-          "$ref": "#/$defs/scope"
-        }
-      }
-    },
-    "verifyStep": {
-      "required": [
-        "id",
-        "kind",
-        "validators"
-      ],
-      "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
-      "properties": {
-        "id": {
-          "$ref": "#/$defs/id"
-        },
-        "kind": true,
-        "validators": {
-          "type": "array",
-          "minItems": 1,
-          "uniqueItems": true,
-          "items": {
-            "$ref": "#/$defs/validatorRef"
-          }
-        },
-        "judges": {
-          "type": "array",
-          "uniqueItems": true,
-          "items": {
-            "$ref": "#/$defs/judgeRef"
-          },
-          "description": "Judges to run after the default judge. Absent: only the default judge. The order is the order of the verdicts."
-        }
-      }
-    },
-    "humanStep": {
-      "required": [
-        "id",
-        "kind",
-        "of"
-      ],
-      "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
-      "properties": {
-        "id": {
-          "$ref": "#/$defs/id"
-        },
-        "kind": true,
-        "of": {
-          "$ref": "#/$defs/id",
-          "description": "The step or loop this checkpoint is about. A yes continues the run. Any other reply sends the run back to it with that reply."
-        }
-      }
-    },
-    "effectStep": {
-      "required": [
-        "id",
-        "kind",
-        "do"
-      ],
-      "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
-      "properties": {
-        "id": {
-          "$ref": "#/$defs/id"
-        },
-        "kind": true,
-        "do": {
-          "type": "string",
-          "pattern": "^([A-Za-z0-9_-]+/)?[a-z][a-z0-9_-]*$",
-          "description": "The name of an effect. Daggry ships open-pr and merge-pr. A tenant can register more."
-        },
-        "auto_when": {
-          "type": "string",
-          "minLength": 1,
-          "description": "A gate expression. When it holds, the effect runs with no person. When it does not, the run waits for a person's approval first."
-        }
-      }
-    },
-    "command": {
-      "type": "array",
-      "minItems": 1,
-      "items": {
-        "type": "string",
-        "minLength": 1
-      },
-      "description": "A program and its arguments. The first string is the program. No shell reads the list."
     }
   }
 }

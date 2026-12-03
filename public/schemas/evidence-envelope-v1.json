@@ -45,7 +45,7 @@
       "type": "string"
     },
     "meta": {
-      "description": "Stamped by code at seal time; part of the digest. Absent when empty. Its canonical JSON is at most 4096 bytes. A value is a string, a number or a boolean.",
+      "description": "Stamped by code at seal time; part of the digest. Absent when empty. Its canonical JSON is at most 4096 bytes. A value is a string, an integer or a boolean.",
       "type": "object",
       "minProperties": 1,
       "additionalProperties": {

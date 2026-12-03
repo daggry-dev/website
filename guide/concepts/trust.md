@@ -10,7 +10,7 @@ The comparison shows two accounts of the same work. Without Daggry, the agent's 
 
 ## The evidence trail
 
-You rely on a run by reading its trail, so you need five words.
+You rely on a run by reading its trail, so you need six words.
 
 - A **claim** is what an agent says it did, before code has checked it. A claim is never evidence.
 - To **seal** a result is to check it with code, then sign it so that a later change shows.
@@ -22,23 +22,27 @@ The evidence trail is the signed, linked list of every record of your tenant, in
 
 <StepTrail />
 
-The diagram shows what each kind of step seals. The start of a run seals what the run is pinned to and the work item. An `agent` step seals a change and its outputs, such as a plan, with the name of its persona and the digest of its instructions. A proof step also seals the frozen paths, the measurement that shows the proof failing and the verdict on it. A `command` step seals a change. A `verify` step seals one measurement for each validator and one verdict for each judge. A `human` step seals a person's answer bound to a digest: an approval, or their input in free text. An `effect` step seals the delivery.
+The diagram shows what each part of a run seals. The start of a run seals what the run is pinned to and the work item. An agent step or a command step seals each kind it produces, such as a spec, a plan or a change. An agent step's records carry the name of its specialist and the digest of its folder. What must pass on that work seals its own records: one measurement for each validator, one verdict for each judge, and a person's yes as an approval, bound to a digest, or their reply as input. An effect step seals what it delivered, such as a pull request.
+
+Each record also names the records it builds on. A second draft names the first draft and the reply that caused it, and an approval names the one version it approves. For the whole map, see [The evidence trail](/reference/evidence-trail).
 
 So the trail answers four questions for every result: what was asked and who asked it, who did the work and under which instructions, what code measured, and what a person approved. The first is the objective of the run. Daggry seals it before any agent works, with its origin: an issue, a trigger or a command.
 
 ## Code decides, not a model
 
-An agent that grades an agent can be persuaded, and can answer differently on different days. So a model never judges a model's work. Validators measure. Judges judge. A gate decides when to stop.
+An agent that grades an agent can be persuaded, and can answer differently on different days. So no agent judges an agent's work. Agents work, code decides, people approve.
 
 <CheckFlow />
 
-The diagram shows the evidence trail going into a judge, the judge returning a verdict of pass or fail, and that verdict opening or closing a gate.
+The diagram shows the evidence trail going into a judge, the judge returning a verdict, and what follows: on a pass, later steps can use the work, and on a non-pass, the work goes back to the step that made it.
 
-A validator is a command you declare. It runs on a clean copy of the workspace, after the agent process has ended, and Daggry seals what it reports as a measurement. A judge is given the trail and decides a verdict, which Daggry seals too. A gate reads the verdict and never the agent's words.
+A validator is a command you declare. It runs on a clean copy of the workspace, after the agent process has ended, and Daggry seals what it reports as a measurement. A judge is given the trail and decides a verdict, which Daggry seals too.
 
-For example, a criterion of the plan counts as covered only when a passing finding carries its id. The agent can say "C2 is covered", but the `coverage` judge agrees only when the result shows it.
+Each step of a workflow lists what must pass on its work, in `approvals`: validators and judges first, people last. A step passes only when the code in its `approvals` passed, and a person said yes where you list one. Nothing in that list reads the agent's words, and an agent can never be in it. See [Approvals](/reference/approvals).
 
-Two limits keep this rule whole. A reviewer's finding stops work only when code can confirm what it cites. Anything else is advice. And the one model that can judge is a rubric judge: a bounded model that answers for one criterion, under a rubric a person approved. See [Validators](/reference/validators) and [Judges](/reference/judges).
+For example, a criterion of the plan counts as covered only when a passing finding carries its id. The agent can say "AC-2 is covered", but the `coverage@1` judge agrees only when the result shows it.
+
+Two limits keep this rule whole. A review that an agent writes is a claim, even after Daggry seals it as a record: the next step reads it and people read it, and it never decides whether a step passes. And the one model that can judge is a rubric judge: a bounded model that answers for one criterion, under a rubric a person approved. See [Validators](/reference/validators) and [Judges](/reference/judges).
 
 ## Sealing: a change to the trail shows
 
@@ -70,11 +74,11 @@ The diagram shows what a sealed record contains: the result, what code added at 
 
 - **A seal is not a quality stamp.** It proves that code checked the result and that the record is unchanged. It does not prove that the result is true or that you chose the right validators. A result is only as good as the validator behind it.
 - **The trail is tamper-evident, not tamper-proof.** `daggry verify` takes the public key from the same control plane that serves the trail. It proves that nobody without the signing key changed, reordered or removed a record in the middle of the trail. Two cases need a signed copy of the newest link, kept outside the cluster: someone drops the newest records, or someone with the signing key rewrites everything.
-- **Daggry guards against an agent that makes mistakes, not one that attacks.** Text in a work item can mislead an agent. Daggry marks a step's inputs as data and not as instructions, which lowers the risk and does not remove it.
-- **A comment is a claim until it is sealed.** Anyone can write on an issue. Daggry counts a reply only from a person on the project's approver list who can write to the repository, never from a bot, and seals it bound to the digest of what it answers. Text on an issue can still mislead an agent, and Daggry does not solve that. What limits the damage is that only a verified person's reply counts as an answer, and only code decides whether work passes or merges. See [Comments and approvals](/reference/conversation).
-- **Unattended is not unsupervised.** A run waits at the approvals you placed, and you still review the result. For software, you decide on the issue and on the pull request.
+- **Daggry guards against an agent that makes mistakes, not one that attacks.** Every specialist reads the whole trail of its run, and part of it is text that people wrote: the objective and every reply. That text can mislead an agent. Daggry hands it over as data, each reply marked with who wrote it, and not as instructions, which lowers the risk and does not remove it.
+- **A comment is a claim until it is sealed.** Anyone can write on an issue. Daggry seals a comment only from a person who can write to the repository, never from a bot, and counts a yes only from a member of the group that was asked, a group the tenant defines. What limits the damage from misleading text is that only such a yes approves, and only code decides whether work passes a validator or a judge. See [Who can write an input](/reference/evidence-trail#who-can-write-an-input).
+- **Unattended is not unsupervised.** A run waits wherever you list a person, and you still review the result. For software, you decide on the issue and on the pull request.
 
-For every field of a record, see the [Evidence envelope](/reference/envelope).
+For what a trail holds and how to read one, see [The evidence trail](/reference/evidence-trail). For every field of a record, see the [Evidence envelope](/reference/envelope).
 
 Related:
 

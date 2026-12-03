@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "evidence/verdict@1",
-  "title": "evidence/verdict@1: what a judge decided from the evidence trail in a verify step. A gate reads verdict.<fact name> and verdict.outcome",
+  "title": "evidence/verdict@1: what a judge decided from the evidence trail",
   "type": "object",
   "required": [
     "judge",
@@ -14,8 +14,8 @@
   "properties": {
     "judge": {
       "type": "string",
-      "minLength": 1,
-      "description": "The judge that returned this verdict: default, coverage, no_regression, baseline_proof or the name of a judge you declare."
+      "pattern": "^(?!(evidence|daggry)/)(([a-z][a-z0-9_]*/)?[a-z][a-z0-9_]*@[1-9][0-9]*|[a-z][a-z0-9_]*)$",
+      "description": "The judge that returned this verdict: default, coverage@1, no_regression@1, fails_on_baseline@1 or a judge you declare, by its bare name or its published name."
     },
     "version": {
       "type": "string",

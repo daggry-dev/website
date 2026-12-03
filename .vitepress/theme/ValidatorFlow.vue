@@ -36,7 +36,7 @@ import DgIcon from './DgIcon.vue'
         </li>
         <li>
           <div class="dg-node rose">
-            <span class="dg-who">a judge decides</span>
+            <span class="dg-who">the default judge decides</span>
             <b>Sealed as a verdict</b>
             <span class="dg-mono sample">outcome: fail<br>findings_fail: 2</span>
             <span>The evidence trail goes in: every sealed record so far. Daggry seals the verdict. The validator never writes it.</span>
@@ -44,12 +44,13 @@ import DgIcon from './DgIcon.vue'
           <DgArrow hot />
         </li>
         <li>
-          <div class="gate">
+          <div class="last">
             <div class="dg-node ok">
-              <span class="dg-who">a gate reads</span>
-              <b>Facts, not claims</b>
-              <span class="dg-mono sample">verdict.outcome == 'pass'</span>
-              <span class="dg-chip ok"><DgIcon name="tick" />opens on a pass</span>
+              <span class="dg-who">the step</span>
+              <b>Passes, or the work goes back</b>
+              <span class="dg-mono sample">approvals: ["docs_ok", "small_docs"]</span>
+              <span>On a pass the next entry runs. On anything else the agent tries again.</span>
+              <span class="dg-chip ok"><DgIcon name="tick" />passes only on a pass</span>
             </div>
           </div>
         </li>
@@ -60,9 +61,9 @@ import DgIcon from './DgIcon.vue'
         <ol class="chain">
           <li class="dg-chip">the change</li>
           <li class="arr" aria-hidden="true">←</li>
-          <li class="dg-chip">measurement <code>check-head-links</code></li>
+          <li class="dg-chip">measurement of <code>links</code></li>
           <li class="arr" aria-hidden="true">←</li>
-          <li class="dg-chip">verdict <code>verdict-1</code></li>
+          <li class="dg-chip">verdict of the default judge</li>
         </ol>
         <p>Each record names the one it builds on as its <code>parents</code>, so you can walk from a verdict back to the change.</p>
       </div>
@@ -70,7 +71,7 @@ import DgIcon from './DgIcon.vue'
       <div class="notes">
         <div class="note">
           <DgIcon name="stack" class="ni" />
-          <span><b>Four kinds of judge.</b> <b>Default:</b> every verify step has it. <b>Named:</b> <code>coverage</code> or <code>no_regression</code>. <b>Custom:</b> your command. <b>Rubric:</b> a bounded model under a rubric a person approved. All four are given the same evidence trail.</span>
+          <span><b>Four sorts of judge.</b> <b>Default:</b> for validators listed next to each other in <code>approvals</code>. <b>Shipped:</b> <code>coverage@1</code>, <code>no_regression@1</code> or <code>fails_on_baseline@1</code>. <b>Custom:</b> your command. <b>Rubric:</b> a bounded model under a rubric a person approved. All four are given the same evidence trail.</span>
         </div>
         <div class="note">
           <DgIcon name="doc" class="ni" />
@@ -78,21 +79,21 @@ import DgIcon from './DgIcon.vue'
         </div>
         <div class="note">
           <DgIcon name="back" class="ni" />
-          <span><b>A preview seals nothing.</b> The agent can run the same command on its working copy. That result is never evidence and opens no gate.</span>
+          <span><b>A preview seals nothing.</b> The agent can run the same command on its working copy. That result is never evidence, and no step passes on it.</span>
         </div>
       </div>
     </div>
     <figcaption class="cap">
-      Validators measure. Judges judge. A gate decides when to stop. A validator takes a clean copy of the workspace and reports an exit code and, optionally, findings.
-      Daggry seals the report as a measurement. A judge is given the evidence trail and decides, and Daggry seals the verdict. A gate reads the verdict's facts and runs nothing.
+      Validators measure, judges judge, and only an approver approves. A validator takes a clean copy of the workspace and reports an exit code and, optionally, findings.
+      Daggry seals the report as a measurement. The default judge is given the evidence trail and decides, and Daggry seals the verdict. On a pass the next entry of the step's approvals runs. On anything else the work goes back to the step that produced it.
     </figcaption>
   </figure>
 </template>
 
 <style scoped>
 .sample { display: block; margin: 4px 0; padding: 5px 8px; border-radius: 8px; background: var(--dg-surface); border: 1px solid var(--dg-surface-stroke); color: var(--dg-ink); }
-.gate { flex: 1 1 auto; min-width: 0; display: flex; }
-.gate .dg-node { flex: 1 1 auto; }
+.last { flex: 1 1 auto; min-width: 0; display: flex; }
+.last .dg-node { flex: 1 1 auto; }
 .dg-node :deep(code), .trail-row code, .note code { font-family: var(--vp-font-family-mono); font-size: 11.5px; }
 .dg-chip { align-self: flex-start; }
 

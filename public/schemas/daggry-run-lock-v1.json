@@ -6,7 +6,11 @@
   "required": [
     "validators",
     "judges",
-    "personas",
+    "specialists",
+    "groups",
+    "checks",
+    "references",
+    "order",
     "boundary_rules",
     "image_digest",
     "workflow_digest"
@@ -48,7 +52,8 @@
         "properties": {
           "judge": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "description": "The judge, as a workflow names it: default, coverage@1, or a judge you declare such as plan_size."
           },
           "version": {
             "type": "string",
@@ -57,30 +62,164 @@
         }
       }
     },
-    "personas": {
+    "specialists": {
       "x-fact-class": "derived",
       "type": "array",
       "items": {
         "type": "object",
         "required": [
-          "persona",
-          "engine",
+          "specialist",
           "digest"
         ],
         "additionalProperties": false,
         "properties": {
-          "persona": {
-            "type": "string",
-            "minLength": 1
-          },
-          "engine": {
+          "specialist": {
             "type": "string",
             "minLength": 1
           },
           "digest": {
             "type": "string",
+            "minLength": 1,
+            "description": "The digest of the specialist's whole folder."
+          }
+        }
+      }
+    },
+    "groups": {
+      "x-fact-class": "derived",
+      "type": "array",
+      "description": "The groups the run can ask, with their members when the run started. Only a member can say yes in this run.",
+      "items": {
+        "type": "object",
+        "required": [
+          "group",
+          "members"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "group": {
+            "type": "string",
+            "minLength": 1
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "person",
+                "identities"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "person": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The person's name in the tenant config."
+                },
+                "identities": {
+                  "type": "object",
+                  "propertyNames": {
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  },
+                  "additionalProperties": {
+                    "type": [
+                      "string",
+                      "integer"
+                    ]
+                  },
+                  "description": "The person's identity on each channel, as the tenant config holds it."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "checks": {
+      "x-fact-class": "derived",
+      "type": "array",
+      "description": "Each check a step names, expanded to its members in order.",
+      "items": {
+        "type": "object",
+        "required": [
+          "check",
+          "members"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "check": {
+            "type": "string",
+            "minLength": 1
+          },
+          "members": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "references": {
+      "x-fact-class": "derived",
+      "type": "array",
+      "description": "Every name the workflow uses, resolved.",
+      "items": {
+        "type": "object",
+        "required": [
+          "reference",
+          "source",
+          "digest"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "reference": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The name, as the workflow writes it."
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Where the name is defined: platform, project, or the name of a catalog."
+          },
+          "digest": {
+            "type": "string",
             "minLength": 1
           }
+        }
+      }
+    },
+    "order": {
+      "x-fact-class": "derived",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]*$"
+      },
+      "description": "The derived order of the steps, by step name."
+    },
+    "workflow_author": {
+      "x-fact-class": "derived",
+      "type": "object",
+      "required": [
+        "model",
+        "engine"
+      ],
+      "additionalProperties": false,
+      "description": "Present only when a model wrote the workflow: the model and its engine.",
+      "properties": {
+        "model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "engine": {
+          "type": "string",
+          "minLength": 1
         }
       }
     },
@@ -90,7 +229,8 @@
         "type": "string",
         "minLength": 1
       },
-      "x-fact-class": "derived"
+      "x-fact-class": "derived",
+      "description": "The write limits of the run, one string for each rule: always <glob> for a protected path, writes <step>: <area> for what a step can write, areas: <area> for the tenant's areas for the workspace."
     },
     "image_digest": {
       "type": "string",

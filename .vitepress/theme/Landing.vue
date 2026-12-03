@@ -7,11 +7,12 @@ const proof = [
   { t: 'Validators are code', d: 'The same work always gets the same result. An agent cannot talk its way to a pass.', l: '/guide/how-to/add-a-validator' },
   { t: 'Formats are public', d: 'Read and check the trail with your own tools.', l: '/reference/open-formats' },
 ]
-// The four open formats: three files you write, and the evidence trail Daggry writes.
+// The five open formats: four kinds of file you write, and the evidence trail Daggry writes.
 const formats = [
-  { t: 'Workflow', d: 'The steps of a piece of work, in order.', l: '/guide/how-to/write-a-workflow' },
-  { t: 'Project config', d: 'How to check one project and what to protect in it.', l: '/guide/how-to/set-up-a-project' },
-  { t: 'Tenant config', d: 'Which workflows run, which personas work and where a person must approve.', l: '/guide/how-to/set-up-a-tenant' },
+  { t: 'Workflow', d: 'The steps of a piece of work: what each one makes and what must pass on it.', l: '/guide/how-to/write-a-workflow' },
+  { t: 'Project config', d: 'What the names mean in one project: its team, its validators and what to protect.', l: '/guide/how-to/set-up-a-project' },
+  { t: 'Catalog', d: 'What several projects share, each entry with a version.', l: '/guide/how-to/use-a-catalog' },
+  { t: 'Tenant config', d: 'Who the people are, what starts a run and where a person must approve.', l: '/guide/how-to/set-up-a-tenant' },
   { t: 'Evidence trail', d: 'Every result, signed and linked. Daggry writes it.', l: '/guide/concepts/trust' },
 ]
 // Each chip links to its example's heading on the examples page (VitePress heading slugs).
@@ -23,27 +24,30 @@ const kinds = [
   { t: 'Process a list of items', a: 'process-a-list-of-items' },
   { t: 'Migrate files in batches', a: 'migrate-files-in-batches' },
   { t: 'Update documentation', a: 'update-documentation' },
-  { t: 'Run a release check', a: 'run-a-release-check' },
+  { t: 'Verify a release', a: 'verify-a-release' },
   { t: 'Audit and report', a: 'audit-and-report' },
 ]
 
-// Software example. A nine-line workflow with no agent step: run a script, validate, wait for you, open a pull request.
+// The example workflow nightly_export, whole: one command step and the validator that must pass on what it wrote.
 // Valid against public/schemas/workflow.json. Split into key/value pieces for colouring.
 const snippet: { k?: string; v?: string; p?: string }[][] = [
-  [{ k: 'format' }, { p: ': ' }, { v: 'daggry/workflow@1' }],
-  [{ k: 'steps' }, { p: ':' }],
-  [{ p: '  - ' }, { k: 'id' }, { p: ': ' }, { v: 'migrate' }],
-  [{ p: '    ' }, { k: 'kind' }, { p: ': ' }, { v: 'command' }],
-  [{ p: '    ' }, { k: 'run' }, { p: ': ' }, { p: '[' }, { v: 'sh' }, { p: ', ' }, { v: 'scripts/migrate-config.sh' }, { p: ']' }],
-  [{ p: '    ' }, { k: 'scope' }, { p: ': [' }, { v: '"config/**"' }, { p: ']' }],
-  [{ p: '  - { ' }, { k: 'id' }, { p: ': ' }, { v: 'validate' }, { p: ', ' }, { k: 'kind' }, { p: ': ' }, { v: 'verify' }, { p: ', ' }, { k: 'validators' }, { p: ': [' }, { v: 'project' }, { p: '] }' }],
-  [{ p: '  - { ' }, { k: 'id' }, { p: ': ' }, { v: 'review' }, { p: ', ' }, { k: 'kind' }, { p: ': ' }, { v: 'human' }, { p: ', ' }, { k: 'of' }, { p: ': ' }, { v: 'migrate' }, { p: ' }' }],
-  [{ p: '  - { ' }, { k: 'id' }, { p: ': ' }, { v: 'pr' }, { p: ', ' }, { k: 'kind' }, { p: ': ' }, { v: 'effect' }, { p: ', ' }, { k: 'do' }, { p: ': ' }, { v: 'open-pr' }, { p: ' }' }],
+  [{ k: 'format' }, { p: ': ' }, { v: '"daggry/workflow@1"' }],
+  [{ k: 'workflow' }, { p: ':' }],
+  [{ p: '  ' }, { k: 'name' }, { p: ': ' }, { v: '"nightly export"' }],
+  [{ p: '  ' }, { k: 'purpose' }, { p: ': ' }, { v: '"Produce the nightly export and verify it."' }],
+  [{ p: '  ' }, { k: 'inputs' }, { p: ':  []' }],
+  [{ p: '  ' }, { k: 'outputs' }, { p: ': [' }, { v: '"change@1"' }, { p: ']' }],
+  [{ p: '  ' }, { k: 'steps' }, { p: ':' }],
+  [{ p: '    ' }, { k: 'run_export' }, { p: ':' }],
+  [{ p: '      ' }, { k: 'uses' }, { p: ': ' }, { v: '"command@1"' }],
+  [{ p: '      ' }, { k: 'runs' }, { p: ': ' }, { v: '"export_data"' }],
+  [{ p: '      ' }, { k: 'produces' }, { p: ': [' }, { v: '"change@1"' }, { p: ']' }],
+  [{ p: '      ' }, { k: 'approvals' }, { p: ': [' }, { v: '"export_matches"' }, { p: ']' }],
 ]
 
 const doors = [
   { t: 'Understand it', time: '10 minutes', d: 'Read the story of one night, then what you can use Daggry for.', l: '/guide/' },
-  { t: 'Try it', time: 'Hands on', d: 'Run a first workflow, approve it and verify its trail.', l: '/guide/getting-started' },
+  { t: 'See a first run', time: 'Hands on', d: 'A small workflow, your approval and a verified trail. The page shows the design: the built binary reads an earlier shape of the file, and the roadmap says which.', l: '/guide/getting-started' },
   { t: 'See the build status', time: '2 minutes', d: 'The roadmap is the one page that states what is built.', l: '/roadmap' },
 ]
 </script>
@@ -64,7 +68,7 @@ const doors = [
       </p>
       <div class="cta">
         <a class="btn primary" :href="withBase('/guide/')">See one night</a>
-        <a class="btn" :href="withBase('/guide/getting-started')">Try it</a>
+        <a class="btn" :href="withBase('/guide/getting-started')">See a first run</a>
       </div>
     </section>
 
@@ -85,8 +89,8 @@ const doors = [
       <h2>Go to bed. Wake at <em>daggry</em>.</h2>
       <p class="sub">
         A software example: you label an issue, and it becomes a pull request. You agree the plan with the team in
-        plain replies on the issue. The agent writes a test for every criterion, and Daggry shows that each test fails.
-        The agent works until they pass, and Daggry runs them again on a clean copy. If a machine dies at 3 a.m., a new
+        plain replies on the issue. One agent writes a test for every criterion, and Daggry shows that each test fails.
+        Another works until they pass, and Daggry runs them again on a clean copy. If a machine dies at 3 a.m., a new
         runner starts from the last sealed change. You review the pull request, and your reply is part of the trail.
       </p>
       <Overnight />
@@ -96,7 +100,7 @@ const doors = [
       <p class="eyebrow">How it works</p>
       <h2>Describe it once. <em>Check every step.</em></h2>
       <p class="sub">
-        A workflow is a short file: the steps, the validators that check the work, and the moments you decide.
+        A workflow is a short file: the steps, what must pass on each one, and the moments a person decides.
         Daggry runs on your own cluster.
       </p>
       <HowItWorks />
@@ -111,11 +115,12 @@ const doors = [
       <h2>A factory kit, <em>not one machine</em>.</h2>
       <p class="sub">
         Seven modules, each with one job. You set them up as your own factory, and you can replace any of them.
-        You write three files and Daggry writes the fourth, the evidence trail. All four formats are published,
-        so your own tools can read them.
+        Four kinds of file and one trail: you write the workflow, the project config and the tenant config, and can
+        share a catalog. Daggry writes the evidence trail. All five formats are published, so your own tools can
+        read them.
       </p>
       <KitDiagram />
-      <div class="proof four">
+      <div class="proof five">
         <a v-for="f in formats" :key="f.t" class="card" :href="withBase(f.l)">
           <h3>{{ f.t }}</h3>
           <p>{{ f.d }}</p>
@@ -142,7 +147,7 @@ const doors = [
         </a>
       </div>
       <p class="honest">
-        A seal proves that the validator ran and that the record is unchanged. It does not prove that you chose
+        A seal proves that code checked the result and that the record is unchanged. It does not prove that you chose
         the right validators.
         <a :href="withBase('/guide/concepts/trust')">Read the limits</a>
       </p>
@@ -152,16 +157,16 @@ const doors = [
       <p class="eyebrow">What you can use it for</p>
       <h2>If a script can check it, <em>Daggry can run it</em>.</h2>
       <p class="sub">
-        Software, a document review, a data refresh, an audit. This software example needs no agent: it runs a
-        script, validates the result, waits for you, and opens a pull request.
+        Software, a document review, a data refresh, an audit. This example needs no agent: it runs a script, and a
+        validator must pass on what the script wrote.
       </p>
       <div class="work">
         <ul class="chips">
           <li v-for="k in kinds" :key="k.a"><a :href="withBase(`/guide/how-to/workflow-patterns#${k.a}`)">{{ k.t }}</a></li>
         </ul>
         <figure class="code">
-          <pre tabindex="0" aria-label="Example workflow file, nine lines"><code><template v-for="(line, i) in snippet" :key="i"><span v-for="(s, j) in line" :key="j" :class="s.k ? 'k' : s.v ? 'v' : 'p'">{{ s.k ?? s.v ?? s.p }}</span>{{ '\n' }}</template></code></pre>
-          <figcaption>A complete workflow. The validator is named in the project config, where the run cannot change it.</figcaption>
+          <pre tabindex="0" aria-label="Example workflow file"><code><template v-for="(line, i) in snippet" :key="i"><span v-for="(s, j) in line" :key="j" :class="s.k ? 'k' : s.v ? 'v' : 'p'">{{ s.k ?? s.v ?? s.p }}</span>{{ '\n' }}</template></code></pre>
+          <figcaption>A complete workflow. It names a command and a validator. Both are defined in the project config, where the run cannot change them.</figcaption>
         </figure>
       </div>
       <p class="more"><a :href="withBase('/guide/use-cases')">See the nine examples</a></p>
@@ -228,7 +233,10 @@ const doors = [
 .wide + .wide { margin-top: 64px; }
 
 .proof { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin-top: 8px; }
-.proof.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* Five cards: three in the first row, two in the second. */
+.proof.five { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.proof.five .card { grid-column: span 2; }
+.proof.five .card:nth-child(n + 4) { grid-column: span 3; }
 .card, .door { display: block; min-width: 0; padding: 26px; border-radius: 22px; border: 1px solid var(--vp-c-divider); background: var(--dg-btn-bg); text-decoration: none; color: inherit; transition: transform .2s, box-shadow .2s; }
 .card:hover, .door:hover { transform: translateY(-2px); box-shadow: 0 14px 34px -18px var(--dg-btn-shadow); }
 .card h3, .door h3 { font-family: var(--font-display); font-weight: 400; font-size: 1.6rem; line-height: 1.1; margin: 0 0 10px; letter-spacing: -0.01em; color: var(--dg-ink); }
@@ -263,10 +271,10 @@ const doors = [
 .door:first-child { background: linear-gradient(135deg, var(--dg-warm-fill), var(--dg-rose-fill)); border-color: var(--dg-warm-stroke); }
 
 @media (max-width: 959px) { .dg { padding-inline: 0; } }
-@media (max-width: 1000px) { .proof.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 880px) { .work { grid-template-columns: minmax(0, 1fr); gap: 24px; } }
 @media (max-width: 800px) {
-  .proof, .proof.four, .doors { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .proof, .proof.five, .doors { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .proof.five .card, .proof.five .card:nth-child(n + 4) { grid-column: auto; }
   .hero { padding: 72px 0 90px; }
   .wide { padding-top: 64px; }
   .wide + .wide { margin-top: 48px; }

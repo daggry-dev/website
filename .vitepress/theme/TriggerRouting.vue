@@ -6,46 +6,36 @@ const rows = [
     "tone": "warm",
     "chips": [
       {
-        "t": "idea-to-pr"
-      }
-    ],
-    "note": "An idea becomes a spec, a plan and a pull request."
-  },
-  {
-    "code": "on: issue-labeled\nlabel: bug",
-    "tone": "warm",
-    "chips": [
-      {
-        "t": "fix-bug"
-      }
-    ],
-    "note": "Two triggers can start one workflow."
-  },
-  {
-    "code": "on: issue-typed\nissue_type: Bug",
-    "tone": "warm",
-    "chips": [
-      {
-        "t": "fix-bug"
+        "t": "issue_to_pr"
       }
     ],
     "note": "The issue is the work item, and the conversation happens there."
+  },
+  {
+    "code": "on: issue-labeled\nlabel: docs",
+    "tone": "warm",
+    "chips": [
+      {
+        "t": "fix_docs"
+      }
+    ],
+    "note": "Another label starts another workflow."
   },
   {
     "code": "on: schedule\ncron: \"0 2 * * *\"",
     "tone": "cool",
     "chips": [
       {
-        "t": "bug-hunter"
+        "t": "nightly_export"
       }
     ],
-    "note": "No issue to start from, so Daggry opens one for the run."
+    "note": "No issue to start from. The trigger gives the objective and sets its own channel."
   }
 ]
 </script>
 
 <template>
   <DgRows :rows="rows" left="on GitHub" right="starts the workflow">
-    How triggers route work. The label factory on an issue starts the workflow idea-to-pr. The label bug and the issue type Bug both start fix-bug. A schedule starts bug-hunter every night, and Daggry opens an issue for that run. Triggers live in the tenant config, never in the repository.
+    How triggers route work. The label factory on an issue starts the workflow issue_to_pr. The label docs starts fix_docs. A schedule starts nightly_export every night, with the objective the trigger gives. Triggers live in the tenant config, never in the repository.
   </DgRows>
 </template>

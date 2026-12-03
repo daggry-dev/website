@@ -15,7 +15,7 @@ const cols = [
     "t": "The run waits",
     "tone": "warm",
     "items": [
-      "waiting: a person is needed, for an approval or an answer",
+      "waiting: a person is needed, for an approval, an answer, a grant, an input or a workflow's approval",
       "parked: a limit is reached and the work waits for it to reset"
     ]
   },
@@ -26,7 +26,7 @@ const cols = [
     "items": [
       "succeeded",
       "failed",
-      "stopped: a person stopped it, or nobody answered for 14 days"
+      "stopped: a person stopped it, or nobody answered before the wait ran out"
     ]
   }
 ]

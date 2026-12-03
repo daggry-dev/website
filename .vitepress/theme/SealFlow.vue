@@ -54,7 +54,7 @@ import DgArrow from './DgArrow.vue'
     </div>
     <figcaption class="cap">
       Sealing a record: take its digest, combine it with the link that ends the trail so far, sign the new link,
-      and add it to the trail. Change any earlier record and every later digest stops matching.
+      and add it to the trail. Change any earlier record and its digest stops matching, and so does every later link.
     </figcaption>
   </figure>
 </template>

@@ -3,70 +3,52 @@ import DgRows from './DgRows.vue'
 const rows = [
   {
     "t": "Build what an issue asks",
-    "d": "Started by a label. The objective is the issue.",
+    "d": "Started by the label factory. The objective is the issue.",
     "tone": "warm",
     "chips": [
-      {
-        "t": "planner"
-      },
-      {
-        "t": "developer"
-      },
-      {
-        "t": "reviewer"
-      }
+      { "t": "issue_to_pr" },
+      { "t": "product_manager" },
+      { "t": "software_architect" },
+      { "t": "test_engineer" },
+      { "t": "developer" },
+      { "t": "code_reviewer" }
     ],
-    "note": "You approve the plan and the pull request."
+    "note": "A product owner approves the spec and the plan. A maintainer approves the change before the merge."
   },
   {
-    "t": "Hunt for a bug every night",
+    "t": "Fix a documentation issue",
+    "d": "Started by the label docs. The objective is the issue.",
+    "tone": "cool",
+    "chips": [
+      { "t": "fix_docs" },
+      { "t": "technical_writer" }
+    ],
+    "note": "No person, while the change is small and inside docs."
+  },
+  {
+    "t": "Refresh the export every night",
     "d": "Started by a schedule, with a standing objective.",
     "tone": "cool",
     "chips": [
-      {
-        "t": "planner"
-      },
-      {
-        "t": "developer"
-      },
-      {
-        "t": "reviewer"
-      }
+      { "t": "nightly_export" },
+      { "t": "the command export_data" }
     ],
-    "note": "You approve the plan and the pull request, on the issue Daggry opens."
+    "note": "No agent and no person. A validator decides."
   },
   {
-    "t": "Keep the documentation current",
-    "d": "Started by a schedule.",
-    "tone": "cool",
+    "t": "Fix one page on request",
+    "d": "Started by daggry run, with the objective as text.",
     "chips": [
-      {
-        "t": "planner"
-      },
-      {
-        "t": "developer"
-      }
+      { "t": "fix_docs" },
+      { "t": "technical_writer" }
     ],
-    "note": "Merges itself while the change is small and inside docs."
-  },
-  {
-    "t": "Check a release",
-    "d": "Started by a command, with the objective as text.",
-    "chips": [
-      {
-        "t": "planner"
-      },
-      {
-        "t": "developer"
-      }
-    ],
-    "note": "You read the result."
+    "note": "The same workflow as for the label docs, with another objective."
   }
 ]
 </script>
 
 <template>
-  <DgRows :rows="rows" left="the mission" right="the same team">
-    One team on four missions. A label on an issue starts a build of what the issue asks, and you approve the plan and the pull request. A schedule starts a nightly bug hunt with a standing objective, and you approve its plan and its pull request on the issue Daggry opens. Another schedule keeps the documentation current and merges small changes itself. A command starts a release check with the objective as text. The personas and the checks are the same each time, and each run seals its objective, its work and its checks in the same kind of evidence trail.
+  <DgRows :rows="rows" left="the mission" right="the workflow and who works">
+    Four missions on one project. The label factory on an issue starts the workflow issue_to_pr with five specialists: a product owner approves the spec and the plan, and a maintainer approves the change before the merge. The label docs starts fix_docs with the technical writer, and a small change inside docs merges with no person. A schedule starts nightly_export every night with a standing objective: a command produces the export and a validator decides. The command daggry run starts fix_docs with the objective as text. Each run seals its objective, its work and what decided on it in the same kind of evidence trail.
   </DgRows>
 </template>

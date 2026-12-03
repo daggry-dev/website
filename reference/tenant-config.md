@@ -2,220 +2,335 @@
 
 *Reference*
 
-The tenant config is one YAML document that says how a tenant's factory works: which personas work, which workflows it offers, which validators and judges projects share, where a person must approve, and what each project gets. Read this page to look up a key or the precedence rule. For the steps, follow [Set up a tenant](/guide/how-to/set-up-a-tenant).
+The tenant config is one YAML document that holds what your organisation decides for its factory: who the people are, what starts a run, which workflows, catalogs and areas each repository can use, where a person must always approve, and every limit. Read this page to look up a key. For the steps, follow [Set up a tenant](/guide/how-to/set-up-a-tenant).
 
-The control plane holds the document outside every runner, so no agent can change it. A run pins what it uses from it in the run lock, the first record of the run: each persona with the digest of its instructions, each validator and each judge. The evidence trail therefore shows which rules a run ran under, and a later change to the document applies to new runs only.
+The control plane holds the document outside every runner, so no agent can change it. A run pins what it uses from it in the run lock, the first record of the run: the groups it can ask, with their members, and the digest of every catalog entry it names. The evidence trail therefore shows which rules a run ran under, and a later change to the document applies to new runs only.
 
-The documents on this page are illustrative. `<engine>` stands for the name of a coding-agent engine your installation provides.
+The documents on this page are illustrative. `<engine>` stands for the name of a coding-agent engine your installation provides, and `<digest>` for the digest a catalog is pinned at.
 
 <TenantConfigMap />
 
-The diagram pairs the main sections of the document with what each gives a run. For what lives in which file, see the diagram on the [Reference](/reference/) page.
+The diagram pairs the main sections of the document with what each gives a run.
 
 ## The document
 
-The smallest tenant config that works has three things: who can approve, a credential for the engine and one trigger. Daggry ships the rest.
+The smallest tenant config for the example project names the people and their groups, the organisation's catalog, a credential for the engine, and one project with one trigger.
 
 ```yaml
 format: daggry/tenant@1
-
-approvers: [4411, 5207]
-
+people:
+  anna: { github: 4411, cli: anna }
+  ben:  { github: 5207 }
+groups:
+  product_owners: [anna]
+  maintainers:    [anna, ben]
+approval:
+  default_group: maintainers
+catalogs:
+  own: { source: example/factory-catalog, digest: "<digest>", runners: [offline] }
 agents:
   engines:
     <engine>:
       credential:
         ref: model-credential
-
 projects:
   example/shop-web:
+    start: [maintainers, product_owners]
+    workflows:
+      allowed: [issue_to_pr]
+    groups:
+      allowed: [product_owners, maintainers]
     triggers:
-      factory_label:
-        on: issue-labeled
-        label: factory
-        workflow: idea-to-pr
+      factory_label: { on: issue-labeled, label: factory, workflow: issue_to_pr }
 ```
 
-With this document, an approver who labels an issue `factory` gets the default team on it. See [The default team](#the-default-team).
+With this document, Anna or Ben labels an issue of `example/shop-web` with `factory`, and a run of the workflow `issue_to_pr` starts. The workflow file, the specialists and the project config are in the repository. See [Set up a project](/guide/how-to/set-up-a-project).
 
 The table lists the sections. Only `format`, always `daggry/tenant@1`, is required.
 
 | Section | What it holds |
 |---|---|
-| `approvers` | The numeric GitHub ids of the people who can start, steer and approve runs. See [Who Daggry listens to](/reference/conversation#who-daggry-listens-to). |
-| [`personas`](#personas) | The named agents every project can use, besides the default team. |
-| [`workflows`](#workflows) | The workflows the tenant offers, besides the one Daggry ships. |
-| [`agents`](#agents) | The engines, and where a person must approve. |
-| [`validators`](#validators), [`judges`](#judges) | Validators and judges that projects share. |
-| [`projects`](#projects) | The workspaces the factory serves, and what each one gets. |
-| [`orchestration`](#orchestration), [`runners`](#runners) | Scheduling limits, runner images and runner classes. |
+| [`people`, `groups`](#people-and-groups) | The people, their identity on each channel, and the groups they are in. |
+| [`approval`](#approval) | Where a person must always approve, and the default group. |
+| [`catalogs`](#catalogs) | The catalogs the tenant allows, each pinned at a digest. |
+| [`agents`](#agents) | The engines that specialists run on, and their credentials. |
+| [`limits`](#limits) | The number for everything that repeats. |
+| [`conversation`](#conversation) | The channels a run can use. |
+| [`projects`](#projects) | The workspaces the factory serves, and what each one is allowed. It holds the [triggers](#triggers) and the [`workflow_limits`](#workflow_limits) of one workspace. |
+| [`workflow_limits`](#workflow_limits) | At the top level: limits on a workflow that a model writes, for every workspace. |
+| [`orchestration`](#orchestration), [`runners`](#runners) | How jobs are given to runners, the runner images and the runner classes. |
 | [`extensions`](#extensions) | What the tenant registers beyond what Daggry ships. |
+
+The document holds no path of a project, no validator and no specialist. Those belong to a project or a catalog. See [The five places](/reference/names#the-five-places).
 
 Every object is closed: a key this page does not define is refused, unless it is an [extension key](/reference/open-formats#extension-keys). The document uses the strict [YAML subset](/reference/workflow-rules#yaml-subset).
 
-## personas
+A name you choose in this document is snake_case: a lowercase letter, then lowercase letters, digits and `_`. This holds for a person, a group, a catalog, a runner class, a trigger and the key of an identity, such as `github`. None of them can contain `-`, so a group named `release-managers` is refused. A channel is the exception: it is a fixed value in kebab-case, such as `github-issue`.
 
-A persona is a named agent that your team defines once: an engine, and the instructions it works under. An `agent` step in a workflow names a persona and holds no instructions of its own. So the same workflow can run with your team's planner, and a change to how the planner works is a change to one persona, not to every workflow. `personas` is a map from a persona name to its entry. The table lists the keys.
+::: details The full document of the example tenant
+The sections of this page show parts of this document.
 
-| Key | Required | Meaning |
-|---|---|---|
-| `engine` | yes | The name of an engine in `agents.engines`. |
-| `instructions.text` | one of the two | The instructions, inline. |
-| `instructions.path` | one of the two | The instruction file, relative to the root of `source`. |
-| `source.workspace`, `source.revision` | with `instructions.path` | The workspace that holds the instruction file, and the revision it is read from. |
-| `description` | no | One or two sentences that say what the persona is for. |
-
-A name starts with a lowercase letter and holds lowercase letters, digits, `-` and `_`.
-
-These rules apply to a persona.
-
-- **Instructions say how, the objective says what.** The persona's instructions describe how this member of the team always works. The run supplies what to do now: its objective, sealed when the run starts. A step adds no instructions of its own. Besides its instructions, a persona gets the objective, the sealed outputs of the steps before it, the outputs it must hand in and its scope. Nothing else reaches it.
-- **Instructions are pinned.** A file is read from one revision, and inline text is part of this document. Both are held outside every run, so an agent cannot change what instructs it.
-- **A project can define its own.** A persona in the `personas` of a [Project config](/reference/project-config#personas) wins over a tenant persona of the same name, for runs on that workspace.
-- **The trail names the persona.** The run lock pins each persona a run uses, with its engine and the digest of its instructions. Every record an `agent` step seals carries the persona's name and that digest. See [Stamped keys](/reference/envelope#stamped-keys).
-
-### The default team
-
-Daggry ships a team and a workflow, so a new tenant defines nothing before its first run. The table lists them.
-
-| Shipped | What it is |
-|---|---|
-| `planner` | A persona that turns an objective into a plan with checkable criteria, and asks when the objective is unclear. |
-| `developer` | A persona that writes the proof for each criterion, then the work that makes it pass. |
-| `reviewer` | A persona that reads a whole change and posts its findings as review comments. |
-| `idea-to-pr` | A workflow: plan, your approval, build until every criterion is covered, pull request, review, your approval, merge. See [The workflow behind this page](/guide/how-to/issue-to-pr#finish-review-fix-merge). |
-
-The default team runs on the tenant's engine. Each shipped persona and the workflow are pinned by digest in the run lock, like your own. To change one, define a persona or a workflow of the same name: yours wins.
-
-<Lookup />
-
-The diagram shows how Daggry resolves a name in a workflow, for a persona, a validator or a judge: it looks in the project config of the baseline first, then in the tenant config, and refuses the run when it starts if neither has the name.
-
-::: details A persona for the replay engine
-The `replay` engine plays back a recorded session instead of starting a model. A persona on it takes `transcript`, the path of the recording in `source`, in place of `instructions`.
+```yaml
+format: daggry/tenant@1
+people:
+  anna: { github: 4411, cli: anna }
+  ben:  { github: 5207 }
+groups:
+  product_owners:  [anna]
+  maintainers:     [anna, ben]
+  database_admins: [ben]
+approval:
+  require: [plan]
+  default_group: maintainers
+catalogs:
+  own:  { source: example/factory-catalog, digest: "<digest>", runners: [offline, networked] }
+  acme: { source: acme/factory-catalog, digest: "<digest>", runners: [offline] }
+agents:
+  engines:
+    <engine>:
+      credential:
+        ref: model-credential
+runners:
+  classes:
+    offline:   { module: agent-runner, network: none }
+    networked: { module: deterministic-runner, network: open }
+orchestration:
+  attempts: { max: 3 }
+limits:
+  attempts: { default: 3, max: 8 }
+  stuck_grants: 3
+  turns: 10
+  remind: 172800
+  wait: 1209600
+  step: { timeout: 3600, max_spend: 20 }
+  run:  { max_spend: 150 }
+  body_bytes: 1048576
+conversation:
+  allowed: [github-issue, cli]
+extensions:
+  adapters:
+    cobertura: { version: 1 }
+  effects:
+    tag_release@1:
+      module: release-tagger
+      requires: [change@1, merge_commit@1]
+      subject: change@1
+      delivers: release_tag@1
+      repeatable: false
+projects:
+  example/shop-web:
+    start: [maintainers, product_owners]
+    workflows:
+      allowed: [issue_to_pr, fix_docs, nightly_export]
+    areas: [app, tests, docs, exports, migrations]
+    groups:
+      allowed: [product_owners, maintainers, database_admins]
+    trust_project: true
+    workflow_limits:
+      author_approval: required
+      change_needs_one_of: [project, devgate@3]
+      effect_needs_group_of: [maintainers]
+      freeze_required: [tests]
+      allowed:
+        specialists: [developer, technical_writer]
+        commands: []
+        effects: [open_pull_request@1]
+      steps_max: 8
+      attempts_total_max: 20
+    triggers:
+      factory_label: { on: issue-labeled, label: factory, workflow: issue_to_pr }
+      docs_label:    { on: issue-labeled, label: docs, workflow: fix_docs }
+      nightly:
+        on: schedule
+        cron: "0 2 * * *"
+        objective: Refresh the export.
+        workflow: nightly_export
+        conversation: { via: [cli] }
+```
 :::
 
-## workflows
+## People and groups
 
-The `workflows` section lists the workflows the tenant offers, and pins each to one file content. The table lists the keys.
+`people` and `groups` say who Daggry listens to. A workflow never names a person: it lists an approver, the project config binds the approver to a group, and the group is defined here.
+
+```yaml
+people:
+  anna: { github: 4411, cli: anna }
+  ben:  { github: 5207 }
+groups:
+  product_owners:  [anna]
+  maintainers:     [anna, ben]
+  database_admins: [ben]
+```
+
+The table lists the keys.
 
 | Key | Meaning |
 |---|---|
-| `workflows.<name>.source.workspace` | The workspace that holds the workflow file. |
-| `workflows.<name>.source.path` | The path of the file in that workspace. |
-| `workflows.<name>.source.revision` | The revision the file is read from. |
+| `people.<name>` | One person. The entry holds the person's identity on each channel, and at least one. |
+| `people.<name>.github` | The person's numeric GitHub id. Daggry uses it on the channel `github-issue`. |
+| `people.<name>.cli` | The person's identity on the channel `cli`. |
+| `groups.<name>` | A list of people, by their names in `people`. |
 
-A project entry assigns a workflow by its name here. The workspace a run works on never assigns a workflow to itself. For the file, see [Workflow file](/reference/workflow-schema).
+These rules apply.
+
+- **Any one member can say yes.** A yes from one member of the group that was asked seals the approval. Daggry cannot require a count of yeses from one group. See [Approvers](/reference/approvals#approvers).
+- **A group is used by name.** An approver of a project binds one in `group`. A project entry lists the groups that can start a run in `start`. `approval.default_group` names the group of `human@3`.
+- **The run lock pins the groups and their members.** Each run records the groups it can ask, with the members and their identities when the run started. A change here applies to new runs only, and a verifier can check who could approve.
+- **A group names known people.** A group that names a person `people` lacks is refused.
+
+Daggry knows a person on a channel by the identity under the first segment of the channel's name: `github` for the channel `github-issue`. For who can comment and how a yes is read, see [Comments and approvals](/reference/conversation).
+
+## approval
+
+The `approval` section holds the tenant's last word: the points where a run always asks a person, whatever the workflow lists. The table lists the keys.
+
+| Key | Meaning |
+|---|---|
+| `approval.require` | The points where a person is always asked: `plan`, `effect` or both. Absent: no point is forced. |
+| `approval.default_group` | The group of `human@3`, the approver that ships with Daggry, and so the group of every forced approval that Daggry adds. |
+
+```yaml
+approval:
+  require: [plan]
+  default_group: maintainers
+```
+
+With `plan`, a person approves every plan. With `effect`, a person approves before every effect step. A forced approval never refuses a workflow: where a step lists no approver for the point, the loader adds `human@3` to the end of the step's `approvals`, and `daggry check` prints it. No workflow, project or threshold can remove a forced approval. For the full rule, see [Forced approvals](/reference/approvals#forced-approvals).
+
+A project entry can add points for one workspace, in `projects.<workspace>.approval.require`. It adds and never removes one.
+
+Set `default_group` when you set `require`, or when a workflow lists `human@3`.
+
+## catalogs
+
+The `catalogs` section lists the catalogs this tenant allows. A catalog publishes what several projects share, under names such as `devgate@3`. A published name is defined by what Daggry ships, by a catalog listed here, or by an effect this document registers. See [Catalog](/reference/catalog).
+
+```yaml
+catalogs:
+  own:  { source: example/factory-catalog, digest: "<digest>", runners: [offline, networked] }
+  acme: { source: acme/factory-catalog, digest: "<digest>", runners: [offline] }
+```
+
+The table lists the keys of `catalogs.<name>`.
+
+| Key | Required | Meaning |
+|---|---|---|
+| `source` | yes | The workspace that holds the catalog. |
+| `digest` | yes | The digest the catalog is pinned at. Runs read the catalog at this digest and at no other. |
+| `runners` | no | The runner classes the catalog's commands, validators and specialists can use, by name. See [runners](#runners). |
+
+These rules apply.
+
+- **A new digest needs a person's yes.** A publisher can change a catalog at any time. Your runs use the new content only after a person changes `digest` here.
+- **The name is a prefix.** A workflow can write `"acme/links@1"` to pick the catalog `acme`. The prefix is needed only when two allowed catalogs publish the same name. No catalog can be named `evidence` or `daggry`.
+- **A collision is reported early.** When a new catalog would publish a name that another allowed catalog or a registered effect already has, Daggry reports it when this document is edited, before any workflow breaks.
+- **A runner class is checked when a run starts.** A catalog entry that needs a class its `runners` list lacks refuses the run.
 
 ## agents
 
-The `agents` section names the engines personas run on, and the points where a run always waits for a person. The table lists the keys.
+The `agents` section names the engines that specialists and rubric judges run on. The table lists the key.
 
 | Key | Meaning |
 |---|---|
 | `agents.engines.<name>.credential.ref` | The name of the stored secret the engine uses. The document never holds a secret value. |
-| `agents.approval.require` | The points where a run always waits for a person: `plan`, `effect` or both. |
 
-Approval rules bind every workflow, and they win over a workflow's own `auto_when`. With `plan`, a workflow whose `agent` step hands in a `plan` must have a `human` step whose `of` names that step, before any later step. With `effect`, a `human` step must come before every `effect` step. Daggry refuses a workflow that does not fit. Each approval is sealed, bound to the digest of what the person approved.
+A specialist names its engine in the `engine` setting of its `AGENT.md`, and the name resolves here and nowhere else. See [Specialists](/reference/project-config#specialists). To limit the engines of one workspace, see `agents.engines` in [projects](#projects).
 
-## validators
+## limits
 
-The `validators` section holds validators that projects share. Each is pinned to a revision and held outside every run, so it counts as evidence. For what a validator is, see [Validators](/reference/validators).
+Everything that repeats in a run has a number, and the `limits` section holds the tenant's. A lower place can lower a number and never raise it. The table lists every key.
 
-```yaml
-validators:
-  scripts:
-    licence-terms:
-      source:
-        workspace: factory-validators
-        revision: v-0009
-      run: [sh, licence/check.sh]
-      output: document
-```
+| Key | Unit | Meaning | Default |
+|---|---|---|---|
+| `limits.attempts.default` | Tries | The tries an agent step gets when it sets no `attempts`. | 3 |
+| `limits.attempts.max` | Tries | The most a step's `attempts` can be. A workflow that asks for more is refused (`attempts-over-limit`). | None |
+| `limits.stuck_grants` | Grants | The most times a person can grant a stuck step one more allowance. | None |
+| `limits.turns` | Replies | The most replies an agent can give in the thread with no new version. | None |
+| `limits.remind` | Seconds | How long a run waits for a person before it reminds the people it asked. | 172800 (2 days) |
+| `limits.wait` | Seconds | How long a run waits for a person before the wait expires and the run ends `stopped`. It must be above `remind`. | 1209600 (14 days) |
+| `limits.step.timeout` | Seconds | The longest one try of a step can run. | None |
+| `limits.step.max_spend` | The unit your installation bills in | The most one try of a step can spend. | None |
+| `limits.run.max_spend` | The unit your installation bills in | The most one run can spend. | None |
+| `limits.body_bytes` | Bytes | The largest body a step can hand in for a kind that is not a change. A larger one is refused. | None |
 
-The table lists the keys of an entry of `validators.scripts`.
+Daggry has a default for three keys. Set each of the others that you rely on.
 
-| Key | Required | Meaning |
-|---|---|---|
-| `source.workspace`, `source.revision` | yes | The workspace that holds the script, and the revision it is read from. |
-| `run` | yes | The command, with paths relative to the root of the source. See [Commands](/reference/project-config#commands). |
-| `output`, `output_file`, `role`, `timeout`, `env`, `needs` | no | The same keys as a project's validator. See [validators](/reference/project-config#validators). |
+The table lists who can lower a limit.
 
-A tenant validator runs on the project's workspace, on a clean copy of the last sealed version, with the files of its source beside it and read-only. A workflow names it by its bare name, and a project validator of the same name wins. The reserved names are in [Referring to a validator](/reference/validators#referring-to-a-validator).
+| Limit | Lowered by |
+|---|---|
+| `limits.attempts.max` | `attempts` on a step of a workflow. |
+| `limits.wait`, `limits.turns` | `wait` and `turns` of an approver in the project config. A `wait` at or below `limits.remind` is refused. |
+| `limits.step` | `timeout` and `max_spend` of a specialist, and `timeout` of a command. |
 
-## judges
+For what happens when a step reaches a limit, see [Bounds](/reference/workflow-rules#bounds).
 
-The `judges` section holds custom judges that projects share, pinned like validators. For what a judge is, see [Judges](/reference/judges). The table lists the keys of an entry of `judges.scripts`.
+## conversation
 
-| Key | Required | Meaning |
-|---|---|---|
-| `source.workspace`, `source.revision` | yes | The workspace that holds the script, and the revision it is read from. |
-| `run` | yes | The command, with paths relative to the root of the source. |
-| `timeout` | no | The longest the judge can run, in seconds. |
-
-A project judge of the same name wins. A tenant declares no rubric judge: those are declared in the project config.
-
-## projects
-
-The `projects` section lists the workspaces the factory serves and what the tenant decided for each. A run starts only for a listed workspace. The table lists the keys of `projects.<workspace>`.
+The `conversation` section lists the channels this tenant allows. A channel is where the thread of a run happens. The workflow never names one.
 
 | Key | Meaning |
 |---|---|
-| `workflows.allowed` | The workflows that can run on this workspace. Absent: every workflow the tenant offers. |
-| `workflows.default` | The workflow a run uses when it names none. |
-| `triggers` | What starts a run on this workspace. See [Triggers](#triggers). |
-| `personas.allowed` | The tenant personas that can work on this workspace. Absent: all of them. |
-| `agents.engines` | The engines that can work on this workspace. Absent: all of them. |
-| `agents.approval.require` | Approval points added to the tenant-wide rule. A project entry adds and never removes one. |
-| `areas` | Area names from the workspace's [Project config](/reference/project-config#areas). Together they are the scope of every run on this workspace. Absent: the tenant sets no scope. |
-| `trust_project` | Default `true`. With `false`, only the validators and judges this document declares count as evidence. See [When a validator counts as evidence](/reference/validators#when-a-validator-counts-as-evidence). |
-| `image` | The runner image, by its name in `runners.images`. Absent: the default image. |
+| `conversation.allowed` | The channels, such as `github-issue` and `cli`. At least one. The first is the default place of record. |
+
+A project picks from this list in `conversation.via` of its [Project config](/reference/project-config#conversation), and a [trigger](#triggers) can set its own. A channel that this list lacks is refused. See [Comments and approvals](/reference/conversation).
+
+## projects
+
+The `projects` section lists the workspaces the factory serves and what the tenant allows each. A run starts only for a listed workspace. The key of an entry is the workspace id, such as `example/shop-web`.
 
 ```yaml
 projects:
   example/shop-web:
+    start: [maintainers, product_owners]
     workflows:
-      allowed: [delivery]
-      default: delivery
-    personas:
-      allowed: [planner, test-writer, implementer]
-    agents:
-      approval:
-        require: [effect]
-    areas: [app]
+      allowed: [issue_to_pr, fix_docs, nightly_export]
+    areas: [app, tests, docs, exports, migrations]
+    groups:
+      allowed: [product_owners, maintainers, database_admins]
+    trust_project: true
 ```
 
-A project entry narrows the tenant's own lists: a name the tenant lacks is refused, and so is a trigger whose workflow is not allowed on the workspace. Daggry checks the rest when a run starts and refuses the run when a workflow does not fit the workspace: an area the project config lacks, a `verify` step that names `project` where the project has no canonical validator, or a tool the image does not hold.
+The table lists the keys of `projects.<workspace>`.
+
+| Key | Meaning |
+|---|---|
+| `start` | The groups whose members can start a run on this workspace. |
+| `workflows.allowed` | The workflows that can run on this workspace. A bare name, such as `issue_to_pr`, is the file `.daggry/workflows/issue_to_pr.yaml` of the project. A name such as `issue_to_pr@2` is a catalog's. |
+| `areas` | Area names from the workspace's [Project config](/reference/project-config#areas). A run on this workspace can write only paths inside these areas. At least one. Absent: the tenant does not narrow what a run can write. |
+| `groups.allowed` | The groups that the project's approvers can bind. Absent: any group. |
+| `trust_project` | Default `true`. With `false`, the project's own validators, judges, checks and thresholds do not count as evidence. |
+| `approval.require` | Forced approvals for this workspace, added to the tenant's. See [approval](#approval). |
+| `agents.engines` | The engines that can work on this workspace. Absent: all of them. |
+| `image` | The runner image, by its name in `runners.images`. Absent: the default image. |
+| [`triggers`](#triggers) | What starts a run on this workspace. |
+| [`workflow_limits`](#workflow_limits) | Limits on a workflow that a model writes. |
+
+**`trust_project: false`.** Use it for a workspace whose own validators you do not accept as proof. A workflow that names a validator, a judge, a check or a threshold of the project config is then refused when the run starts. Published ones still count: what Daggry ships and what an allowed catalog publishes. The project's areas, commands, kinds, approvers and specialists still apply. See [When a validator counts as evidence](/reference/validators#when-a-validator-counts-as-evidence).
+
+**What Daggry checks, and when.** A name this document lacks is refused: a group in `start` that `groups` lacks, or a trigger whose workflow the workspace is not allowed. When the tenant allows a catalog workflow for a workspace, Daggry checks that the project has what the workflow requires (`missing-requirement`). Some names depend on the workspace, so Daggry checks them when a run starts and refuses the run if one fails: an area the project config lacks, a tool the image lacks, a group the workspace cannot use, a runner class a catalog cannot use.
 
 ### Triggers
 
-A trigger starts a run when something happens on GitHub, so nobody has to run a command. Triggers live here, in the tenant config, and never in the repository: a repository cannot assign itself a workflow. `triggers` is a map from a trigger name to its entry.
+A trigger starts a run when something happens on GitHub, so nobody has to run a command. Triggers live here and never in the repository: a workspace never assigns itself a workflow. The workflow file can be in the repository. Which workflow runs, and when, is the tenant's decision. `triggers` is a map from a trigger name to its entry.
 
 <TriggerRouting />
 
-The diagram shows four triggers of one project and the workflow each starts: two labels, an issue type and a schedule.
+The diagram shows the three triggers of the example project and the workflow each starts: two labels and a schedule.
 
 ```yaml
 projects:
   example/shop-web:
     triggers:
-      factory_label:
-        on: issue-labeled
-        label: factory
-        workflow: idea-to-pr
-      bug_label:
-        on: issue-labeled
-        label: bug
-        workflow: fix-bug
-      bug_type:
-        on: issue-typed
-        issue_type: Bug
-        workflow: fix-bug
-      nightly_hunt:
+      factory_label: { on: issue-labeled, label: factory, workflow: issue_to_pr }
+      docs_label:    { on: issue-labeled, label: docs, workflow: fix_docs }
+      nightly:
         on: schedule
         cron: "0 2 * * *"
-        objective: Find and fix one defect in the app area. Prove it with a failing test first.
-        workflow: bug-hunter
+        objective: Refresh the export.
+        workflow: nightly_export
+        conversation: { via: [cli] }
 ```
 
 The table lists the keys of a trigger.
@@ -227,35 +342,73 @@ The table lists the keys of a trigger.
 | `issue_type` | with `issue-typed` | The issue type. |
 | `cron` | with `schedule` | When to run, as a five-field cron expression in UTC. |
 | `objective` | with `schedule` | The standing objective of every run the trigger starts. With an issue or a pull request it is optional, and it comes before their text. |
-| `workflow` | yes | The name of a workflow in [`workflows`](#workflows). |
+| `workflow` | yes | A workflow in the workspace's `workflows.allowed`. |
+| `conversation.via` | no | The channels of the runs this trigger starts, in place of the project's. Each must be in the tenant's `conversation.allowed`. |
 
 These rules apply to triggers.
 
 - **Many triggers, one workflow.** Several triggers can start the same workflow, and a project can have any number of triggers.
-- **Every run has an objective.** For `issue-labeled` and `issue-typed`, the objective is the title and the body of the issue, and the run talks to you there. For `pull-request-opened`, it is the title and the body of the pull request. For `schedule`, it is the trigger's `objective`. Daggry seals the objective as the work item when the run starts, with the trigger's name and the fields of the event beside it. The text takes no placeholders: a persona reads the event fields from the same record.
-- **A schedule opens its own issue.** A scheduled run has no issue to start from, so Daggry opens one for each run with the objective as its text, and the run reports and asks there.
-- **Only an approver starts a run, and an issue has one run at a time.** See [Starting, waiting and stopping](/reference/conversation#starting-waiting-and-stopping).
+- **Every run has an objective.** For `issue-labeled` and `issue-typed`, the objective is the title and the body of the issue, and the run talks to you there. For `pull-request-opened`, it is the title and the body of the pull request. For `schedule`, it is the trigger's `objective`. Daggry seals the objective as the work item when the run starts, with the trigger's name and the fields of the event beside it. The text takes no placeholders: a specialist reads the event fields from the same record.
+- **A schedule has no issue to start from.** On the channel `github-issue`, Daggry opens an issue for each scheduled run, with the objective as its text, and the run reports and asks there. The trigger `nightly` sets its own channel, `cli`.
+- **Only a member of a `start` group starts a run, and an issue has one run at a time.** See [Starting, waiting and stopping](/reference/conversation#starting-waiting-and-stopping).
 - **The trail names the trigger.** The work item of the run holds the objective and the trigger that started it, and `daggry status` shows the trigger.
 
 Daggry's GitHub App watches the repository for these events. See [Install Daggry](/guide/how-to/deploy).
 
-## Precedence
+### workflow_limits {#workflow_limits}
 
-Three files set rules for a run, and each has one owner. The tenant's rule wins over the project's, and the project's wins over the workflow's.
+A model can write a workflow file for one request. Most teams never need this. `workflow_limits` says what such a file must hold before Daggry runs it. A file outside the limits is refused (`workflow-limit`).
 
-<ConfigFiles />
+```yaml
+workflow_limits:
+  author_approval: required
+  change_needs_one_of: [project, devgate@3]
+  effect_needs_group_of: [maintainers]
+  freeze_required: [tests]
+  allowed:
+    specialists: [developer, technical_writer]
+    commands: []
+    effects: [open_pull_request@1]
+  steps_max: 8
+  attempts_total_max: 20
+```
 
-The diagram shows who writes each file and the order in which they win. The table lists what each file sets.
+The table lists the keys of `projects.<workspace>.workflow_limits`.
 
-| File | Sets | Cannot |
-|---|---|---|
-| Tenant config | The shared personas, validators and judges. The workflows, engines and approval points for each workspace. Every limit. | - |
-| [Project config](/reference/project-config) | What is true of one workspace: its areas, validators, judges, own personas and protected paths. | Choose a workflow, an approval rule or the scope of a run. |
-| [Workflow](/reference/workflow-schema) | The steps of one piece of work: which persona, which validators and judges, and the scope of each step. | Widen a project or tenant rule. |
+| Key | Requires |
+|---|---|
+| `author_approval` | `required` or `waived`. Unless it is `waived`, the run waits, with `waiting_for: workflow`, until a person says yes to the digest of the file. |
+| `change_needs_one_of` | Every step that produces `change@1` lists at least one of these in `approvals`. A bare name is the project's. |
+| `effect_needs_group_of` | Every effect step lists an approver bound to one of these groups, or `human@3` when the default group is one of them. The rule names groups, so a project cannot meet it with a look-alike name. |
+| `freeze_required` | A step whose change touches one of these areas lists the area in `freeze`. This is checked when the step seals. |
+| `allowed.specialists`, `allowed.commands`, `allowed.effects` | The specialists, commands and effects the file can name. An empty list allows none. |
+| `steps_max` | The most steps the file can hold. |
+| `attempts_total_max` | The most attempts the steps of the file can have, added together. |
 
-Precedence is about limits. Name lookup runs the other way: for a persona, a validator or a judge of the same name, the project's wins over the tenant's, because the project knows its own work best. With `trust_project: false`, the tenant takes that back for validators and judges.
+A `workflow_limits` section can also sit at the top level of the document, beside `projects`. It holds for every workspace. It takes published names and group names only, and it has no `freeze_required`, because a bare name and an area belong to one project.
 
-Only a person widens a rule. A project or a workflow can add limits, and an agent can change none of the three files. Inside one run, the one widening is a person's grant, sealed as an approval, such as [unfreeze](/reference/protected-paths#unfreeze-grant).
+For how Daggry loads and seals such a file, see [Workflows a model writes](/reference/workflow-rules#workflows-a-model-writes).
+
+## Who can narrow what
+
+Everything a run uses is defined in one of five places, and a lower place can only narrow what a higher place allows. The order is platform, tenant config, catalog, project config, workflow file.
+
+<FivePlaces />
+
+The diagram shows the five places from top to bottom, who owns each, and the one rule between them. For what each place holds, see [The five places](/reference/names#the-five-places).
+
+The table lists what this document sets and how a lower place narrows it.
+
+| The tenant sets | A lower place narrows it with |
+|---|---|
+| The areas of a workspace, `projects.<workspace>.areas` | `writes` of a specialist or a command, and `freeze` on a step. |
+| The groups a workspace can use, `groups.allowed` | `group` of an approver in the project config. |
+| The channels, `conversation.allowed` | `conversation.via` in the project config. |
+| The runner classes of a catalog, `catalogs.<name>.runners` | `needs.runner` of a command, a validator or a specialist. |
+| The numbers in `limits` | `attempts` on a step, `wait` and `turns` of an approver, `timeout` and `max_spend` of a specialist, `timeout` of a command. |
+| Forced approvals, `approval.require` | Nothing. A project entry of this document can add a point. No place removes one. |
+
+Only a person widens a rule, and the act is sealed: an approval, an [unfreeze grant](/reference/protected-paths#unfreeze-grant), or a grant to a step that is stuck. An agent can change none of the five places.
 
 ## Other sections
 
@@ -263,19 +416,21 @@ You rarely change these sections after the first setup.
 
 ### orchestration
 
-The `orchestration` section holds the limits Daggry follows when it gives work to runners. The table lists the keys.
+The `orchestration` section holds the limits Daggry follows when it gives jobs to runners. The table lists the keys.
 
 | Key | Meaning |
 |---|---|
-| `orchestration.concurrency_cap` | The most attempts that run at one time for this tenant. |
+| `orchestration.concurrency_cap` | The most jobs that run at one time for this tenant. |
 | `orchestration.lease_seconds` | The length of a job lease. |
-| `orchestration.attempts.max` | The most attempts one job can have. A job that needs one more fails the run. |
-| `orchestration.retry.backoff_seconds` | The wait before a new attempt starts after a lapsed lease. |
+| `orchestration.attempts.max` | The most times one job is started, the retries after a crash included. A job that needs one more fails the run. |
+| `orchestration.retry.backoff_seconds` | The wait before a retry of a job starts after a lapsed lease. |
 | `orchestration.parking.max_seconds` | The longest a run stays `parked` before it fails. See [States and reasons](/reference/api#states-and-reasons). |
+
+A retry of a job is a new runner that takes over after a crash. It is never an attempt of a step: `limits.attempts` and the `attempts` of a workflow count tries of an agent step. See [Bounds](/reference/workflow-rules#bounds).
 
 ### runners
 
-The `runners` section holds the images that run steps, and the isolation class of each kind of runner. The table lists the keys.
+The `runners` section holds the images that run steps, and the isolation class of each sort of runner. The table lists the keys.
 
 | Key | Meaning |
 |---|---|
@@ -283,23 +438,45 @@ The `runners` section holds the images that run steps, and the isolation class o
 | `runners.images.<name>.tools` | The tools the image holds, by the labels a project config uses in `needs.tools`. |
 | `runners.images.<name>.default` | `true` on at most one image: the one a workspace gets when its project entry names none. |
 | `runners.classes.<name>.module` | `deterministic-runner` or `agent-runner`. |
-| `runners.classes.<name>.network` | `none` or `open`. |
-| `runners.classes.<name>.model_credential` | Whether a runner of the class holds an engine's credential. Always `false` for `deterministic-runner`. |
+| `runners.classes.<name>.network` | `none` or `open`. With `none`, a runner of the class has no network. With `open`, it can reach the network. |
+| `runners.classes.<name>.model_credential` | Optional. Whether a runner of the class holds an engine's credential. |
 
-A validator asks for a class by name in `needs.runner`. No class gives a runner the signing key.
+**When `model_credential` is absent.** A runner of the class uses the credential of its engine in `agents.engines`. A `deterministic-runner` class never holds an engine's credential: for it the value is always `false`, and `true` is refused.
+
+**The runner class decides.** What a step can reach, and whether its runner holds an engine's credential, depends on the class of its runner and on nothing else. What an `agent-runner` class with `network: none` can still reach, such as its engine, is not defined yet. See [Open points](/roadmap#open-points).
+
+A specialist, a command and a validator ask for a class by name in `needs.runner`. No class gives a runner the signing key.
 
 ### extensions
 
-Daggry ships the five step kinds, the nine artifact kinds, the `open-pr` and `merge-pr` effects and the output formats `junit`, `tap`, `libtest` and `sarif`. The `extensions` section registers anything a tenant adds to those. Most tenants leave it out. The table lists the keys.
+The `extensions` section registers what a tenant adds to what Daggry ships: readers of more output formats, and more effects. Most tenants leave it out. For what ships, see [What Daggry ships](/reference/platform).
 
-| Key | Registers |
+```yaml
+extensions:
+  adapters:
+    cobertura: { version: 1 }
+  effects:
+    tag_release@1:
+      module: release-tagger
+      requires: [change@1, merge_commit@1]
+      subject: change@1
+      delivers: release_tag@1
+      repeatable: false
+```
+
+The table lists the keys.
+
+| Key | Meaning |
 |---|---|
-| `extensions.adapters.<format>.version` | A reader for one more tool output format. A validator's `output` names the format. |
-| `extensions.effects.<name>.version` | One more effect that an `effect` step can name in `do`. |
-| `extensions.step_kinds.<namespace>/<name>` | One more step kind, with `module` (what runs it) and `schema` (the URL of the JSON Schema for its keys). See [Extension step kinds](/reference/workflow-rules#extension-step-kinds). |
-| `extensions.artifact_kinds.<namespace>/<name>@<major>` | One more artifact kind, with `schema`. The `evidence` and `daggry` namespaces take no added kinds. |
+| `extensions.adapters.<format>.version` | Registers a reader for one more output format of a tool. A validator's `output` names the format. The version is a whole number or a string. |
+| `extensions.effects.<name@N>` | Registers one more effect that a step can name in `uses`. The key is a published name, such as `tag_release@1`. |
+| `extensions.effects.<name@N>.module` | The module that delivers the effect. It runs in the control plane. |
+| `extensions.effects.<name@N>.requires` | The kinds a step that uses the effect must consume. A step that lacks one is refused (`performer-requirement`). |
+| `extensions.effects.<name@N>.subject` | The one consumed kind that the step's `approvals` decide on. |
+| `extensions.effects.<name@N>.delivers` | The fact kind the effect delivers, such as `release_tag@1`. The step's `produces` must be exactly this kind (`effect-produces-mismatch`). It cannot be a kind Daggry ships. |
+| `extensions.effects.<name@N>.repeatable` | `true` or `false`. With `false`, nothing can amend the subject in the run after the effect has delivered. See [Rework](/reference/workflow-rules#rework). |
 
-A name that Daggry does not ship and this section does not register is refused.
+All five keys of an effect are required. A registered effect resolves like a name Daggry ships, for this tenant only: a workflow writes `uses: "tag_release@1"`. A registered name cannot take a name Daggry ships, such as `open_pull_request@1`. A name that Daggry does not ship and this section does not register is refused.
 
 ## Where it lives
 
@@ -310,20 +487,23 @@ The table is a short, representative set.
 
 | Input | Refusal |
 |---|---|
-| No `format` key, or `format: daggry/tenant@2` | Missing `format`, or an unknown major version. |
-| A persona whose `engine` is not in `agents.engines` | An unknown engine. |
-| A persona with `instructions.path` and no `source` | A file needs a pinned source. |
+| No `format` key, or `format: daggry/tenant@2` | Missing `format`, or a version Daggry does not know. |
+| A group that names a person `people` lacks | An unknown person. |
+| A person with no identity: `carl: {}` | A person needs an identity on at least one channel. |
+| `limits` with `remind: 172800` and `wait: 86400` | A `wait` at or below `remind`. The run would stop before anyone was reminded. |
+| `extensions.effects` with the key `open_pull_request@1` | A name Daggry ships. |
+| An effect with no `repeatable` | A registered effect declares all five keys. |
+| A catalog named `evidence` | A reserved name. |
 | An `agents.engines` entry with `credential: {value: ...}` | An unknown key. A credential is given by `ref` only. |
-| `validators.scripts` with an entry that has no `source`, or one named `project` | Missing `source`, or a reserved name. |
-| A project entry whose `workflows.allowed` or `personas.allowed` names something the tenant lacks | An unknown name. |
 | A project entry with `areas: ["src/**"]` | Not an area name. The project config defines the paths. |
-| A runner class with `module: deterministic-runner` and `model_credential: true` | A deterministic runner never holds a model credential. |
+| A trigger with `on: schedule` and no `objective` | A scheduled run needs an objective. |
+| A runner class with `module: deterministic-runner` and `model_credential: true` | A deterministic runner never holds an engine's credential. |
 | `retries: 3` at the top level | An unknown key without a namespace. |
 :::
 
 ## Schema
 
-The tenant config has a published JSON Schema (draft 2020-12): [daggry-tenant-v1.json](/schemas/daggry-tenant-v1.json).
+The tenant config has a published JSON Schema (draft 2020-12): [daggry-tenant-v1.json](/schemas/daggry-tenant-v1.json). A schema checks shape only. It does not check that a name exists, such as a person in a group, or that `wait` is above `remind`.
 
 ::: details Schema: tenant config
 ```json
@@ -343,50 +523,248 @@ The tenant config has a published JSON Schema (draft 2020-12): [daggry-tenant-v1
     "format": {
       "const": "daggry/tenant@1"
     },
-    "approvers": {
-      "type": "array",
-      "uniqueItems": true,
-      "items": {
-        "type": "integer",
-        "minimum": 1
-      },
-      "description": "The numeric GitHub ids of the people who can start, steer and approve runs."
-    },
-    "workflows": {
+    "people": {
       "type": "object",
       "propertyNames": {
         "$ref": "#/$defs/name"
       },
       "additionalProperties": {
         "type": "object",
-        "required": [
-          "source"
-        ],
+        "minProperties": 1,
+        "additionalProperties": false,
+        "patternProperties": {
+          "^[a-z][a-z0-9_]*$": {
+            "oneOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "integer",
+                "minimum": 1
+              }
+            ]
+          },
+          "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
+        },
+        "description": "One person: their identity on each channel, such as github and cli."
+      },
+      "description": "The people, keyed by name."
+    },
+    "groups": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/name"
+      },
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/name"
+        },
+        "uniqueItems": true,
+        "description": "Names of people. Any one member can say yes."
+      },
+      "description": "Named lists of people."
+    },
+    "approval": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
+      },
+      "properties": {
+        "require": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "plan",
+              "effect"
+            ]
+          },
+          "uniqueItems": true,
+          "description": "The points where a person is always asked."
+        },
+        "default_group": {
+          "$ref": "#/$defs/name",
+          "description": "The group of human@3 and of a forced approval."
+        }
+      }
+    },
+    "catalogs": {
+      "type": "object",
+      "propertyNames": {
+        "allOf": [
+          {
+            "$ref": "#/$defs/name"
+          },
+          {
+            "not": {
+              "enum": [
+                "evidence",
+                "daggry"
+              ]
+            }
+          }
+        ]
+      },
+      "additionalProperties": {
+        "type": "object",
         "additionalProperties": false,
         "patternProperties": {
           "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
         },
         "properties": {
           "source": {
+            "$ref": "#/$defs/text",
+            "description": "The workspace that holds the catalog."
+          },
+          "digest": {
+            "$ref": "#/$defs/text",
+            "description": "The digest the catalog is pinned at."
+          },
+          "runners": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/name"
+            },
+            "uniqueItems": true,
+            "description": "The runner classes the catalog's commands, validators and specialists can use."
+          }
+        },
+        "required": [
+          "source",
+          "digest"
+        ]
+      },
+      "description": "The catalogs this tenant allows, keyed by name. No catalog can be named evidence or daggry."
+    },
+    "agents": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
+      },
+      "properties": {
+        "engines": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/text"
+          },
+          "additionalProperties": {
             "type": "object",
-            "required": [
-              "workspace",
-              "path",
-              "revision"
-            ],
             "additionalProperties": false,
             "patternProperties": {
               "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
             },
             "properties": {
-              "workspace": {
-                "$ref": "#/$defs/workspace"
+              "credential": {
+                "type": "object",
+                "additionalProperties": false,
+                "patternProperties": {
+                  "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
+                },
+                "properties": {
+                  "ref": {
+                    "$ref": "#/$defs/text"
+                  }
+                },
+                "required": [
+                  "ref"
+                ]
+              }
+            },
+            "required": [
+              "credential"
+            ]
+          }
+        }
+      }
+    },
+    "runners": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
+      },
+      "properties": {
+        "images": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/text"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "patternProperties": {
+              "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
+            },
+            "properties": {
+              "image": {
+                "$ref": "#/$defs/text"
               },
-              "path": {
-                "$ref": "#/$defs/name"
+              "tools": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/label"
+                }
               },
-              "revision": {
-                "$ref": "#/$defs/name"
+              "default": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "image"
+            ]
+          }
+        },
+        "classes": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/name"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "patternProperties": {
+              "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
+            },
+            "properties": {
+              "module": {
+                "enum": [
+                  "deterministic-runner",
+                  "agent-runner"
+                ]
+              },
+              "network": {
+                "enum": [
+                  "none",
+                  "open"
+                ]
+              },
+              "model_credential": {
+                "type": "boolean",
+                "description": "Whether a runner of the class holds an engine's credential. Absent: a runner of the class uses the credential of its engine in agents.engines. Always false for deterministic-runner."
+              }
+            },
+            "required": [
+              "module",
+              "network"
+            ],
+            "if": {
+              "properties": {
+                "module": {
+                  "const": "deterministic-runner"
+                }
+              },
+              "required": [
+                "module"
+              ]
+            },
+            "then": {
+              "properties": {
+                "model_credential": {
+                  "const": false
+                }
               }
             }
           }
@@ -417,7 +795,8 @@ The tenant config has a published JSON Schema (draft 2020-12): [daggry-tenant-v1
           "properties": {
             "max": {
               "type": "integer",
-              "minimum": 1
+              "minimum": 1,
+              "description": "The most times one job is started, the retries after a crash included."
             }
           }
         },
@@ -449,197 +828,295 @@ The tenant config has a published JSON Schema (draft 2020-12): [daggry-tenant-v1
         }
       }
     },
-    "personas": {
-      "type": "object",
-      "additionalProperties": false,
-      "patternProperties": {
-        "^[a-z][a-z0-9_-]*$": {
-          "$ref": "#/$defs/persona"
-        },
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      }
-    },
-    "agents": {
+    "limits": {
       "type": "object",
       "additionalProperties": false,
       "patternProperties": {
         "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
       },
       "properties": {
-        "engines": {
-          "type": "object",
-          "propertyNames": {
-            "$ref": "#/$defs/name"
-          },
-          "additionalProperties": {
-            "type": "object",
-            "required": [
-              "credential"
-            ],
-            "additionalProperties": false,
-            "patternProperties": {
-              "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-            },
-            "properties": {
-              "credential": {
-                "type": "object",
-                "required": [
-                  "ref"
-                ],
-                "additionalProperties": false,
-                "patternProperties": {
-                  "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-                },
-                "properties": {
-                  "ref": {
-                    "$ref": "#/$defs/name"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "approval": {
+        "attempts": {
           "type": "object",
           "additionalProperties": false,
           "patternProperties": {
             "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
           },
           "properties": {
-            "require": {
-              "type": "array",
-              "items": {
-                "enum": [
-                  "plan",
-                  "effect"
-                ]
-              }
+            "default": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "The tries an agent step gets when it sets no attempts."
+            },
+            "max": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "The most a step's attempts can be."
             }
           }
+        },
+        "stuck_grants": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The most times a person can grant a stuck step one more allowance."
+        },
+        "turns": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The most replies by an agent in the thread with no new version."
+        },
+        "remind": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Seconds before a waiting run reminds the people it asked."
+        },
+        "wait": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Seconds before a wait expires and the run stops."
+        },
+        "step": {
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": {
+            "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
+          },
+          "properties": {
+            "timeout": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Seconds."
+            },
+            "max_spend": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
+        },
+        "run": {
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": {
+            "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
+          },
+          "properties": {
+            "max_spend": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
+        },
+        "body_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The largest body a step can hand in, in bytes."
         }
-      }
+      },
+      "description": "The number for everything that repeats."
     },
-    "runners": {
+    "conversation": {
       "type": "object",
       "additionalProperties": false,
       "patternProperties": {
         "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
       },
       "properties": {
-        "images": {
+        "allowed": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/channel"
+          },
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "The channels this tenant allows, such as github-issue and cli."
+        }
+      }
+    },
+    "workflow_limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
+      },
+      "properties": {
+        "author_approval": {
+          "enum": [
+            "required",
+            "waived"
+          ],
+          "description": "required: a run waits until a person says yes to a workflow a model wrote."
+        },
+        "change_needs_one_of": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/publishedName"
+          },
+          "uniqueItems": true,
+          "description": "Every step that produces change@1 lists at least one of these."
+        },
+        "effect_needs_group_of": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/name"
+          },
+          "uniqueItems": true,
+          "description": "Every effect step lists an approver bound to one of these groups."
+        },
+        "allowed": {
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": {
+            "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
+          },
+          "properties": {
+            "specialists": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/publishedName"
+              },
+              "uniqueItems": true
+            },
+            "commands": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/publishedName"
+              },
+              "uniqueItems": true
+            },
+            "effects": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/publishedName"
+              },
+              "uniqueItems": true
+            }
+          }
+        },
+        "steps_max": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "attempts_total_max": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "description": "Limits on a workflow a model writes, for every workspace. Published names and group names only."
+    },
+    "extensions": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
+      },
+      "properties": {
+        "adapters": {
           "type": "object",
           "propertyNames": {
-            "$ref": "#/$defs/name"
+            "$ref": "#/$defs/formatName"
           },
           "additionalProperties": {
             "type": "object",
-            "required": [
-              "image"
-            ],
             "additionalProperties": false,
             "patternProperties": {
               "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
             },
             "properties": {
-              "image": {
-                "$ref": "#/$defs/name"
-              },
-              "tools": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/label"
-                }
-              },
-              "default": {
-                "type": "boolean"
+              "version": {
+                "type": [
+                  "string",
+                  "integer"
+                ],
+                "minLength": 1,
+                "minimum": 1
               }
-            }
-          }
+            },
+            "required": [
+              "version"
+            ]
+          },
+          "description": "Readers of more validator output formats, keyed by format name."
         },
-        "classes": {
+        "effects": {
           "type": "object",
           "propertyNames": {
-            "$ref": "#/$defs/name"
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*@[1-9][0-9]*$",
+            "not": {
+              "enum": [
+                "agent@1",
+                "command@1",
+                "open_pull_request@1",
+                "merge_pull_request@1",
+                "coverage@1",
+                "no_regression@1",
+                "fails_on_baseline@1",
+                "human@3",
+                "spec@1",
+                "plan@1",
+                "change@1",
+                "work_item@1",
+                "pull_request@1",
+                "merge_commit@1",
+                "input@1",
+                "measurement@1",
+                "verdict@1",
+                "approval@1",
+                "observation@1",
+                "run_lock@1"
+              ]
+            }
           },
           "additionalProperties": {
             "type": "object",
-            "required": [
-              "module",
-              "network",
-              "model_credential"
-            ],
             "additionalProperties": false,
             "patternProperties": {
               "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
             },
             "properties": {
               "module": {
-                "enum": [
-                  "deterministic-runner",
-                  "agent-runner"
-                ]
+                "$ref": "#/$defs/text",
+                "description": "The module that delivers the effect."
               },
-              "network": {
-                "enum": [
-                  "none",
-                  "open"
-                ]
+              "requires": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/kindRef"
+                },
+                "minItems": 1,
+                "uniqueItems": true,
+                "description": "The kinds a step that uses the effect must consume."
               },
-              "model_credential": {
-                "type": "boolean"
+              "subject": {
+                "$ref": "#/$defs/kindRef",
+                "description": "The one consumed kind that the step's approvals decide on."
+              },
+              "delivers": {
+                "allOf": [
+                  {
+                    "$ref": "#/$defs/publishedName"
+                  },
+                  {
+                    "not": {
+                      "pattern": "^([a-z][a-z0-9_]*/)?(spec@1|plan@1|change@1|work_item@1|pull_request@1|merge_commit@1|input@1|measurement@1|verdict@1|approval@1|observation@1|run_lock@1)$"
+                    }
+                  }
+                ],
+                "description": "The fact kind the effect delivers. It cannot be a kind Daggry ships."
+              },
+              "repeatable": {
+                "type": "boolean",
+                "description": "False: after the effect has delivered, nothing can amend its subject in the run."
               }
             },
-            "if": {
-              "properties": {
-                "module": {
-                  "const": "deterministic-runner"
-                }
-              }
-            },
-            "then": {
-              "properties": {
-                "model_credential": {
-                  "const": false
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "validators": {
-      "type": "object",
-      "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
-      "properties": {
-        "scripts": {
-          "type": "object",
-          "additionalProperties": false,
-          "patternProperties": {
-            "^(?!(project|daggry|coverage|no_regression|baseline_proof)$)[a-z][a-z0-9_-]*$": {
-              "$ref": "#/$defs/scriptValidator"
-            }
-          }
-        }
-      }
-    },
-    "judges": {
-      "type": "object",
-      "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
-      "properties": {
-        "scripts": {
-          "type": "object",
-          "additionalProperties": false,
-          "patternProperties": {
-            "^(?!(project|daggry|coverage|no_regression|baseline_proof)$)[a-z][a-z0-9_-]*$": {
-              "$ref": "#/$defs/scriptJudge"
-            }
-          }
+            "required": [
+              "module",
+              "requires",
+              "subject",
+              "delivers",
+              "repeatable"
+            ]
+          },
+          "description": "Effects this tenant registers, keyed by published name. A key cannot be a name Daggry ships."
         }
       }
     },
@@ -655,6 +1132,14 @@ The tenant config has a published JSON Schema (draft 2020-12): [daggry-tenant-v1
           "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
         },
         "properties": {
+          "start": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/name"
+            },
+            "uniqueItems": true,
+            "description": "The groups whose members can start a run."
+          },
           "workflows": {
             "type": "object",
             "additionalProperties": false,
@@ -665,13 +1150,160 @@ The tenant config has a published JSON Schema (draft 2020-12): [daggry-tenant-v1
               "allowed": {
                 "type": "array",
                 "items": {
-                  "$ref": "#/$defs/name"
-                }
-              },
-              "default": {
-                "$ref": "#/$defs/name"
+                  "$ref": "#/$defs/ref"
+                },
+                "uniqueItems": true
               }
             }
+          },
+          "areas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/name"
+            },
+            "minItems": 1,
+            "uniqueItems": true,
+            "description": "The areas every run on this workspace can write."
+          },
+          "groups": {
+            "type": "object",
+            "additionalProperties": false,
+            "patternProperties": {
+              "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
+            },
+            "properties": {
+              "allowed": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/name"
+                },
+                "uniqueItems": true,
+                "description": "The groups a project's approvers can bind."
+              }
+            }
+          },
+          "approval": {
+            "type": "object",
+            "additionalProperties": false,
+            "patternProperties": {
+              "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
+            },
+            "properties": {
+              "require": {
+                "type": "array",
+                "items": {
+                  "enum": [
+                    "plan",
+                    "effect"
+                  ]
+                },
+                "uniqueItems": true,
+                "description": "The points where a person is always asked."
+              }
+            },
+            "description": "Forced approvals for this workspace. It only adds to the tenant's."
+          },
+          "agents": {
+            "type": "object",
+            "additionalProperties": false,
+            "patternProperties": {
+              "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
+            },
+            "properties": {
+              "engines": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/text"
+                }
+              }
+            }
+          },
+          "image": {
+            "$ref": "#/$defs/text"
+          },
+          "trust_project": {
+            "type": "boolean",
+            "default": true,
+            "description": "False: the project's own validators, judges, checks and thresholds do not count as evidence. Published ones do."
+          },
+          "workflow_limits": {
+            "type": "object",
+            "additionalProperties": false,
+            "patternProperties": {
+              "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
+            },
+            "properties": {
+              "author_approval": {
+                "enum": [
+                  "required",
+                  "waived"
+                ],
+                "description": "required: a run waits until a person says yes to a workflow a model wrote."
+              },
+              "change_needs_one_of": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/ref"
+                },
+                "uniqueItems": true,
+                "description": "Every step that produces change@1 lists at least one of these."
+              },
+              "effect_needs_group_of": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/name"
+                },
+                "uniqueItems": true,
+                "description": "Every effect step lists an approver bound to one of these groups."
+              },
+              "allowed": {
+                "type": "object",
+                "additionalProperties": false,
+                "patternProperties": {
+                  "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
+                },
+                "properties": {
+                  "specialists": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/ref"
+                    },
+                    "uniqueItems": true
+                  },
+                  "commands": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/ref"
+                    },
+                    "uniqueItems": true
+                  },
+                  "effects": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/publishedName"
+                    },
+                    "uniqueItems": true
+                  }
+                }
+              },
+              "steps_max": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "attempts_total_max": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "freeze_required": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/name"
+                },
+                "uniqueItems": true,
+                "description": "A step whose change touches one of these areas must list it in freeze."
+              }
+            },
+            "description": "Limits on a workflow a model writes for this workspace."
           },
           "triggers": {
             "type": "object",
@@ -679,10 +1311,6 @@ The tenant config has a published JSON Schema (draft 2020-12): [daggry-tenant-v1
             "patternProperties": {
               "^[a-z][a-z0-9_]*$": {
                 "type": "object",
-                "required": [
-                  "on",
-                  "workflow"
-                ],
                 "additionalProperties": false,
                 "patternProperties": {
                   "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
@@ -697,26 +1325,48 @@ The tenant config has a published JSON Schema (draft 2020-12): [daggry-tenant-v1
                     ]
                   },
                   "label": {
-                    "$ref": "#/$defs/name",
+                    "$ref": "#/$defs/text",
                     "description": "With issue-labeled: the label that starts a run."
                   },
                   "issue_type": {
-                    "$ref": "#/$defs/name",
+                    "$ref": "#/$defs/text",
                     "description": "With issue-typed: the issue type that starts a run."
                   },
                   "cron": {
-                    "$ref": "#/$defs/name",
+                    "$ref": "#/$defs/text",
                     "description": "With schedule: a five-field cron expression, in UTC."
                   },
                   "workflow": {
-                    "$ref": "#/$defs/name",
-                    "description": "The name of a workflow in the workflows section."
+                    "$ref": "#/$defs/ref",
+                    "description": "A workflow the workspace is allowed. A bare name is the project's. name@N is a catalog's."
                   },
                   "objective": {
-                    "$ref": "#/$defs/name",
+                    "$ref": "#/$defs/text",
                     "description": "The standing objective of every run this trigger starts. Required with schedule. With an issue or a pull request, it comes before their text."
+                  },
+                  "conversation": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "patternProperties": {
+                      "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
+                    },
+                    "properties": {
+                      "via": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/$defs/channel"
+                        },
+                        "minItems": 1,
+                        "uniqueItems": true
+                      }
+                    },
+                    "description": "The channels of the runs this trigger starts, in place of the project's."
                   }
                 },
+                "required": [
+                  "on",
+                  "workflow"
+                ],
                 "allOf": [
                   {
                     "if": {
@@ -774,182 +1424,48 @@ The tenant config has a published JSON Schema (draft 2020-12): [daggry-tenant-v1
               }
             },
             "description": "What starts a run on this workspace, keyed by trigger name."
-          },
-          "personas": {
-            "type": "object",
-            "additionalProperties": false,
-            "patternProperties": {
-              "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-            },
-            "properties": {
-              "allowed": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/personaName"
-                },
-                "uniqueItems": true
-              }
-            }
-          },
-          "agents": {
-            "type": "object",
-            "additionalProperties": false,
-            "patternProperties": {
-              "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-            },
-            "properties": {
-              "engines": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/name"
-                }
-              },
-              "approval": {
-                "type": "object",
-                "additionalProperties": false,
-                "patternProperties": {
-                  "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-                },
-                "properties": {
-                  "require": {
-                    "type": "array",
-                    "items": {
-                      "enum": [
-                        "plan",
-                        "effect"
-                      ]
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "areas": {
-            "type": "array",
-            "minItems": 1,
-            "uniqueItems": true,
-            "items": {
-              "type": "string",
-              "pattern": "^[a-z][a-z0-9_-]*$"
-            }
-          },
-          "image": {
-            "$ref": "#/$defs/name"
-          },
-          "trust_project": {
-            "type": "boolean",
-            "default": true,
-            "description": "False: only validators and judges the tenant config declares count as evidence. A project's own are previews."
           }
         }
-      }
-    },
-    "extensions": {
-      "type": "object",
-      "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
       },
-      "properties": {
-        "adapters": {
-          "type": "object",
-          "propertyNames": {
-            "$ref": "#/$defs/formatName"
-          },
-          "additionalProperties": {
-            "type": "object",
-            "required": [
-              "version"
-            ],
-            "additionalProperties": false,
-            "patternProperties": {
-              "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-            },
-            "properties": {
-              "version": {
-                "$ref": "#/$defs/name"
-              }
-            }
-          }
-        },
-        "effects": {
-          "type": "object",
-          "propertyNames": {
-            "$ref": "#/$defs/effectName"
-          },
-          "additionalProperties": {
-            "type": "object",
-            "required": [
-              "version"
-            ],
-            "additionalProperties": false,
-            "patternProperties": {
-              "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-            },
-            "properties": {
-              "version": {
-                "$ref": "#/$defs/name"
-              }
-            }
-          }
-        },
-        "step_kinds": {
-          "type": "object",
-          "propertyNames": {
-            "type": "string",
-            "pattern": "^[^/@]+/[^/@]+$"
-          },
-          "additionalProperties": {
-            "type": "object",
-            "required": [
-              "module",
-              "schema"
-            ],
-            "additionalProperties": false,
-            "patternProperties": {
-              "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-            },
-            "properties": {
-              "module": {
-                "enum": [
-                  "deterministic-runner",
-                  "agent-runner",
-                  "control-plane"
-                ]
-              },
-              "schema": {
-                "$ref": "#/$defs/name"
-              }
-            }
-          }
-        },
-        "artifact_kinds": {
-          "type": "object",
-          "propertyNames": {
-            "type": "string",
-            "pattern": "^(?!evidence/|daggry/)[^/@]+/[^/@]+@[0-9]+$"
-          },
-          "additionalProperties": {
-            "type": "object",
-            "required": [
-              "schema"
-            ],
-            "additionalProperties": false,
-            "patternProperties": {
-              "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-            },
-            "properties": {
-              "schema": {
-                "$ref": "#/$defs/name"
-              }
-            }
-          }
-        }
-      }
+      "description": "One entry for each workspace, keyed by workspace id."
     }
   },
   "$defs": {
     "name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "description": "A name: a lowercase letter, then lowercase letters, digits and _."
+    },
+    "publishedName": {
+      "type": "string",
+      "pattern": "^(?!(evidence|daggry)/)([a-z][a-z0-9_]*/)?[a-z][a-z0-9_]*@[1-9][0-9]*$",
+      "description": "A published name, name@N."
+    },
+    "ref": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/name"
+        },
+        {
+          "$ref": "#/$defs/publishedName"
+        }
+      ],
+      "description": "A bare name or a published name."
+    },
+    "kindRef": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/publishedName"
+        },
+        {
+          "not": {
+            "pattern": "^([a-z][a-z0-9_]*/)?(input@1|measurement@1|verdict@1|approval@1|observation@1|run_lock@1)$"
+          }
+        }
+      ],
+      "description": "A published kind."
+    },
+    "text": {
       "type": "string",
       "minLength": 1
     },
@@ -961,247 +1477,9 @@ The tenant config has a published JSON Schema (draft 2020-12): [daggry-tenant-v1
       "type": "string",
       "minLength": 1
     },
-    "path": {
+    "channel": {
       "type": "string",
-      "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$))\\S+$"
-    },
-    "command": {
-      "type": "array",
-      "minItems": 1,
-      "items": {
-        "type": "string",
-        "minLength": 1
-      },
-      "description": "A program and its arguments. The first string is the program. No shell reads the list."
-    },
-    "validatorName": {
-      "type": "string",
-      "pattern": "^(?!(project|daggry|coverage|no_regression|baseline_proof)$)[a-z][a-z0-9_-]*$"
-    },
-    "scriptValidator": {
-      "type": "object",
-      "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
-      "properties": {
-        "source": {
-          "type": "object",
-          "required": [
-            "workspace",
-            "revision"
-          ],
-          "additionalProperties": false,
-          "patternProperties": {
-            "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-          },
-          "properties": {
-            "workspace": {
-              "$ref": "#/$defs/workspace"
-            },
-            "revision": {
-              "$ref": "#/$defs/name"
-            }
-          }
-        },
-        "run": {
-          "$ref": "#/$defs/command"
-        },
-        "role": {
-          "$ref": "#/$defs/label",
-          "default": "custom"
-        },
-        "output": {
-          "type": "string",
-          "pattern": "^[a-z][a-z0-9_-]*$",
-          "default": "exit-code",
-          "description": "How Daggry reads the output: exit-code (default), document, or the name of a tool format such as junit or sarif."
-        },
-        "output_file": {
-          "$ref": "#/$defs/path",
-          "description": "The file the validator writes its output to. Absent: standard output."
-        },
-        "timeout": {
-          "type": "integer",
-          "minimum": 1
-        },
-        "env": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
-          }
-        },
-        "needs": {
-          "type": "object",
-          "additionalProperties": false,
-          "patternProperties": {
-            "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-          },
-          "properties": {
-            "tools": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/label"
-              }
-            },
-            "runner": {
-              "$ref": "#/$defs/name"
-            }
-          }
-        }
-      },
-      "required": [
-        "source",
-        "run"
-      ]
-    },
-    "scriptJudge": {
-      "type": "object",
-      "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
-      "properties": {
-        "source": {
-          "type": "object",
-          "required": [
-            "workspace",
-            "revision"
-          ],
-          "additionalProperties": false,
-          "patternProperties": {
-            "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-          },
-          "properties": {
-            "workspace": {
-              "$ref": "#/$defs/workspace"
-            },
-            "revision": {
-              "$ref": "#/$defs/name"
-            }
-          }
-        },
-        "run": {
-          "$ref": "#/$defs/command"
-        },
-        "timeout": {
-          "type": "integer",
-          "minimum": 1
-        }
-      },
-      "required": [
-        "source",
-        "run"
-      ]
-    },
-    "personaName": {
-      "type": "string",
-      "pattern": "^[a-z][a-z0-9_-]*$"
-    },
-    "persona": {
-      "type": "object",
-      "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
-      "properties": {
-        "description": {
-          "$ref": "#/$defs/name",
-          "description": "One or two sentences that say what the persona is for."
-        },
-        "engine": {
-          "$ref": "#/$defs/name",
-          "description": "The name of an engine in agents.engines of the tenant config."
-        },
-        "source": {
-          "type": "object",
-          "required": [
-            "workspace",
-            "revision"
-          ],
-          "additionalProperties": false,
-          "patternProperties": {
-            "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-          },
-          "properties": {
-            "workspace": {
-              "$ref": "#/$defs/workspace"
-            },
-            "revision": {
-              "$ref": "#/$defs/name"
-            }
-          },
-          "description": "The pinned workspace and revision that hold the instruction file. Required with instructions.path."
-        },
-        "instructions": {
-          "type": "object",
-          "additionalProperties": false,
-          "minProperties": 1,
-          "maxProperties": 1,
-          "properties": {
-            "text": {
-              "type": "string",
-              "minLength": 1,
-              "description": "The instructions, inline."
-            },
-            "path": {
-              "$ref": "#/$defs/path",
-              "description": "The instruction file, relative to the root of the persona's source."
-            }
-          },
-          "description": "The persona's instructions: exactly one of text and path."
-        },
-        "transcript": {
-          "$ref": "#/$defs/path",
-          "description": "For a persona on the replay engine: the recorded transcript it plays back, in place of instructions."
-        }
-      },
-      "required": [
-        "engine"
-      ],
-      "oneOf": [
-        {
-          "required": [
-            "instructions"
-          ]
-        },
-        {
-          "required": [
-            "transcript"
-          ]
-        }
-      ],
-      "if": {
-        "anyOf": [
-          {
-            "required": [
-              "transcript"
-            ]
-          },
-          {
-            "required": [
-              "instructions"
-            ],
-            "properties": {
-              "instructions": {
-                "required": [
-                  "path"
-                ]
-              }
-            }
-          }
-        ]
-      },
-      "then": {
-        "required": [
-          "source"
-        ]
-      }
-    },
-    "effectName": {
-      "type": "string",
-      "pattern": "^([A-Za-z0-9_-]+/)?[a-z][a-z0-9_-]*$"
+      "pattern": "^[a-z][a-z0-9-]*$"
     },
     "formatName": {
       "type": "string",
@@ -1217,5 +1495,6 @@ The tenant config has a published JSON Schema (draft 2020-12): [daggry-tenant-v1
 The list names the pages to read next.
 
 - For what a workspace says about itself, see [Project config](/reference/project-config).
-- For the workflow file a persona works in, see [Workflow file](/reference/workflow-schema).
-- For validators and judges, see [Validators](/reference/validators) and [Judges](/reference/judges).
+- For what several projects share, see [Catalog](/reference/catalog).
+- For what must pass on a step and how a person is asked, see [Approvals](/reference/approvals).
+- For where each definition belongs, see [References](/reference/names).

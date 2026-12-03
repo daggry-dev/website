@@ -4,6 +4,10 @@ No run can start until Daggry is on a cluster.
 This page takes you from an empty namespace to a working `daggry` command on your own Kubernetes cluster.
 It is for the cluster admin. If someone else installs Daggry for you, go to [Run your first workflow](/guide/getting-started).
 
+::: warning
+Daggry is not publicly released. Installation is from source, for early users: you build the images, the chart and the `daggry` binary yourself, so this page names no download and gives no chart address. See [What you can do today](/roadmap#what-you-can-do-today).
+:::
+
 The install puts the signing key and the evidence trail in the control plane, on your cluster. No runner ever holds the key, so only the control plane can seal a record.
 
 The page installs Daggry for software work, where the forge is GitHub. The commands and outputs are illustrative. Placeholders in angle brackets, such as `<namespace>`, stand for values you choose.
@@ -21,9 +25,9 @@ Check these before you start. Each missing item stops the install.
 
 ## Install Daggry
 
-Nine steps take you from an empty namespace to a working CLI. The steps are the same whichever way you obtain the images.
+Nine steps take you from an empty namespace to a working CLI.
 
-1. **Get the images.** Build or obtain the control plane image, the runner image and each job image the tenant config offers. Push them to your registry. Reference each one by digest.
+1. **Build the images.** Build the control plane image, the runner image and each job image the tenant config offers, from the source. Push them to your registry. Reference each one by digest.
 
 2. **Create a namespace for the release.**
 
@@ -33,8 +37,8 @@ Nine steps take you from an empty namespace to a working CLI. The steps are the 
 
 3. **Connect GitHub.** Daggry reaches GitHub as a GitHub App. The App's private key is the forge key. It stays in the control plane and never enters a runner.
 
-   1. Create a GitHub App with the webhook turned off. Daggry does not need a public address.
-   2. Grant these repository permissions: Contents (read and write), Pull requests (read and write), Issues (read) and Metadata (read). Leave Workflows ungranted.
+   1. Create a GitHub App.
+   2. Grant the repository permissions in the table after these steps. Grant no other permission.
    3. Generate a private key.
    4. Install the App on the repositories Daggry can work on, and no others.
    5. Create the Secret in the release namespace. Its keys are `app-id` and `private-key.pem`. Its name must match the chart value `github.secret`. The chart never creates it.
@@ -47,6 +51,19 @@ Nine steps take you from an empty namespace to a working CLI. The steps are the 
 
    Without the Secret, the control plane starts but cannot fetch issues, and `daggry run` fails.
 
+   The table lists the permissions and what Daggry uses each for.
+
+   | Permission | Access | What Daggry uses it for |
+   |---|---|---|
+   | Contents | Read and write | It reads the repository, pushes the branch of each run and merges a pull request. |
+   | Pull requests | Read and write | It opens a draft pull request, keeps it up to date, marks it ready and merges it. It reads reviews and review comments, and it posts in the thread there. |
+   | Issues | Read and write | It reads an issue, its labels, its comments and its edits. It posts in the thread, and it opens an issue for each scheduled run. |
+   | Metadata | Read | It reads the repository itself. |
+
+   The App also needs these events from each repository: an issue is labelled, typed or edited; a label is removed; a comment is added to an issue or a pull request; a pull request is opened; a review or a review comment is added; an issue or a pull request is closed. They start runs, carry what people say and stop runs. See [Triggers](/reference/tenant-config#triggers) and [Comments and approvals](/reference/conversation).
+
+   Four points are not defined yet: how the events reach the control plane, with a webhook or without one; how a thumbs-up reaches it; which permission lets Daggry read who can write to the repository; and which lets it read the repository's own required status checks. See [Open points](/roadmap#open-points).
+
 4. **Store the engine's credential.** Agent steps need a credential for the engine. Store it in a Secret under the key `key`. The tenant config names the Secret and never holds its value.
 
    ```sh
@@ -56,9 +73,9 @@ Nine steps take you from an empty namespace to a working CLI. The steps are the 
 
    A runner never renews a credential. Replace the Secret before the credential expires.
 
-5. **Write the tenant config.** It says which workflows run, which personas do the work and where a person must approve. See [Set up a tenant](/guide/how-to/set-up-a-tenant).
+5. **Write the tenant config.** It says who the people are, what starts a run, what each repository can use and where a person must approve. [Set up a tenant](/guide/how-to/set-up-a-tenant) shows the file. How the file is loaded into the control plane is not defined yet. See [Open points](/roadmap#open-points).
 
-6. **Install the Daggry chart with your values.** Set only the values you need to change. For every value, see [Helm chart values](/reference/helm-chart).
+6. **Install the Daggry chart with your values.** The chart is in the source. Set only the values you need to change. For every value, see [Helm chart values](/reference/helm-chart).
 
 7. **Wait for the control plane.**
 
@@ -92,7 +109,7 @@ Nine steps take you from an empty namespace to a working CLI. The steps are the 
      --output jsonpath='{.data.token}' | base64 --decode)
    ```
 
-9. **Install the CLI.** Put the `daggry` binary on your path and check that it runs.
+9. **Install the CLI.** Build the `daggry` binary from the source, put it on your path and check that it runs.
 
    ```sh
    daggry --help
@@ -101,26 +118,25 @@ Nine steps take you from an empty namespace to a working CLI. The steps are the 
    For every command, see the [CLI reference](/reference/cli).
 
 ::: details What gets installed?
-The chart creates one control-plane Deployment with a single replica, a Service, a data volume and two token Secrets. Five things run on your cluster.
+The chart creates one control-plane Deployment with a single replica, a Service, a data volume and two token Secrets. Four things run on your cluster.
 
-- **Control plane.** Takes in work, seals results and serves the API. It holds the signing key, the forge key and the evidence trail.
+- **Control plane.** Takes in work, seals results and serves the API. It holds the signing key, the forge key and the evidence trail. It also turns each job into a pod, watches it and deletes it when it ends. That part can run in a pod of its own: see [Helm chart values](/reference/helm-chart).
 - **Conductor.** Decides which step runs next. It holds no key and seals nothing. By default it runs inside the control plane process.
-- **Launcher.** Turns each job into a pod, watches it and deletes it when it ends. It runs in the control plane process by default.
-- **Runner.** Runs the steps of one job inside the pod, with a token for that one job, a GitHub token for one repository and the engine's credential.
-- **Engine.** The coding-agent program a persona runs on.
+- **Runner.** Runs the steps of one job inside the pod, with a token for that one job. Its runner class decides what else it holds and what it can reach on the network. See [runners](/reference/tenant-config#runners).
+- **Engine.** The coding-agent program a specialist runs on.
 
 Every connection goes out from the pod. Nothing dials into a pod. If a runner stops responding, Daggry deletes its pod and starts a new one from the last sealed change. See [The modules and where they run](/guide/concepts/modules).
 :::
 
 ::: details Do I need to install validators?
-No. A project declares its validators in `.daggry/project.yaml`, and the tenant config declares shared ones. The default judge and the named judges `coverage` and `no_regression` need no declaration. See [Add a validator](/guide/how-to/add-a-validator).
+No. A project defines its validators in `.daggry/project.yaml`, and a catalog publishes the ones that several projects share. The default judge and the three shipped judges, `coverage@1`, `no_regression@1` and `fails_on_baseline@1`, need no setup. See [Add a validator](/guide/how-to/add-a-validator).
 :::
 
 ## Upgrade
 
 Upgrade when you have new images. Runs that are in progress keep their old ones.
 
-1. Build or obtain the new images and push them to your registry.
+1. Build the new images and push them to your registry.
 2. Install the chart again with the same values and the new digests.
 3. Wait for the rollout, as in the first install.
 

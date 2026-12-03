@@ -64,7 +64,7 @@
 .dgm .arrow { fill: var(--dg-edge); }
 .dgm .arrow.hot { fill: var(--dg-edge-hot); }
 
-/* HTML explainer diagrams (HowItWorks, SealFlow, CheckFlow, LoopGate, ...) ---
+/* HTML explainer diagrams (HowItWorks, SealFlow, CheckFlow, ...) ---
    Real text in cards, so they reflow instead of scrolling: a row on wide
    panels, a column on narrow ones. Every width is min-width: 0 so long words
    wrap and nothing pushes the page sideways at 320px. */

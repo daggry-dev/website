@@ -6,7 +6,7 @@ import DgIcon from './DgIcon.vue'
 const records = [
   { t: '22:04', h: 'Plan approved by you', d: 'Five criteria. You replied "looks right, go ahead" on the issue. Your reply is tied to this exact plan.', by: 'recorded by code', fp: '9c1e', prev: 'start' },
   { t: '23:17', h: 'Tests written and shown to fail', d: 'One for each criterion. Every new test fails on the code as it was, so each really tests something.', by: 'checked by code', fp: '4b7a', prev: '9c1e' },
-  { gap: 'Rounds 1 to 3: the agent works on what still fails and code re-runs every test, 23:40 to 05:30' },
+  { gap: 'Tries 1 to 3: the agent works on what still fails and code re-runs every test, 23:40 to 05:30' },
   { t: '05:41', h: 'Tests pass on a clean copy', d: 'Code re-ran every test on a fresh copy of the code: 0 failures, all five criteria covered.', by: 'checked by code', fp: 'e0d3', prev: '2f6a' },
   { t: '06:03', h: 'Pull request opened', d: 'Ready for your review on the pull request, with this trail beside it. Your comments there join the trail.', by: 'recorded by code', fp: 'a41f', prev: 'e0d3' },
 ] as const
@@ -45,8 +45,8 @@ const records = [
       </div>
     </div>
     <figcaption class="cap">
-      An example trail, shortened to four of its twelve records. Each record says what happened and that code checked
-      it, and is linked to the trail before it. One command verifies the whole trail on your own machine.
+      An example trail, shortened to four of its records. Each record says what happened and that code checked
+      it, and is linked to the trail before it. One command checks the whole trail again on your own machine.
     </figcaption>
   </figure>
 </template>
