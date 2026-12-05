@@ -13,6 +13,7 @@
     "lists",
     "specialists",
     "groups",
+    "start",
     "boundary_rules"
   ],
   "additionalProperties": false,
@@ -177,38 +178,110 @@
           "members": {
             "type": "array",
             "items": {
-              "type": "object",
-              "required": [
-                "person",
-                "identities"
-              ],
-              "additionalProperties": false,
-              "properties": {
-                "person": {
-                  "$ref": "#/$defs/name",
-                  "description": "The person, by their name in the tenant config."
-                },
-                "identities": {
-                  "type": "object",
-                  "additionalProperties": {
-                    "type": [
-                      "string",
-                      "integer"
-                    ]
-                  },
-                  "propertyNames": {
-                    "$ref": "#/$defs/name"
-                  },
-                  "description": "The person's identity on each channel, as the tenant config holds it."
-                }
-              }
+              "type": "string",
+              "pattern": "^github:[1-9][0-9]*$",
+              "description": "A member by GitHub id, github:<id>. The login is not sealed: it can change, and the id cannot."
             },
-            "description": "The members when the run started."
+            "description": "The members when the run started, one identity string each.",
+            "uniqueItems": true
           }
         }
       },
       "x-fact-class": "derived",
-      "description": "The groups the run can ask. Only a member can say yes in this run."
+      "description": "The groups the run can ask, and the groups of the start list. Only a member can say yes in this run."
+    },
+    "start": {
+      "type": "object",
+      "required": [
+        "by",
+        "rule"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "by": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^github:[1-9][0-9]*$"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Who started the run, github:<id>. null for a schedule, which has no person."
+        },
+        "rule": {
+          "enum": [
+            "write-access",
+            "group",
+            "schedule"
+          ],
+          "description": "write-access: the starter can write to the repository. group: the starter is a member of a group of the start list. schedule: a schedule started the run."
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/name"
+          },
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "With group only: the groups of the start list. Their members are in groups."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "rule": {
+                "const": "schedule"
+              }
+            },
+            "required": [
+              "rule"
+            ]
+          },
+          "then": {
+            "properties": {
+              "by": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "by": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "rule": {
+                "const": "group"
+              }
+            },
+            "required": [
+              "rule"
+            ]
+          },
+          "then": {
+            "required": [
+              "groups"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "groups"
+              ]
+            }
+          }
+        }
+      ],
+      "x-fact-class": "derived",
+      "description": "How the run was started. The control plane read a start by write-access from GitHub and sealed it: a verifier cannot check it offline. A start by group is checked against groups."
     },
     "boundary_rules": {
       "type": "array",
@@ -217,7 +290,7 @@
         "minLength": 1
       },
       "x-fact-class": "derived",
-      "description": "The write limits of the run, one string for each rule: always <glob> for a protected path, writes <step>: project/<name> for what a step can write, areas: project/<name> for the tenant's areas for the workspace."
+      "description": "The write limits of the run, one string for each rule: always <glob> for a protected path, writes <step>: project/<name> for what a step can write."
     }
   },
   "$defs": {

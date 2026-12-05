@@ -11,7 +11,7 @@ The example is software on GitHub, and it is illustrative. It follows `issue_to_
 - the workflow file, at the end of this page, and the project config in the repository: see [Set up a project](/guide/how-to/set-up-a-project);
 - five specialist folders in the repository: `product_manager`, `software_architect`, `test_engineer`, `developer` and `code_reviewer`;
 - a catalog that holds the named list of validators `devgate`, which the workflow writes as `org/devgate`: see [Share a team and its validators across projects](/guide/how-to/use-a-catalog);
-- a tenant config with the people, their groups and the label that starts a run: see [Set up a tenant](/guide/how-to/set-up-a-tenant).
+- a tenant config with the groups that can approve and the label that starts a run: see [Set up a tenant](/guide/how-to/set-up-a-tenant).
 
 <TeamFlow />
 
@@ -21,7 +21,7 @@ The flow has three lanes: what you do, what the five specialists do, and what co
 
 Follow one issue from the label to the merge. Anna is a product owner and a maintainer. Ben is a maintainer. Marcus can write to the repository but is in no group. Each stage is one step of the workflow, named in code.
 
-**22:00. The label.** Anna writes the issue "Orders page: export to CSV" and adds the label `factory`. A label starts a run only when a member of a group that can start runs applies it. The text of the issue is the objective of the run.
+**22:00. The label.** Anna writes the issue "Orders page: export to CSV" and adds the label `factory`. In this tenant, a label starts a run only when a member of `maintainers` or `product_owners` applies it, and only when that member can write to the repository. The text of the issue is the objective of the run.
 *In the trail: the run lock, which pins the workflow, the five specialists by digest and the groups with their members, and the work item with the objective.*
 
 **The spec: `pm`.** The product manager writes a spec with acceptance criteria. The step lists the person validator `product_owner`, so Daggry asks the product owners on the issue. Anna replies: "Add status filtering, leave out PII." That is not a yes, so it is sealed as input and the step tries again. The second spec is a new record with a new digest, and it is not approved yet. Anna adds a thumbs-up.
@@ -126,7 +126,7 @@ The steps run in this order: `pm`, `architect`, `test_writer`, `dev`, `open`, `c
 :::
 
 ::: warning Limits
-The text of an issue, a review comment or an edit is untrusted input. Every specialist reads it as part of the trail, and it can mislead an agent. Whether an agent's runner can reach the network is decided by its runner class. See [runners](/reference/tenant-config#runners). What protects you is that only a member of the group that is asked can approve, only your validators decide what passes, and no agent can change them. See [Why you can trust a run](/guide/concepts/trust).
+The text of an issue, a review comment or an edit is untrusted input. Every specialist reads it as part of the trail, and it can mislead an agent. Whether a step can reach the network is decided by its `needs.network` and by the [permit](/reference/tenant-config#network) of the tenant. What protects you is that only a member of the group that is asked can approve, only your validators decide what passes, and no agent can change them. See [Why you can trust a run](/guide/concepts/trust).
 :::
 
 Next, [send the team on a mission](/guide/how-to/autonomy) to start other work with other triggers, or to let small changes merge without you.

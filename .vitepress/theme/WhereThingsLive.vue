@@ -60,12 +60,12 @@ const cols = [
     "t": "Tenant config",
     "tone": "cool",
     "items": [
-      "People and groups",
+      "Groups",
       "Where a person must approve",
       "The catalogs it allows",
       "Engines and their credentials",
-      "Limits and runners",
-      "Projects and their triggers"
+      "Limits",
+      "Triggers and settings of repositories"
     ],
     "chip": "held outside every run"
   }
@@ -74,6 +74,6 @@ const cols = [
 
 <template>
   <DgGrid :cols="cols">
-    Each thing lives in one of five places. The workflow file holds a title, a purpose, what a run starts and ends with, and the steps: who does each, what it needs and makes, what must pass on it, what it freezes and how many tries it gets. It names things and defines none. The project config holds what is true of one project: areas and protected paths, commands, validators and named lists of validators, kinds, and specialists as folders. A validator is code, a model or a person. A catalog holds what several projects share, each entry under a name: workflows, specialists, commands, validators and named lists, and kinds. What Daggry ships comes with a release: the agent step and the command step, the effects that open and merge a pull request, the record kinds, validators such as daggry/coverage and daggry/human, and the defaults. The tenant config holds people and groups, where a person must approve, the catalogs it allows, engines and their credentials, limits and runners, and the projects with their triggers. It is held outside every run.
+    Each thing lives in one of five places. The workflow file holds a title, a purpose, what a run starts and ends with, and the steps: who does each, what it needs and makes, what must pass on it, what it freezes and how many tries it gets. It names things and defines none. The project config holds what is true of one project: areas and protected paths, commands, validators and named lists of validators, kinds, and specialists as folders. A validator is code, a model or a person. A catalog holds what several projects share, each entry under a name: workflows, specialists, commands, validators and named lists, and kinds. What Daggry ships comes with a release: the agent step and the command step, the effects that open and merge a pull request, the record kinds, validators such as daggry/coverage and daggry/human, and the defaults. The tenant config holds groups, where a person must approve, the catalogs it allows, engines and their credentials, limits, and the triggers and settings of repositories. It is held outside every run.
   </DgGrid>
 </template>

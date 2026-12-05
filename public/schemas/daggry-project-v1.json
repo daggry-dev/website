@@ -8,50 +8,25 @@
     "format"
   ],
   "additionalProperties": false,
-  "patternProperties": {
-    "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-  },
   "properties": {
     "format": {
       "const": "daggry/project@1",
       "description": "Always daggry/project@1."
     },
-    "project": {
-      "type": "object",
-      "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
+    "tools": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/label"
       },
-      "properties": {
-        "name": {
-          "$ref": "#/$defs/text",
-          "description": "The project's name."
-        },
-        "tools": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/label"
-          },
-          "uniqueItems": true,
-          "description": "The tools a copy of the project needs, such as node-22."
-        },
-        "setup": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/argv"
-          },
-          "description": "Commands that prepare a fresh copy, in order. Daggry runs them before the first validator."
-        },
-        "entry_points": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/path"
-          },
-          "uniqueItems": true,
-          "description": "The files a reader starts from."
-        }
+      "uniqueItems": true,
+      "description": "The tools a copy of the project needs, such as node-22."
+    },
+    "setup": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/reference"
       },
-      "description": "What the project is and how a fresh copy is prepared."
+      "description": "Commands that prepare a fresh copy, as references such as project/install, in order. Daggry runs them before the first validator."
     },
     "areas": {
       "type": "object",
@@ -83,22 +58,9 @@
       },
       "description": "Validators and named lists of validators, keyed by name."
     },
-    "verification": {
-      "type": "object",
-      "required": [
-        "canonical"
-      ],
-      "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
-      "properties": {
-        "canonical": {
-          "$ref": "#/$defs/reference",
-          "description": "The command validator that daggry/coverage, daggry/no_regression and daggry/fails_on_baseline read."
-        }
-      },
-      "description": "What the shipped validators read."
+    "canonical": {
+      "$ref": "#/$defs/reference",
+      "description": "The command validator that daggry/coverage, daggry/no_regression and daggry/fails_on_baseline read."
     },
     "kinds": {
       "type": "object",
@@ -108,52 +70,16 @@
       "propertyNames": {
         "$ref": "#/$defs/name"
       },
-      "description": "Extension kinds, keyed by kind name."
-    },
-    "conversation": {
-      "type": "object",
-      "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
-      "properties": {
-        "via": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/channel"
-          },
-          "minItems": 1,
-          "uniqueItems": true,
-          "description": "The channels of a run's thread, from those the tenant allows. The first is the place of record."
-        }
-      },
-      "description": "Where the thread of a run happens."
+      "description": "Kinds of your own, keyed by kind name."
     },
     "protect": {
-      "type": "object",
-      "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/areaReference"
       },
-      "properties": {
-        "areas": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/areaReference"
-          },
-          "uniqueItems": true,
-          "description": "Areas, as project/name. Every path of each area is protected."
-        },
-        "paths": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/text"
-          },
-          "uniqueItems": true,
-          "description": "More protected paths, as globs."
-        }
-      },
-      "description": "Paths that no step can change, beside those Daggry protects itself."
+      "minItems": 1,
+      "uniqueItems": true,
+      "description": "Areas, as project/name. Every path of each area is protected: no step can change it, beside the paths Daggry protects itself."
     }
   },
   "$defs": {
@@ -209,7 +135,7 @@
           }
         }
       ],
-      "description": "A kind that an extension kind can extend: daggry/spec, daggry/plan or another extension kind."
+      "description": "A kind that a kind of your own can extend: daggry/spec, daggry/plan or another kind of your own."
     },
     "validatorReference": {
       "allOf": [
@@ -248,15 +174,16 @@
       "minItems": 1,
       "description": "A program and its arguments. The first string is the program. No shell reads the list."
     },
-    "channel": {
-      "type": "string",
-      "pattern": "^[a-z][a-z0-9-]*$",
-      "description": "A channel, such as github-issue or cli."
-    },
-    "outputFormat": {
-      "type": "string",
-      "pattern": "^[a-z][a-z0-9_-]*$",
-      "description": "The name of an output format: exit-code, document, or a tool format such as junit."
+    "reportFormat": {
+      "enum": [
+        "exit-code",
+        "document",
+        "junit",
+        "tap",
+        "sarif",
+        "cobertura"
+      ],
+      "description": "How Daggry reads what a command reported: exit-code, document, junit, tap, sarif or cobertura."
     },
     "area": {
       "type": "object",
@@ -264,9 +191,6 @@
         "paths"
       ],
       "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
       "properties": {
         "paths": {
           "type": "array",
@@ -276,10 +200,6 @@
           },
           "minItems": 1,
           "description": "The globs of the paths the area holds."
-        },
-        "role": {
-          "$ref": "#/$defs/label",
-          "description": "What the paths are for, such as source, tests or docs."
         },
         "description": {
           "$ref": "#/$defs/text",
@@ -294,9 +214,6 @@
         "run"
       ],
       "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
       "properties": {
         "run": {
           "$ref": "#/$defs/argv",
@@ -313,7 +230,7 @@
         "timeout": {
           "type": "integer",
           "minimum": 1,
-          "description": "The longest the command can run, in seconds. Absent: the tenant's limits.step.timeout."
+          "description": "The longest the command can run, in seconds. Absent: the tenant's limits.timeout. It can only lower that limit."
         },
         "env": {
           "type": "array",
@@ -327,9 +244,6 @@
         "needs": {
           "type": "object",
           "additionalProperties": false,
-          "patternProperties": {
-            "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-          },
           "properties": {
             "tools": {
               "type": "array",
@@ -337,11 +251,14 @@
                 "$ref": "#/$defs/label"
               },
               "uniqueItems": true,
-              "description": "The tools the command needs, by the labels of project.tools."
+              "description": "The tools the command needs, by the labels in the project's tools."
             },
-            "runner": {
-              "$ref": "#/$defs/name",
-              "description": "The runner class the command needs: a name in runners.classes of the tenant config."
+            "network": {
+              "enum": [
+                "none",
+                "open"
+              ],
+              "description": "none: the command runs with no network. open: it needs the network, and the permit must allow it. Absent: none."
             }
           },
           "description": "What the command needs from its runner."
@@ -352,9 +269,6 @@
     "kind": {
       "type": "object",
       "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
       "properties": {
         "media": {
           "type": "string",
@@ -382,7 +296,7 @@
           ]
         }
       ],
-      "description": "One extension kind. It has media or schema, not both."
+      "description": "One kind of your own. It has media or schema, not both."
     },
     "validator": {
       "oneOf": [
@@ -420,9 +334,6 @@
         "runs"
       ],
       "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
       "properties": {
         "uses": {
           "const": "daggry/command"
@@ -431,24 +342,17 @@
           "$ref": "#/$defs/reference",
           "description": "The command that runs."
         },
-        "output": {
-          "$ref": "#/$defs/outputFormat",
+        "report": {
+          "$ref": "#/$defs/reportFormat",
           "description": "How Daggry reads what the command reported. Absent: exit-code."
         },
-        "output_file": {
+        "report_file": {
           "$ref": "#/$defs/path",
-          "description": "The file the command writes its report to. Absent: standard output."
+          "description": "The file the command writes its report to. Required with report junit or cobertura. Absent: standard output."
         },
-        "role": {
-          "$ref": "#/$defs/label",
-          "description": "What the validator looks at, such as tests or lint. Absent: custom."
-        },
-        "expose": {
-          "enum": [
-            "factory",
-            "agent"
-          ],
-          "description": "factory, or agent: an agent can also run the validator on its working copy, as a preview that seals nothing. Absent: factory."
+        "preview": {
+          "type": "boolean",
+          "description": "true: an agent can also run the validator on its working copy, as a preview that seals nothing. Absent: false."
         },
         "subjects": {
           "type": "array",
@@ -469,7 +373,25 @@
           "description": "More kinds the command needs. The step must consume or produce each."
         }
       },
-      "description": "A command validator. It seals a measurement."
+      "description": "A command validator. It seals a measurement.",
+      "if": {
+        "properties": {
+          "report": {
+            "enum": [
+              "junit",
+              "cobertura"
+            ]
+          }
+        },
+        "required": [
+          "report"
+        ]
+      },
+      "then": {
+        "required": [
+          "report_file"
+        ]
+      }
     },
     "rubricValidator": {
       "type": "object",
@@ -480,9 +402,6 @@
         "criterion"
       ],
       "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
       "properties": {
         "uses": {
           "const": "daggry/rubric"
@@ -493,7 +412,7 @@
         },
         "engine": {
           "$ref": "#/$defs/text",
-          "description": "The engine that answers: a name in agents.engines of the tenant config."
+          "description": "The engine that answers: a name in engines of the tenant config."
         },
         "criterion": {
           "$ref": "#/$defs/text",
@@ -517,16 +436,13 @@
         "uses"
       ],
       "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
       "properties": {
         "uses": {
           "const": "daggry/human"
         },
         "group": {
           "$ref": "#/$defs/name",
-          "description": "The group that is asked: a name in groups of the tenant config. Any one member can say yes. Absent: the tenant's approval.default_group."
+          "description": "The group that is asked: a name in groups of the tenant config. Any one member can say yes. Absent: the tenant's default_group."
         },
         "wait": {
           "type": "integer",
@@ -557,9 +473,6 @@
         "fact"
       ],
       "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
       "properties": {
         "uses": {
           "const": "daggry/limit"

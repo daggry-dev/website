@@ -36,8 +36,8 @@ A catalog is one file, `catalog.yaml`, at the root of a repository, with the fol
      licence_scan:  { run: [sh, licence/scan.sh] }
      style_scan:    { run: [sh, style/scan.sh] }
    validators:
-     licence_terms: { uses: daggry/command, runs: catalog/licence_scan, output: document }
-     house_style:   { uses: daggry/command, runs: catalog/style_scan, output: document }
+     licence_terms: { uses: daggry/command, runs: catalog/licence_scan, report: document }
+     house_style:   { uses: daggry/command, runs: catalog/style_scan, report: document }
      devgate:       [project/core, catalog/licence_terms, daggry/no_regression]
    ```
 
@@ -45,7 +45,7 @@ A catalog is one file, `catalog.yaml`, at the root of a repository, with the fol
 
 3. Commit the files.
 
-A catalog can also hold workflows and kinds. It never holds people, groups, triggers, credentials or the paths of a project, so it holds no person validator. For every section, see [Catalog](/reference/catalog).
+A catalog can also hold workflows and kinds. It never holds groups, triggers, credentials or the paths of a project, so it holds no person validator. For every section, see [Catalog](/reference/catalog).
 
 ## Allow it in the tenant config
 
@@ -54,7 +54,7 @@ No project can use a catalog until the tenant allows it. The tenant admin adds t
 ```yaml
 # the tenant config (excerpt)
 catalogs:
-  org: { source: example/factory-catalog, digest: "<digest>", runners: [offline, scripts] }
+  org: { source: example/factory-catalog, digest: "<digest>" }
 ```
 
 | Key | Meaning |
@@ -62,7 +62,7 @@ catalogs:
 | `org` | The alias you give the catalog. It is the origin of every entry: `org/devgate`. |
 | `source` | The repository that holds it. |
 | `digest` | The one version of the catalog that your runs use. |
-| `runners` | The runner classes that the catalog's code can use. `scripts` is a class for commands and validators. Define each class in `runners` of the tenant config. |
+| `network` | Optional. `none` (the default) or `open`. The permit for the catalog's entries. An entry that needs `network: open` runs only when this permit and the repository permit are both `open`. See [Network](/reference/tenant-config#network). |
 
 See [catalogs](/reference/tenant-config#catalogs).
 
@@ -82,9 +82,9 @@ dev:
 
 `project/developer` is the project's own specialist, the folder `.daggry/specialists/developer/`. To use the catalog's specialist, write `lead: org/developer`. See [References](/reference/names).
 
-A catalog cannot know your project, so a `project/` reference inside a catalog entry is something your project must have. For example, `org/devgate` needs the list `core` in `validators` and `verification.canonical`.
+A catalog cannot know your project, so a `project/` reference inside a catalog entry is something your project must have. For example, `org/devgate` needs the list `core` in `validators` and the key `canonical`.
 
-Run `daggry inspect` on the workflow to see the list of what it needs from your project. Daggry refuses a project that lacks one (`missing-requirement`). See [Requirements of a catalog entry](/reference/names#requirements-of-a-catalog-entry).
+Run `daggry inspect` on the workflow to see the list of what it needs from your project. A repository that lacks one gets no run of that workflow (`missing-requirement`). See [Requirements of a catalog entry](/reference/names#requirements-of-a-catalog-entry).
 
 ## Take a new version
 

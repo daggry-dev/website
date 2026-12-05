@@ -28,16 +28,14 @@ const cols = [
     "chip": "pinned in the run lock"
   },
   {
-    "who": "org/, ops/",
+    "who": "org/",
     "t": "What your tenant names",
     "tone": "cool",
     "items": [
       "lead: org/developer",
-      "approvals: [org/devgate]",
-      "uses: ops/tag_release",
-      "produces: [ops/release_tag]"
+      "approvals: [org/devgate]"
     ],
-    "d": "An alias of the tenant config: a catalog pinned at a digest, or the effects the tenant registered.",
+    "d": "An alias of the tenant config: a catalog pinned at a digest.",
     "chip": "pinned in the run lock"
   }
 ]

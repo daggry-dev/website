@@ -2,7 +2,7 @@
 
 The envelope is the one JSON shape every sealed record has. Whatever a step produces, the control plane checks it, wraps it in this envelope, signs it and appends it to the evidence trail. Use the fields, the canonical JSON rules and the digest, link and signature computations here to write a reader, a verifier or a tool that checks a trail. To verify a run with the CLI, follow [Verify a run](/guide/how-to/verify-a-run).
 
-On this page an artifact is one sealed record, and the log or the chain is the evidence trail. A verifier that follows the rules on this page can check any trail, whoever produced it. For what an implementation must do, see [Conformance and module contracts](/reference/conformance).
+On this page an artifact is one sealed record, and the log or the chain is the evidence trail. A verifier that follows the rules on this page can check any trail, whoever produced it. For what an implementation must do, see [Conformance and part contracts](/reference/conformance).
 
 The hand-written values on this page are illustrative. The chain test vector is in [Worked example](#worked-example-recompute-a-digest-and-a-link).
 
@@ -71,7 +71,7 @@ The control plane stamps the `daggry/*` keys from its own state. It never takes 
 | Kinds | Keys |
 |---|---|
 | `run_lock`, `work_item` | tenant, run |
-| `spec`, `plan`, `change`, a body of an extension kind, `measurement`, `verdict` | tenant, run, job, attempt, step |
+| `spec`, `plan`, `change`, a body of a kind of your own, `measurement`, `verdict` | tenant, run, job, attempt, step |
 | Any of those, when an agent step sealed it | Also specialist and specialist_digest. |
 | An `approval`, and an `input` sealed while a step waits for a person | tenant, run, job, step. No `daggry/attempt`, because no runner works during the wait. |
 | Any other `input`, and a `spec` a person hands in as a run input | tenant, run |
@@ -173,7 +173,7 @@ A log entry holds the previous link and one sealed artifact. Replace each `<...>
     "format": "evidence/envelope@1",
     "kind": "daggry/measurement",
     "id": "<artifact id>",
-    "body": { "label": "head", "revision": "<version id>", "exit_code": 0, "validator": "project/links", "output": "document", "outcome": "pass", "findings": [] },
+    "body": { "label": "head", "revision": "<version id>", "exit_code": 0, "validator": "project/links", "report": "document", "outcome": "pass", "findings": [] },
     "parents": ["<digest of each artifact this one builds on>"],
     "producer": "<who produced it>",
     "time": "<unix milliseconds, a number>",

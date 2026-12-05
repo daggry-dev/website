@@ -20,8 +20,8 @@ commands:
   licence_scan:  { run: [sh, licence/scan.sh] }
   style_scan:    { run: [sh, style/scan.sh] }
 validators:
-  licence_terms: { uses: daggry/command, runs: catalog/licence_scan, output: document }
-  house_style:   { uses: daggry/command, runs: catalog/style_scan, output: document }
+  licence_terms: { uses: daggry/command, runs: catalog/licence_scan, report: document }
+  house_style:   { uses: daggry/command, runs: catalog/style_scan, report: document }
   devgate:       [project/core, catalog/licence_terms, daggry/no_regression]
 ```
 
@@ -69,9 +69,9 @@ A catalog cannot know the alias a tenant gives it, so it cannot name an alias, a
 
 A catalog validator runs on the project's workspace, on a clean copy of the last sealed version, with the files of the catalog beside it and read-only.
 
-Every object is closed: a key this page does not define is refused, unless it is an [extension key](/reference/open-formats#extension-keys). The file uses the strict [YAML subset](/reference/workflow-rules#yaml-subset).
+Every object is closed: a key this page does not define is refused. The file uses the strict [YAML subset](/reference/workflow-rules#yaml-subset).
 
-**What a catalog never holds.** A catalog has no people and no groups, so no person validator. It has no triggers, no credentials, no areas and no effects. People and triggers belong to the [Tenant config](/reference/tenant-config), and areas and person validators to the [Project config](/reference/project-config). Effects ship with Daggry or are registered by the tenant. A catalog list or `else` that needs a person names `daggry/human`, or a person validator that the project must define.
+**What a catalog never holds.** A catalog has no people and no groups, so no person validator. It has no triggers, no credentials, no areas and no effects. People and triggers belong to the [Tenant config](/reference/tenant-config), and areas and person validators to the [Project config](/reference/project-config). Effects ship with Daggry. A catalog list or `else` that needs a person names `daggry/human`, or a person validator that the project must define.
 
 ## What a catalog requires of a project
 
@@ -79,16 +79,16 @@ A catalog cannot know your project, so a `project/` reference inside a catalog e
 
 | In the catalog | Requires of the project |
 |---|---|
-| The list `devgate: [project/core, catalog/licence_terms, daggry/no_regression]` | The entry `core` in `validators` of the project config, and the canonical validator in `verification` for `daggry/no_regression`. |
+| The list `devgate: [project/core, catalog/licence_terms, daggry/no_regression]` | The entry `core` in `validators` of the project config, and the validator in `canonical` for `daggry/no_regression`. |
 | A workflow with `lead: project/developer` | The specialist folder `.daggry/specialists/developer/`. |
 | A command with `writes: [project/site]` | The area `site` in the project config. |
 | A limit with `in: [project/docs]` | The area `docs` in the project config. |
 | A limit with `else: project/dba` | The person validator `dba` in the project config. |
 | A `project/` reference in any other slot of an entry: a specialist's `writes: [project/app]`, a workflow's `approvals: [project/maintainer]`, `freeze: [project/tests]` or `consumes: [project/review]`, a validator's `of: project/test` | The area, validator or kind of that name in the project. |
 
-The loader derives the list of requirements. It checks the list when the tenant allows a catalog workflow for a workspace, and it refuses a project that lacks one (`missing-requirement`). `daggry inspect` prints the list.
+The loader derives the list of requirements. It checks the list for each repository where the tenant allows a catalog workflow. A repository that lacks a requirement is treated like a repository that lacks the workflow (`missing-requirement`): no run starts there, nothing refuses the save of the tenant config, and the resolved view shows the trigger as "missing requirement". `daggry inspect` prints the list.
 
-Some values name a thing of the tenant, in a catalog as in a project: the `engine` of a specialist or a model validator, and `needs.runner`. They resolve in the tenant config and nowhere else.
+The `engine` of a specialist or a model validator names an entry of `engines` in the tenant config, and resolves there and nowhere else. A catalog that needs an engine says so in its description, because the tenant chooses the names.
 
 ## How a tenant allows a catalog
 
@@ -97,8 +97,8 @@ A reference to a catalog resolves only when the tenant allows the catalog. The t
 ```yaml
 # the tenant config (excerpt)
 catalogs:
-  org:  { source: example/factory-catalog, digest: "<digest>", runners: [offline, networked] }
-  acme: { source: acme/factory-catalog, digest: "<digest>", runners: [offline] }
+  org:  { source: example/factory-catalog, digest: "<digest>", network: open }
+  acme: { source: acme/factory-catalog, digest: "<digest>" }
 ```
 
 For the keys, see [catalogs](/reference/tenant-config#catalogs).
@@ -108,7 +108,7 @@ For the keys, see [catalogs](/reference/tenant-config#catalogs).
 | The alias, such as `org` | The origin of every entry of the catalog: `org/devgate`. It is always written. |
 | `source` | The workspace that holds the catalog. |
 | `digest` | The content the tenant accepted. A publisher can change a catalog at any time, and your runs use the new content only after a person changes the digest. |
-| `runners` | The runner classes that the catalog's commands and specialists can use. A run that needs another class for a catalog entry is refused when it starts. |
+| `network` | The permit for the network that the catalog's entries can ask for: `none` (the default) or `open`. The lower of this and the repository permit applies, and a run whose entry asks for more is refused when it starts (`network-not-permitted`). See [Network](/reference/tenant-config#network). |
 
 **When a catalog entry counts as evidence.** A validator of an allowed catalog always counts, because it is pinned at a digest and no agent can change it. A catalog entry counts. A catalog list counts only when its `project/` members do. See [When a validator counts as evidence](/reference/validators#when-a-validator-counts-as-evidence).
 
@@ -124,7 +124,7 @@ Daggry refuses these files, among others.
 | A validator with `uses: catalog/licence_terms` | `uses` names a module of `daggry`, never a catalog entry. |
 | A validator with `runs: licence_scan` | A reference has an origin: `catalog/licence_scan`. |
 | A validator with `uses: daggry/command@1` | A reference has no version. |
-| An entry that names `project/dba`, used by a project with no `dba` | `missing-requirement`. The loader refuses the project. |
+| An entry that names `project/dba`, used by a project with no `dba` | `missing-requirement`. No run of that workflow starts in that project. |
 | `areas:` or `groups:` at the top level | An unknown key. A catalog holds no areas and no groups. |
 | A section other than `workflows`, `specialists`, `commands`, `validators` and `kinds` | An unknown key. The `validators` section holds validators and named lists. |
 | A specialist entry with no `path` | Nothing to read. |
@@ -132,7 +132,7 @@ Daggry refuses these files, among others.
 | A command with `run: sh licence/scan.sh` | A string. A command is a list: `[sh, licence/scan.sh]`. |
 | A validator and a command that are both named `licence_scan` | A name used twice. |
 
-The schema checks shape only. The loader refuses the last two rows and the `missing-requirement` row, because it needs the whole file.
+The schema checks shape. The loader checks what needs the whole file or the project: a name used twice, and `missing-requirement`, which it checks when it resolves the project.
 :::
 
 ## Schema
@@ -151,9 +151,6 @@ The catalog file has a published JSON Schema (draft 2020-12): [daggry-catalog-v1
     "format"
   ],
   "additionalProperties": false,
-  "patternProperties": {
-    "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-  },
   "properties": {
     "format": {
       "const": "daggry/catalog@1",
@@ -207,7 +204,7 @@ The catalog file has a published JSON Schema (draft 2020-12): [daggry-catalog-v1
       "propertyNames": {
         "$ref": "#/$defs/name"
       },
-      "description": "Extension kinds, keyed by name."
+      "description": "Kinds of your own, keyed by name."
     }
   },
   "$defs": {
@@ -263,7 +260,7 @@ The catalog file has a published JSON Schema (draft 2020-12): [daggry-catalog-v1
           }
         }
       ],
-      "description": "A kind that an extension kind can extend: daggry/spec, daggry/plan or another extension kind."
+      "description": "A kind that a kind of your own can extend: daggry/spec, daggry/plan or another kind of your own."
     },
     "validatorReference": {
       "allOf": [
@@ -302,10 +299,16 @@ The catalog file has a published JSON Schema (draft 2020-12): [daggry-catalog-v1
       "minItems": 1,
       "description": "A program and its arguments. The first string is the program. No shell reads the list."
     },
-    "outputFormat": {
-      "type": "string",
-      "pattern": "^[a-z][a-z0-9_-]*$",
-      "description": "The name of an output format: exit-code, document, or a tool format such as junit."
+    "reportFormat": {
+      "enum": [
+        "exit-code",
+        "document",
+        "junit",
+        "tap",
+        "sarif",
+        "cobertura"
+      ],
+      "description": "How Daggry reads what a command reported: exit-code, document, junit, tap, sarif or cobertura."
     },
     "workflow": {
       "type": "object",
@@ -313,9 +316,6 @@ The catalog file has a published JSON Schema (draft 2020-12): [daggry-catalog-v1
         "path"
       ],
       "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
       "properties": {
         "path": {
           "$ref": "#/$defs/path",
@@ -330,9 +330,6 @@ The catalog file has a published JSON Schema (draft 2020-12): [daggry-catalog-v1
         "path"
       ],
       "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
       "properties": {
         "path": {
           "$ref": "#/$defs/path",
@@ -347,9 +344,6 @@ The catalog file has a published JSON Schema (draft 2020-12): [daggry-catalog-v1
         "run"
       ],
       "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
       "properties": {
         "run": {
           "$ref": "#/$defs/argv",
@@ -366,7 +360,7 @@ The catalog file has a published JSON Schema (draft 2020-12): [daggry-catalog-v1
         "timeout": {
           "type": "integer",
           "minimum": 1,
-          "description": "The longest the command can run, in seconds. Absent: the tenant's limits.step.timeout."
+          "description": "The longest the command can run, in seconds. Absent: the tenant's limits.timeout. It can only lower that limit."
         },
         "env": {
           "type": "array",
@@ -380,9 +374,6 @@ The catalog file has a published JSON Schema (draft 2020-12): [daggry-catalog-v1
         "needs": {
           "type": "object",
           "additionalProperties": false,
-          "patternProperties": {
-            "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-          },
           "properties": {
             "tools": {
               "type": "array",
@@ -390,11 +381,14 @@ The catalog file has a published JSON Schema (draft 2020-12): [daggry-catalog-v1
                 "$ref": "#/$defs/label"
               },
               "uniqueItems": true,
-              "description": "The tools the command needs, by the labels of project.tools."
+              "description": "The tools the command needs, by the labels in the tools of the project that uses the entry."
             },
-            "runner": {
-              "$ref": "#/$defs/name",
-              "description": "The runner class the command needs: a name in runners.classes of the tenant config."
+            "network": {
+              "enum": [
+                "none",
+                "open"
+              ],
+              "description": "none: the command runs with no network. open: it needs the network, and the permit must allow it. Absent: none."
             }
           },
           "description": "What the command needs from its runner."
@@ -405,9 +399,6 @@ The catalog file has a published JSON Schema (draft 2020-12): [daggry-catalog-v1
     "kind": {
       "type": "object",
       "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
       "properties": {
         "media": {
           "type": "string",
@@ -435,7 +426,7 @@ The catalog file has a published JSON Schema (draft 2020-12): [daggry-catalog-v1
           ]
         }
       ],
-      "description": "One extension kind. It has media or schema, not both."
+      "description": "One kind of your own. It has media or schema, not both."
     },
     "validator": {
       "oneOf": [
@@ -470,9 +461,6 @@ The catalog file has a published JSON Schema (draft 2020-12): [daggry-catalog-v1
         "runs"
       ],
       "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
       "properties": {
         "uses": {
           "const": "daggry/command"
@@ -481,24 +469,17 @@ The catalog file has a published JSON Schema (draft 2020-12): [daggry-catalog-v1
           "$ref": "#/$defs/reference",
           "description": "The command that runs."
         },
-        "output": {
-          "$ref": "#/$defs/outputFormat",
+        "report": {
+          "$ref": "#/$defs/reportFormat",
           "description": "How Daggry reads what the command reported. Absent: exit-code."
         },
-        "output_file": {
+        "report_file": {
           "$ref": "#/$defs/path",
-          "description": "The file the command writes its report to. Absent: standard output."
+          "description": "The file the command writes its report to. Required with report junit or cobertura. Absent: standard output."
         },
-        "role": {
-          "$ref": "#/$defs/label",
-          "description": "What the validator looks at, such as tests or lint. Absent: custom."
-        },
-        "expose": {
-          "enum": [
-            "factory",
-            "agent"
-          ],
-          "description": "factory, or agent: an agent can also run the validator on its working copy, as a preview that seals nothing. Absent: factory."
+        "preview": {
+          "type": "boolean",
+          "description": "true: an agent can also run the validator on its working copy, as a preview that seals nothing. Absent: false."
         },
         "subjects": {
           "type": "array",
@@ -519,7 +500,25 @@ The catalog file has a published JSON Schema (draft 2020-12): [daggry-catalog-v1
           "description": "More kinds the command needs. The step must consume or produce each."
         }
       },
-      "description": "A command validator. It seals a measurement."
+      "description": "A command validator. It seals a measurement.",
+      "if": {
+        "properties": {
+          "report": {
+            "enum": [
+              "junit",
+              "cobertura"
+            ]
+          }
+        },
+        "required": [
+          "report"
+        ]
+      },
+      "then": {
+        "required": [
+          "report_file"
+        ]
+      }
     },
     "rubricValidator": {
       "type": "object",
@@ -530,9 +529,6 @@ The catalog file has a published JSON Schema (draft 2020-12): [daggry-catalog-v1
         "criterion"
       ],
       "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
       "properties": {
         "uses": {
           "const": "daggry/rubric"
@@ -543,7 +539,7 @@ The catalog file has a published JSON Schema (draft 2020-12): [daggry-catalog-v1
         },
         "engine": {
           "$ref": "#/$defs/text",
-          "description": "The engine that answers: a name in agents.engines of the tenant config."
+          "description": "The engine that answers: a name in engines of the tenant config."
         },
         "criterion": {
           "$ref": "#/$defs/text",
@@ -568,9 +564,6 @@ The catalog file has a published JSON Schema (draft 2020-12): [daggry-catalog-v1
         "fact"
       ],
       "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
       "properties": {
         "uses": {
           "const": "daggry/limit"

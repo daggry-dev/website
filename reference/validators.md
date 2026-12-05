@@ -29,7 +29,7 @@ For the order of the entries and how a step passes, see [Approvals](/reference/a
 ```yaml
 # .daggry/project.yaml (excerpt)
 validators:
-  test:           { uses: daggry/command, runs: project/run_tests, output: junit, output_file: reports/junit.xml }
+  test:           { uses: daggry/command, runs: project/run_tests, report: junit, report_file: reports/junit.xml }
   plain_language: { uses: daggry/rubric, rubric: rubrics/plain-language.md, engine: <engine>, criterion: AC-3 }
   maintainer:     { uses: daggry/human, group: maintainers }
   small_change:   { uses: daggry/limit, fact: lines, max: 200 }
@@ -46,7 +46,7 @@ Define the command once in `commands`. The validator names it in `runs`.
 commands:
   compare_export: { run: [sh, scripts/compare-export.sh] }
 validators:
-  export_matches: { uses: daggry/command, runs: project/compare_export, output: document }
+  export_matches: { uses: daggry/command, runs: project/compare_export, report: document }
 ```
 
 List the validator in the `approvals` of the step that produces the work.
@@ -62,11 +62,10 @@ run_export:
 | Key | Required | Meaning |
 |---|---|---|
 | `uses` | yes | `daggry/command`. |
-| `runs` | yes | The reference of a command: `project/<name>` for a key of `commands`. The command is an argv array, and it holds `timeout`, `env` and `needs`. A timeout stops the command and the measurement is `fail`. |
-| `output` | no | How Daggry reads the output. Default: `exit-code`. See [How Daggry reads the output](#how-daggry-reads-the-output). |
-| `output_file` | no | The file the command writes. Absent: Daggry reads standard output. Required for `junit`. |
-| `role` | no | What the validator is for, such as `tests`, `lint`, `format`, `types`, `build`, `coverage` or `security`. Default: `custom`. |
-| `expose` | no | `factory` (the default) or `agent`. See [Who runs a validator](/reference/project-config#who-runs-a-validator). |
+| `runs` | yes | The reference of a command: `project/<name>` for a key of `commands`. The command is an argv array, and it holds `timeout`, `env` and `needs`. `needs.network: open` needs the repository's [permit](/reference/tenant-config#network). A timeout stops the command and the measurement is `fail`. |
+| `report` | no | How Daggry reads what the command reported: one of `exit-code`, `document`, `junit`, `tap`, `sarif` or `cobertura`. Default: `exit-code`. See [How Daggry reads the report](#how-daggry-reads-the-report). |
+| `report_file` | no | The file the command writes. Absent: Daggry reads standard output. Required for `junit` and `cobertura`. |
+| `preview` | no | `true` lets the agent also run the validator on its working copy, as a preview that seals nothing. Default: `false`. See [Who runs a validator](/reference/project-config#who-runs-a-validator). |
 | `subjects` | no | The kinds the validator decides on. Default: `[daggry/change]`. See [What a validator decides on](#what-a-validator-decides-on). |
 | `reads` | no | More kinds the command needs. See [What a validator decides on](#what-a-validator-decides-on). |
 
@@ -78,13 +77,24 @@ The command runs on a clean copy of the workspace at the latest sealed version. 
 
 The command reports and Daggry seals the report as a measurement. The validator passes when the outcome of the measurement is `pass`. Daggry seals no verdict over a command validator. The other entries that are not a person still run, and the work goes back with every failing finding. See [Order](/reference/approvals#order).
 
-### How Daggry reads the output
+### How Daggry reads the report
 
-The `output` key picks how Daggry turns what the command reported into a [measurement](/reference/kinds#daggry-measurement). The default is `exit-code`: 0 is `pass`, non-zero is `fail`, and a command that could not run is `error`. For `document` and the tool formats, see [Output formats](/reference/project-config#output-formats).
+The `report` key picks how Daggry turns what the command reported into a [measurement](/reference/kinds#daggry-measurement). The default is `exit-code`: 0 is `pass`, non-zero is `fail`, and a command that could not run is `error`. For `document` and the formats of tools, see [Report formats](/reference/project-config#report-formats).
+
+To require a coverage level, read a Cobertura report and put a limit on its metric. List the limit after the command validator.
+
+```yaml
+# .daggry/project.yaml (excerpt, illustrative)
+commands:
+  run_coverage:    { run: [sh, scripts/coverage.sh] }
+validators:
+  coverage_report: { uses: daggry/command, runs: project/run_coverage, report: cobertura, report_file: reports/cobertura.xml }
+  coverage_floor:  { uses: daggry/limit, of: project/coverage_report, fact: metrics.line_coverage, min: 80 }
+```
 
 ### What the agent sees on a fail
 
-When a command validator fails, the agent gets the failing findings and the tail of the command's output. With `output: exit-code` there are no findings, so the tail is all the agent gets.
+When a command validator fails, the agent gets the failing findings and the tail of the command's output. With `report: exit-code` there are no findings, so the tail is all the agent gets.
 
 - **The output is a run log, not evidence.** Daggry keeps the tail, up to a fixed size, with the other logs of the run. It is not sealed and has no digest, so nothing in `approvals` can pass on it.
 - **The agent treats the log as data.** The output can echo workspace content, so nothing in it is an instruction.
@@ -110,7 +120,7 @@ validators:
 |---|---|---|
 | `uses` | yes | `daggry/rubric`. |
 | `rubric` | yes | The path of the rubric file. |
-| `engine` | yes | The name of an engine in the tenant config. |
+| `engine` | yes | The name of an entry of `engines` in the tenant config. |
 | `criterion` | yes | The id of one criterion of the plan, such as `AC-3`. The validator decides that criterion and no other. |
 | `subjects` | no | The kinds it decides on. Absent: the one kind the step produces. |
 
@@ -139,12 +149,12 @@ All keys except `uses` are optional.
 
 | Key | Meaning |
 |---|---|
-| `group` | A group of the [tenant config](/reference/tenant-config#people-and-groups) that the workspace can use. Any one member can say yes. Absent: the tenant's `approval.default_group`. |
+| `group` | A group of the [tenant config](/reference/tenant-config#groups). Any one member can say yes. Absent: the tenant's `default_group`. |
 | `wait` | How long the run waits, in seconds. It can only lower the tenant's `limits.wait`. A value at or below `limits.remind` is refused, because the run would stop before anyone was reminded. |
 | `turns` | The most replies an agent can give with no new version while this validator is asked. It can only lower the tenant's `limits.turns`. |
 | `subjects` | The kinds it decides on. Absent: the one kind the step produces. On a step that produces several kinds, refused (`no-single-subject`). |
 
-`daggry/human` listed directly is a person validator with the default group and no other key. Use it when you have no validator of your own to list. A catalog can list it too, so a catalog entry can ask a person without requiring a validator from the project.
+A `daggry/human` that you list directly is a person validator with the default group and no other key. Use it when you have no validator of your own to list. A catalog can list it too, so a catalog entry can ask a person without requiring a validator from the project.
 
 When everything before it has passed, Daggry asks the group in the thread of the run.
 
@@ -164,7 +174,7 @@ A limit holds a number to a bound. Use one to keep a change small, to count find
 ```yaml
 # .daggry/project.yaml (excerpt)
 validators:
-  test:          { uses: daggry/command, runs: project/run_tests, output: junit, output_file: reports/junit.xml }
+  test:          { uses: daggry/command, runs: project/run_tests, report: junit, report_file: reports/junit.xml }
   dba:           { uses: daggry/human, group: database_admins }
   small_change:  { uses: daggry/limit, fact: lines, max: 200 }
   no_skips:      { uses: daggry/limit, of: project/test, fact: findings.skip, max: 0 }
@@ -212,7 +222,7 @@ Three validators ship with Daggry. List one in `approvals`. It has no entry and 
 | `daggry/no_regression` | No finding of the baseline measurement disappeared or became skipped. One `fail` finding for each id that was removed or newly skipped. | Nothing | A measurement of the canonical validator before it. |
 | `daggry/fails_on_baseline` | A frozen test for every criterion of the plan fails on the baseline. Each test then says something about the work. | `daggry/plan` | `freeze` on the step. |
 
-- **List the canonical validator first.** `daggry/coverage` and `daggry/no_regression` read the findings of `verification.canonical` on the version they decide on. List that validator, or a list that holds it such as `project/core`, before them. Otherwise the file is refused (`validator-without-measurement`).
+- **List the canonical validator first.** `daggry/coverage` and `daggry/no_regression` read the findings of `canonical` on the version they decide on. List that validator, or a list that holds it such as `project/core`, before them. Otherwise the file is refused (`validator-without-measurement`).
 - **The step must hold the plan.** A step that lists `daggry/coverage` or `daggry/fails_on_baseline` consumes or produces `daggry/plan`, or a kind that extends it. Otherwise the file is refused (`reads-not-present`).
 - **`daggry/fails_on_baseline` needs `freeze` on its step.** It needs no measurement before it in the list: Daggry takes the `red` measurements with the canonical validator when it seals the change. See [Baseline proof](#baseline-proof).
 
@@ -237,7 +247,7 @@ A named list is a validator entry whose value is a list of validators. Use one t
 ```yaml
 # .daggry/project.yaml (excerpt)
 validators:
-  links:        { uses: daggry/command, runs: project/scan_links, output: document }
+  links:        { uses: daggry/command, runs: project/scan_links, report: document }
   small_change: { uses: daggry/limit, fact: lines, max: 200 }
   docs_ok:      [project/links, project/docs_only, project/small_change, project/nothing_restored]
   ship_ready:   [project/core, project/docs_ok, daggry/no_regression, daggry/coverage]
@@ -275,7 +285,7 @@ commands:
   trace_conformance: { run: [sh, scripts/trace.sh] }
 validators:
   tlc:            { uses: daggry/command, runs: project/run_tlc, subjects: [project/tla_spec] }
-  trace_conforms: { uses: daggry/command, runs: project/trace_conformance, output: document, reads: [project/tla_spec] }
+  trace_conforms: { uses: daggry/command, runs: project/trace_conformance, report: document, reads: [project/tla_spec] }
 ```
 
 The workflow `verified_feature` names both. Its first step produces a formal model, the kind `project/tla_spec`, and its second step writes the code.
@@ -298,7 +308,7 @@ implement:
 - **`tlc` decides on the model.** Its measurement is bound to the digest of the model. The product owner is asked only after `tlc` passed.
 - **`trace_conforms` decides on the change and reads the model.** It has no `subjects`, so it decides on the change. `reads: [project/tla_spec]` gives the command the model too. The step `implement` consumes `project/tla_spec`, so the file loads.
 
-A kind that is not a change is not a file in the workspace. The command finds the version it decides on, and each kind in `reads`, under `$DAGGRY_ARTIFACTS/<name>`: here, `$DAGGRY_ARTIFACTS/tla_spec`. See [Extension kinds](/reference/kinds#extension-kinds).
+A kind that is not a change is not a file in the workspace. The command finds the version it decides on, and each kind in `reads`, under `$DAGGRY_ARTIFACTS/<name>`: here, `$DAGGRY_ARTIFACTS/tla_spec`. See [Kinds of your own](/reference/kinds#kinds-of-your-own).
 
 When `subjects` is absent, the default depends on the entry.
 
@@ -346,7 +356,7 @@ A validator you define counts as evidence by default, because an agent cannot ch
 | In a catalog | Your tenant allows the catalog and pins its digest. A new digest counts only after a person accepts it. A catalog list counts only when its `project/` members do. |
 | A model validator | A person approved its rubric. Until then its verdict does not count. |
 
-A tenant can decide not to count what a project defines for itself, with `trust_project: false`. A catalog entry counts. A catalog list counts only when its `project/` members do. A named list of the project counts when all its members do, and `project/core` is such a list. See [projects](/reference/tenant-config#projects).
+A tenant can decide not to count what a project defines for itself, with `trust_project: false`. A catalog entry counts. A catalog list counts only when its `project/` members do. A named list of the project counts when all its members do, and `project/core` is such a list. See [`trust_project`](/reference/tenant-config#defaults).
 
 A preview of a command validator on the agent's working copy is never evidence. See [Who runs a validator](/reference/project-config#who-runs-a-validator).
 

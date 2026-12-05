@@ -61,7 +61,7 @@ A step is one entry of `workflow.steps`. Its key is the step name. A step says w
 
 | Key | Required | Meaning |
 |---|---|---|
-| `uses` | yes | What does the step: `daggry/agent`, `daggry/command` or an effect, such as `daggry/open_pull_request`. A reference with the origin `daggry`, or an alias of an effect your tenant registered. |
+| `uses` | yes | What does the step: `daggry/agent`, `daggry/command` or an effect, such as `daggry/open_pull_request`. Always a module of `daggry`. |
 | `lead` | with `daggry/agent` | The specialist that leads the step. See [An agent step](#an-agent-step). |
 | `runs` | with `daggry/command` | The reference of a command, such as `project/export_data`. See [A command step](#a-command-step). |
 | `consumes` | no | The kinds that must exist before the step starts. See [Consumes and produces](#consumes-and-produces). |
@@ -142,7 +142,7 @@ For the keys of a command, see [Commands](/reference/project-config#commands). T
 
 - **It takes no `attempts`.** When what it produced does not pass, the work goes back to the nearest agent step before it. With no agent step before it, as here, a code non-pass fails the run.
 - **A command that exits with a code other than 0 fails its step.**
-- **It can hand in a kind that is not a change.** The command writes the body to `$DAGGRY_HANDIN/<kind>`, and Daggry checks and seals it. See [Extension kinds](/reference/kinds#extension-kinds).
+- **It can hand in a kind that is not a change.** The command writes the body to `$DAGGRY_HANDIN/<kind>`, and Daggry checks and seals it. See [Kinds of your own](/reference/kinds#kinds-of-your-own).
 
 `inputs: []` is valid. Daggry still seals the work item, with the objective of the trigger or of `daggry run`, and no step waits for it.
 
@@ -178,7 +178,6 @@ Follow these rules in an effect step.
 | `produces` | Exactly the one kind the effect delivers. Such a kind is a fact kind: only Daggry writes it. The effect delivers it from a kind it consumes: both shipped effects deliver from the change. See [Fact kinds](/reference/kinds#fact-kinds). |
 | `approvals` | They are asked before the effect applies, and they decide on the change the effect delivers from. The pull request stays a draft until they pass. |
 | A failed or stopped run | An open pull request stays open as a draft, with the reason. Closing it is a person's act. |
-| Other effects | Your tenant can register more, such as `ops/tag_release`. See [Extensions](/reference/tenant-config#extensions). |
 
 Some effects cannot be taken back. After `daggry/merge_pull_request` has delivered from a change, the change is closed, and nothing in the run can amend it. See [Rework](/reference/workflow-rules#rework).
 
@@ -259,8 +258,8 @@ attempts: 5
 | Rule | Detail |
 |---|---|
 | Where | Only on an agent step. |
-| Absent | The tenant's default, `limits.attempts.default`. Where the tenant sets none, 3. |
-| Highest value | The tenant's `limits.attempts.max`. A file that asks for more is refused. |
+| Absent | The tenant's `limits.attempts`. Where the tenant sets none, 10. |
+| Highest value | The tenant's `limits.attempts`. A file that asks for more is refused. |
 | What counts | Each try, once. A try is one run of the step, whether or not it seals a version, and however many records it seals. |
 | What does not count | A step that runs again because an earlier step was reworked, a retry of a job after a crash, and a reply in the thread with no new version. |
 
@@ -358,7 +357,7 @@ To predict a trail, walk the workflow in its derived order and apply the tables.
 |---|---|---|
 | The start | `run-lock`, `work-item` | 1 each |
 | `pm` | `spec`, then an `approval`, or an `input` for each reply that is not a yes | 1 to 4 specs, 1 approval |
-| `architect` | `plan`, then an `approval` or inputs | 1 to 3 plans with the default of 3 attempts, 1 approval |
+| `architect` | `plan`, then an `approval` or inputs | 1 to 10 plans with the default of 10 attempts, 1 approval |
 | `test_writer` | `change` with the frozen tests, the `red` measurements and the verdict of `daggry/fails_on_baseline` | 1 to 3 changes. For each: 1 `red` measurement for each criterion, 1 verdict |
 | `dev` | `change`, then measurements and verdicts | 1 to 5 changes. For each: 1 measurement for `project/test` and 1 for `org/licence_terms`, then 3 verdicts (`project/no_skips`, `daggry/no_regression`, `daggry/coverage`). 1 `base` measurement the first time. |
 | `open` | `observation`, `effect-delivered` | 1, and 1 more each time the step runs again |
@@ -479,9 +478,6 @@ This is the content of [workflow.json](/schemas/workflow.json).
     "workflow"
   ],
   "additionalProperties": false,
-  "patternProperties": {
-    "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-  },
   "properties": {
     "format": {
       "const": "daggry/workflow@1",
@@ -497,9 +493,6 @@ This is the content of [workflow.json](/schemas/workflow.json).
         "steps"
       ],
       "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
       "properties": {
         "name": {
           "type": "string",
@@ -552,11 +545,6 @@ This is the content of [workflow.json](/schemas/workflow.json).
       "type": "string",
       "pattern": "^[a-z][a-z0-9_]*/[a-z][a-z0-9_]*$",
       "description": "A reference, origin/name. The origin is daggry, project or an alias of the tenant config."
-    },
-    "sharedReference": {
-      "type": "string",
-      "pattern": "^(?!(project|catalog)/)[a-z][a-z0-9_]*/[a-z][a-z0-9_]*$",
-      "description": "A reference that is not the project's: daggry or an alias."
     },
     "areaReference": {
       "type": "string",
@@ -622,13 +610,10 @@ This is the content of [workflow.json](/schemas/workflow.json).
         "produces"
       ],
       "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
       "properties": {
         "uses": {
-          "$ref": "#/$defs/sharedReference",
-          "description": "The module that does the step: daggry/agent, daggry/command, an effect of Daggry such as daggry/open_pull_request, or an effect of the tenant such as ops/tag_release."
+          "$ref": "#/$defs/module",
+          "description": "The module that does the step: daggry/agent, daggry/command, or an effect of Daggry such as daggry/open_pull_request."
         },
         "lead": {
           "$ref": "#/$defs/reference",
@@ -675,7 +660,7 @@ This is the content of [workflow.json](/schemas/workflow.json).
         "attempts": {
           "type": "integer",
           "minimum": 1,
-          "description": "With daggry/agent: the most tries the step gets, counting the first. Absent: the tenant's limits.attempts.default."
+          "description": "With daggry/agent: the most tries the step gets, counting the first. Absent: the tenant's limits.attempts."
         }
       },
       "allOf": [
@@ -729,7 +714,7 @@ This is the content of [workflow.json](/schemas/workflow.json).
               "uses": {
                 "allOf": [
                   {
-                    "$ref": "#/$defs/sharedReference"
+                    "$ref": "#/$defs/module"
                   },
                   {
                     "not": {
@@ -757,6 +742,11 @@ This is the content of [workflow.json](/schemas/workflow.json).
         }
       ],
       "description": "One step. The keys consumes, produces and approvals belong to every step. The others belong to the module in uses."
+    },
+    "module": {
+      "type": "string",
+      "pattern": "^daggry/[a-z][a-z0-9_]*$",
+      "description": "A module of Daggry: daggry/name."
     }
   }
 }

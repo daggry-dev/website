@@ -2,69 +2,35 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "daggry/tenant@1",
   "title": "daggry/tenant@1: the tenant config",
-  "description": "What an organisation decides for its factory: the people, what starts a run, what each workspace is allowed, where a person must always approve, and every limit.",
+  "description": "What an organisation decides for its factory: who can say yes, what starts a run, what each repository can use, where a person must always approve, and every limit.",
   "type": "object",
   "required": [
     "format"
   ],
   "additionalProperties": false,
-  "patternProperties": {
-    "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-  },
   "properties": {
     "format": {
       "const": "daggry/tenant@1",
       "description": "Always daggry/tenant@1."
-    },
-    "people": {
-      "type": "object",
-      "additionalProperties": {
-        "$ref": "#/$defs/person"
-      },
-      "propertyNames": {
-        "$ref": "#/$defs/name"
-      },
-      "description": "The people, keyed by name."
     },
     "groups": {
       "type": "object",
       "additionalProperties": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/name"
+          "$ref": "#/$defs/identity"
         },
         "uniqueItems": true,
-        "description": "The members, by their names in people. Any one member can say yes."
+        "description": "The members, as github:<login>. Daggry stores the numeric id when the document is saved. Any one member can say yes."
       },
       "propertyNames": {
         "$ref": "#/$defs/name"
       },
-      "description": "Groups of people, keyed by group name."
+      "description": "Groups of people, keyed by group name. A group is the only way to give the right to say yes."
     },
-    "approval": {
-      "type": "object",
-      "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
-      "properties": {
-        "require": {
-          "type": "array",
-          "items": {
-            "enum": [
-              "plan",
-              "effect"
-            ]
-          },
-          "uniqueItems": true,
-          "description": "The points where a person is always asked: plan, effect or both. Absent: none."
-        },
-        "default_group": {
-          "$ref": "#/$defs/name",
-          "description": "The group of daggry/human, and so of every forced approval."
-        }
-      },
-      "description": "Where a person must always approve."
+    "default_group": {
+      "$ref": "#/$defs/name",
+      "description": "The group of daggry/human, and so of every forced approval. Required when any require_approval is not empty or any model_workflows appears."
     },
     "catalogs": {
       "type": "object",
@@ -75,9 +41,6 @@
           "digest"
         ],
         "additionalProperties": false,
-        "patternProperties": {
-          "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-        },
         "properties": {
           "source": {
             "$ref": "#/$defs/text",
@@ -87,13 +50,12 @@
             "$ref": "#/$defs/text",
             "description": "The digest the catalog is pinned at."
           },
-          "runners": {
-            "type": "array",
-            "items": {
-              "$ref": "#/$defs/name"
-            },
-            "uniqueItems": true,
-            "description": "The runner classes the catalog's commands and specialists can use."
+          "network": {
+            "enum": [
+              "none",
+              "open"
+            ],
+            "description": "The network the catalog's commands and specialists can ask for with needs.network. Absent: none."
           }
         },
         "description": "One catalog."
@@ -103,210 +65,80 @@
       },
       "description": "The catalogs the tenant allows, keyed by alias. The alias is the origin of every entry of the catalog."
     },
-    "agents": {
+    "engines": {
       "type": "object",
-      "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
-      "properties": {
-        "engines": {
-          "type": "object",
-          "additionalProperties": {
-            "type": "object",
-            "required": [
-              "credential"
-            ],
-            "additionalProperties": false,
-            "patternProperties": {
-              "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-            },
-            "properties": {
-              "credential": {
-                "type": "object",
-                "required": [
-                  "ref"
-                ],
-                "additionalProperties": false,
-                "patternProperties": {
-                  "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-                },
-                "properties": {
-                  "ref": {
-                    "$ref": "#/$defs/text",
-                    "description": "The name of the stored secret. The document never holds its value."
-                  }
-                },
-                "description": "The credential the engine uses."
-              }
-            },
-            "description": "One engine."
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "uses",
+          "credential"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "uses": {
+            "type": "string",
+            "pattern": "^daggry/[a-z][a-z0-9_]*$",
+            "description": "The engine module, daggry/name. It runs the engine."
           },
-          "propertyNames": {
-            "$ref": "#/$defs/text"
-          },
-          "description": "The engines, keyed by engine name. A specialist and a model validator name one in engine."
-        }
+          "credential": {
+            "$ref": "#/$defs/text",
+            "description": "The name of the stored secret. The document never holds its value."
+          }
+        },
+        "description": "One engine: the module that runs it and the stored secret it uses."
       },
-      "description": "The engines that specialists and model validators run on."
+      "propertyNames": {
+        "$ref": "#/$defs/text"
+      },
+      "description": "The engines, keyed by the tenant's name for each. A specialist and a model validator name one in engine."
     },
-    "runners": {
+    "images": {
       "type": "object",
-      "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
-      "properties": {
-        "images": {
-          "type": "object",
-          "additionalProperties": {
-            "type": "object",
-            "required": [
-              "image"
-            ],
-            "additionalProperties": false,
-            "patternProperties": {
-              "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "image"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "image": {
+            "$ref": "#/$defs/text",
+            "description": "The image reference, by digest."
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/label"
             },
-            "properties": {
-              "image": {
-                "$ref": "#/$defs/text",
-                "description": "The image reference, by digest."
-              },
-              "tools": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/label"
-                },
-                "uniqueItems": true,
-                "description": "The tools the image holds, by the labels a project config uses."
-              },
-              "default": {
-                "type": "boolean",
-                "description": "True on at most one image: the one a workspace gets when its entry names none. Absent: false."
-              }
-            },
-            "description": "One runner image."
-          },
-          "propertyNames": {
-            "$ref": "#/$defs/text"
-          },
-          "description": "The runner images, keyed by image name."
+            "uniqueItems": true,
+            "description": "The tools the image holds, by the labels a project config uses in tools."
+          }
         },
-        "classes": {
-          "type": "object",
-          "additionalProperties": {
-            "$ref": "#/$defs/runnerClass"
-          },
-          "propertyNames": {
-            "$ref": "#/$defs/name"
-          },
-          "description": "The runner classes, keyed by class name. A command and a specialist name one in needs.runner."
-        }
+        "description": "One runner image."
       },
-      "description": "The images that run steps, and the isolation class of each sort of runner."
-    },
-    "orchestration": {
-      "type": "object",
-      "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
+      "propertyNames": {
+        "$ref": "#/$defs/text"
       },
-      "properties": {
-        "max_jobs": {
-          "type": "integer",
-          "minimum": 1,
-          "description": "The most jobs that run at one time."
-        },
-        "lease": {
-          "type": "integer",
-          "minimum": 1,
-          "description": "The length of a job lease, in seconds."
-        },
-        "attempts": {
-          "type": "object",
-          "additionalProperties": false,
-          "patternProperties": {
-            "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-          },
-          "properties": {
-            "max": {
-              "type": "integer",
-              "minimum": 1,
-              "description": "The most times one job is started, counting the retries after a crash."
-            }
-          },
-          "description": "How often a job is started."
-        },
-        "retry": {
-          "type": "object",
-          "additionalProperties": false,
-          "patternProperties": {
-            "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-          },
-          "properties": {
-            "backoff": {
-              "type": "integer",
-              "minimum": 0,
-              "description": "The wait before a retry of a job starts, in seconds."
-            }
-          },
-          "description": "How a job is retried after a crash."
-        },
-        "parking": {
-          "type": "object",
-          "additionalProperties": false,
-          "patternProperties": {
-            "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-          },
-          "properties": {
-            "timeout": {
-              "type": "integer",
-              "minimum": 1,
-              "description": "The longest a run stays parked before it fails, in seconds."
-            }
-          },
-          "description": "How long a run can be parked."
-        }
-      },
-      "description": "How jobs are given to runners."
+      "description": "The runner images, keyed by image name. The setting image names one."
     },
     "limits": {
       "type": "object",
       "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
       "properties": {
         "attempts": {
-          "type": "object",
-          "additionalProperties": false,
-          "patternProperties": {
-            "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-          },
-          "properties": {
-            "default": {
-              "type": "integer",
-              "minimum": 1,
-              "description": "The tries an agent step gets when it sets no attempts. Absent: 3."
-            },
-            "max": {
-              "type": "integer",
-              "minimum": 1,
-              "description": "The most a step's attempts can be."
-            }
-          },
-          "description": "The tries of an agent step."
+          "type": "integer",
+          "minimum": 1,
+          "description": "The most tries a step can have. A step can lower it with its own attempts. Absent: 10."
         },
         "stuck_grants": {
           "type": "integer",
           "minimum": 0,
-          "description": "The most times a person can grant a stuck step one more allowance."
+          "description": "The most times a person can grant a stuck step one more allowance. Absent: 3."
         },
         "turns": {
           "type": "integer",
           "minimum": 1,
-          "description": "The most replies by an agent in the thread with no new version."
+          "description": "The most replies by an agent in the thread with no new version. A person validator can lower it. Absent: 10."
         },
         "remind": {
           "type": "integer",
@@ -316,416 +148,58 @@
         "wait": {
           "type": "integer",
           "minimum": 1,
-          "description": "How long a run waits for a person before the run stops, in seconds. Absent: 1209600."
+          "description": "How long a run waits for a person before the run stops, in seconds. A person validator can lower it. Absent: 1209600."
         },
-        "step": {
-          "type": "object",
-          "additionalProperties": false,
-          "patternProperties": {
-            "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-          },
-          "properties": {
-            "timeout": {
-              "type": "integer",
-              "minimum": 1,
-              "description": "The longest one try of a step can run, in seconds."
-            },
-            "max_spend": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "description": "The most one try of a step can spend."
-            }
-          },
-          "description": "The limits of one try of a step."
+        "timeout": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The longest one try of a step can run, in seconds. A command or a specialist can lower it. Absent: 3600."
         },
-        "run": {
-          "type": "object",
-          "additionalProperties": false,
-          "patternProperties": {
-            "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-          },
-          "properties": {
-            "max_spend": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "description": "The most one run can spend."
-            }
-          },
-          "description": "The limits of one run."
+        "max_spend": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "The most one try of a step can spend. A specialist can lower it. Absent: no limit."
+        },
+        "run_max_spend": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "The most one run can spend. Absent: no limit."
         },
         "body_bytes": {
           "type": "integer",
           "minimum": 1,
-          "description": "The largest body a step can hand in, in bytes."
+          "description": "The largest body a step can hand in, in bytes. Absent: 1048576."
+        },
+        "max_jobs": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The most jobs that run at one time. Absent: the installation's value."
         }
       },
       "description": "The number for everything that repeats. A lower place can lower a number and never raise it."
     },
-    "conversation": {
-      "type": "object",
-      "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
+    "exclude": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/repository"
       },
-      "properties": {
-        "allowed": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/channel"
-          },
-          "minItems": 1,
-          "uniqueItems": true,
-          "description": "The channels the tenant allows. The first is the default place of record."
-        }
-      },
-      "description": "Where the thread of a run can happen."
+      "minItems": 1,
+      "uniqueItems": true,
+      "description": "Repositories of the installation that are not projects, as owner/name, whatever files they hold. A repository that is also in projects refuses the document."
     },
-    "workflow_limits": {
-      "type": "object",
-      "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
-      "properties": {
-        "author_approval": {
-          "enum": [
-            "required",
-            "waived"
-          ],
-          "description": "required: a run waits until a person says yes to the workflow. waived: it does not wait. Absent: required."
-        },
-        "change_needs_one_of": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/sharedReference"
-          },
-          "uniqueItems": true,
-          "description": "Validators. Every step that produces daggry/change lists at least one of them in approvals."
-        },
-        "effect_needs_group_of": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/name"
-          },
-          "uniqueItems": true,
-          "description": "Groups. Every effect step lists a person validator of one of them, or daggry/human when the default group is one of them."
-        },
-        "allowed": {
-          "type": "object",
-          "additionalProperties": false,
-          "patternProperties": {
-            "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-          },
-          "properties": {
-            "specialists": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/sharedReference"
-              },
-              "uniqueItems": true,
-              "description": "The specialists the workflow can name. An empty list allows none."
-            },
-            "commands": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/sharedReference"
-              },
-              "uniqueItems": true,
-              "description": "The commands the workflow can name. An empty list allows none."
-            },
-            "effects": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/sharedReference"
-              },
-              "uniqueItems": true,
-              "description": "The effects the workflow can name. An empty list allows none."
-            }
-          },
-          "description": "What the workflow can name."
-        },
-        "max_steps": {
-          "type": "integer",
-          "minimum": 1,
-          "description": "The most steps the workflow can hold."
-        },
-        "max_total_attempts": {
-          "type": "integer",
-          "minimum": 1,
-          "description": "The most attempts the steps of the workflow can have, added together."
-        }
-      },
-      "description": "Limits on a workflow that a model writes, for every workspace. It takes group names and references that are not the project's."
-    },
-    "extensions": {
-      "type": "object",
-      "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
-      "properties": {
-        "output_readers": {
-          "type": "object",
-          "additionalProperties": {
-            "type": "object",
-            "required": [
-              "version"
-            ],
-            "additionalProperties": false,
-            "patternProperties": {
-              "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-            },
-            "properties": {
-              "version": {
-                "type": [
-                  "string",
-                  "integer"
-                ],
-                "minLength": 1,
-                "minimum": 1,
-                "description": "The version of the reader: a whole number or a string."
-              }
-            },
-            "description": "One output reader."
-          },
-          "propertyNames": {
-            "$ref": "#/$defs/outputFormat"
-          },
-          "description": "Readers of more output formats, keyed by format name. A command validator names one in output."
-        },
-        "effects": {
-          "type": "object",
-          "additionalProperties": {
-            "type": "object",
-            "minProperties": 1,
-            "additionalProperties": {
-              "$ref": "#/$defs/effect"
-            },
-            "propertyNames": {
-              "$ref": "#/$defs/name"
-            },
-            "description": "The effects of one alias, keyed by name."
-          },
-          "propertyNames": {
-            "$ref": "#/$defs/alias"
-          },
-          "description": "Effects the tenant registers, keyed by alias and then by name. A step names one in uses as alias/name."
-        }
-      },
-      "description": "What the tenant adds to what Daggry ships."
+    "defaults": {
+      "$ref": "#/$defs/repositorySettings",
+      "description": "The repository settings that hold for every repository. An entry in projects has the same keys and replaces a value of defaults, whole. Nothing merges."
     },
     "projects": {
       "type": "object",
       "additionalProperties": {
-        "type": "object",
-        "additionalProperties": false,
-        "patternProperties": {
-          "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-        },
-        "properties": {
-          "start": {
-            "type": "array",
-            "items": {
-              "$ref": "#/$defs/name"
-            },
-            "uniqueItems": true,
-            "description": "The groups whose members can start a run."
-          },
-          "workflows": {
-            "type": "object",
-            "additionalProperties": false,
-            "patternProperties": {
-              "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-            },
-            "properties": {
-              "allowed": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/reference"
-                },
-                "uniqueItems": true,
-                "description": "The workflows, as references: project/name for a file of the workspace, an alias for an entry of a catalog."
-              }
-            },
-            "description": "The workflows that can run on the workspace."
-          },
-          "areas": {
-            "type": "array",
-            "items": {
-              "$ref": "#/$defs/areaReference"
-            },
-            "minItems": 1,
-            "uniqueItems": true,
-            "description": "Areas of the project config, as project/name. A run can write only paths inside them. Absent: the tenant does not narrow what a run can write."
-          },
-          "groups": {
-            "type": "object",
-            "additionalProperties": false,
-            "patternProperties": {
-              "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-            },
-            "properties": {
-              "allowed": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/name"
-                },
-                "uniqueItems": true,
-                "description": "The groups. Absent: any group."
-              }
-            },
-            "description": "The groups the project's person validators can name."
-          },
-          "approval": {
-            "type": "object",
-            "additionalProperties": false,
-            "patternProperties": {
-              "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-            },
-            "properties": {
-              "require": {
-                "type": "array",
-                "items": {
-                  "enum": [
-                    "plan",
-                    "effect"
-                  ]
-                },
-                "uniqueItems": true,
-                "description": "The points where a person is always asked: plan, effect or both. Absent: none."
-              }
-            },
-            "description": "Forced approvals for the workspace. It adds to the tenant's and never removes one."
-          },
-          "agents": {
-            "type": "object",
-            "additionalProperties": false,
-            "patternProperties": {
-              "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-            },
-            "properties": {
-              "engines": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/text"
-                },
-                "uniqueItems": true,
-                "description": "The engines, by their names in agents.engines. Absent: all of them."
-              }
-            },
-            "description": "The engines that can work on the workspace."
-          },
-          "image": {
-            "$ref": "#/$defs/text",
-            "description": "The runner image, by its name in runners.images. Absent: the default image."
-          },
-          "trust_project": {
-            "type": "boolean",
-            "default": true,
-            "description": "False: the project's own validators do not count as evidence, except its person validators. A named list counts when all its members do. Absent: true."
-          },
-          "workflow_limits": {
-            "type": "object",
-            "additionalProperties": false,
-            "patternProperties": {
-              "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-            },
-            "properties": {
-              "author_approval": {
-                "enum": [
-                  "required",
-                  "waived"
-                ],
-                "description": "required: a run waits until a person says yes to the workflow. waived: it does not wait. Absent: required."
-              },
-              "change_needs_one_of": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/reference"
-                },
-                "uniqueItems": true,
-                "description": "Validators. Every step that produces daggry/change lists at least one of them in approvals."
-              },
-              "effect_needs_group_of": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/name"
-                },
-                "uniqueItems": true,
-                "description": "Groups. Every effect step lists a person validator of one of them, or daggry/human when the default group is one of them."
-              },
-              "freeze_required": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/areaReference"
-                },
-                "uniqueItems": true,
-                "description": "Areas, as project/name. A step whose change touches one of them lists it in freeze."
-              },
-              "allowed": {
-                "type": "object",
-                "additionalProperties": false,
-                "patternProperties": {
-                  "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-                },
-                "properties": {
-                  "specialists": {
-                    "type": "array",
-                    "items": {
-                      "$ref": "#/$defs/reference"
-                    },
-                    "uniqueItems": true,
-                    "description": "The specialists the workflow can name. An empty list allows none."
-                  },
-                  "commands": {
-                    "type": "array",
-                    "items": {
-                      "$ref": "#/$defs/reference"
-                    },
-                    "uniqueItems": true,
-                    "description": "The commands the workflow can name. An empty list allows none."
-                  },
-                  "effects": {
-                    "type": "array",
-                    "items": {
-                      "$ref": "#/$defs/sharedReference"
-                    },
-                    "uniqueItems": true,
-                    "description": "The effects the workflow can name. An empty list allows none."
-                  }
-                },
-                "description": "What the workflow can name."
-              },
-              "max_steps": {
-                "type": "integer",
-                "minimum": 1,
-                "description": "The most steps the workflow can hold."
-              },
-              "max_total_attempts": {
-                "type": "integer",
-                "minimum": 1,
-                "description": "The most attempts the steps of the workflow can have, added together."
-              }
-            },
-            "description": "Limits on a workflow that a model writes for this workspace."
-          },
-          "triggers": {
-            "type": "object",
-            "additionalProperties": {
-              "$ref": "#/$defs/trigger"
-            },
-            "propertyNames": {
-              "$ref": "#/$defs/name"
-            },
-            "description": "What starts a run on the workspace, keyed by trigger name."
-          }
-        },
-        "description": "One workspace."
+        "$ref": "#/$defs/repositorySettings"
       },
       "propertyNames": {
-        "$ref": "#/$defs/text"
+        "$ref": "#/$defs/repository"
       },
-      "description": "The workspaces the factory serves, keyed by workspace id."
+      "description": "Entries that change settings for one repository, keyed by owner/name. A repository with no entry uses defaults. An entry has the same keys as defaults."
     }
   },
   "$defs": {
@@ -738,11 +212,6 @@
       "type": "string",
       "pattern": "^[a-z][a-z0-9_]*/[a-z][a-z0-9_]*$",
       "description": "A reference, origin/name. The origin is daggry, project or an alias of the tenant config."
-    },
-    "sharedReference": {
-      "type": "string",
-      "pattern": "^(?!(project|catalog)/)[a-z][a-z0-9_]*/[a-z][a-z0-9_]*$",
-      "description": "A reference that is not the project's: daggry or an alias."
     },
     "areaReference": {
       "type": "string",
@@ -764,7 +233,7 @@
           }
         }
       ],
-      "description": "An alias: a name that is not daggry, project or catalog. It is the origin of the entries of a catalog, or of the effects the tenant registers."
+      "description": "An alias: a name that is not daggry, project or catalog. It is the origin of the entries of a catalog."
     },
     "text": {
       "type": "string",
@@ -777,268 +246,385 @@
       "description": "A label: letters, digits, ., _ and -, such as node-22."
     },
     "channel": {
+      "enum": [
+        "github-issue",
+        "cli"
+      ],
+      "description": "A channel: github-issue or cli."
+    },
+    "identity": {
       "type": "string",
-      "pattern": "^[a-z][a-z0-9-]*$",
-      "description": "A channel, such as github-issue or cli."
+      "pattern": "^github:[A-Za-z0-9][A-Za-z0-9-]{0,38}$",
+      "description": "A person: github:<login>. A forge is named before the colon."
     },
-    "outputFormat": {
+    "repository": {
       "type": "string",
-      "pattern": "^[a-z][a-z0-9_-]*$",
-      "description": "The name of an output format: exit-code, document, or a tool format such as junit."
+      "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$",
+      "description": "A repository, owner/name."
     },
-    "sharedKind": {
-      "allOf": [
-        {
-          "$ref": "#/$defs/sharedReference"
-        },
-        {
-          "not": {
-            "pattern": "^daggry/(input|measurement|verdict|approval|observation|run_lock)$"
-          }
-        }
-      ],
-      "description": "A kind that a step can consume or produce, and that is not the project's."
-    },
-    "person": {
+    "modelWorkflows": {
       "type": "object",
-      "additionalProperties": {
-        "oneOf": [
-          {
-            "type": "string",
-            "minLength": 1
-          },
-          {
-            "type": "integer",
-            "minimum": 1
-          }
-        ]
-      },
-      "propertyNames": {
-        "$ref": "#/$defs/name"
-      },
-      "minProperties": 1,
-      "description": "One person: their identity on each channel, keyed by the first segment of the channel's name, such as github or cli. At least one."
-    },
-    "runnerClass": {
-      "oneOf": [
-        {
-          "$ref": "#/$defs/agentRunner"
-        },
-        {
-          "$ref": "#/$defs/deterministicRunner"
-        }
-      ],
-      "description": "One runner class: uses names its module, and the other keys are that module's."
-    },
-    "agentRunner": {
-      "type": "object",
-      "required": [
-        "uses",
-        "network"
-      ],
       "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
       "properties": {
-        "uses": {
-          "const": "daggry/agent_runner"
-        },
-        "network": {
+        "author_approval": {
           "enum": [
-            "none",
-            "open"
+            "required",
+            "waived"
           ],
-          "description": "none: a runner of the class has no network. open: it can reach the network."
+          "description": "required: a run waits until a person says yes to the workflow. waived: it does not wait. Absent: required."
         },
-        "model_credential": {
-          "type": "boolean",
-          "description": "Whether a runner of the class holds an engine's credential. Absent: it uses the credential of its engine in agents.engines."
-        }
-      },
-      "description": "A class of runners for agent steps."
-    },
-    "deterministicRunner": {
-      "type": "object",
-      "required": [
-        "uses",
-        "network"
-      ],
-      "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
-      "properties": {
-        "uses": {
-          "const": "daggry/deterministic_runner"
-        },
-        "network": {
-          "enum": [
-            "none",
-            "open"
-          ],
-          "description": "none: a runner of the class has no network. open: it can reach the network."
-        }
-      },
-      "description": "A class of runners for commands and validators. It never holds an engine's credential."
-    },
-    "effect": {
-      "type": "object",
-      "required": [
-        "module",
-        "requires",
-        "subject",
-        "delivers",
-        "repeatable"
-      ],
-      "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
-      "properties": {
-        "module": {
-          "$ref": "#/$defs/text",
-          "description": "The code that delivers the effect. It runs in the control plane."
-        },
-        "requires": {
+        "change_needs_one_of": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/sharedKind"
+            "$ref": "#/$defs/reference"
+          },
+          "uniqueItems": true,
+          "description": "Validators. Every step that produces daggry/change lists at least one of them in approvals."
+        },
+        "effect_needs_group_of": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/name"
+          },
+          "uniqueItems": true,
+          "description": "Groups. Every effect step lists a person validator of one of them, or daggry/human when the default group is one of them."
+        },
+        "freeze_required": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/areaReference"
+          },
+          "uniqueItems": true,
+          "description": "Areas, as project/name. A step whose change touches one of them lists it in freeze."
+        },
+        "specialists": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/reference"
+          },
+          "uniqueItems": true,
+          "description": "The specialists the workflow can name. An empty list allows none."
+        },
+        "commands": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/reference"
+          },
+          "uniqueItems": true,
+          "description": "The commands the workflow can name. An empty list allows none."
+        },
+        "effects": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "daggry/open_pull_request",
+              "daggry/merge_pull_request"
+            ]
+          },
+          "uniqueItems": true,
+          "description": "The effects the workflow can name. An empty list allows none."
+        },
+        "max_steps": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The most steps the workflow can hold."
+        },
+        "max_total_attempts": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The most attempts the steps of the workflow can have, added together."
+        }
+      },
+      "description": "Limits on a workflow that a model writes. Absent: such a workflow is refused. It takes group names and references, project/ included."
+    },
+    "repositorySettings": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "triggers": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/trigger"
+          },
+          "propertyNames": {
+            "$ref": "#/$defs/name"
+          },
+          "description": "What starts a run, keyed by trigger name. An empty map: nothing starts a run."
+        },
+        "start": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/name"
+          },
+          "uniqueItems": true,
+          "description": "The groups whose members can start a run, and who must still be able to write to the repository. At least one group. Absent: everyone who can write to it.",
+          "minItems": 1
+        },
+        "workflows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/reference"
+          },
+          "uniqueItems": true,
+          "description": "More workflows that can run, as references: project/name for a file of the repository, an alias/name for an entry of a catalog. The workflows of the triggers are allowed already."
+        },
+        "require_approval": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "plan",
+              "effect"
+            ]
+          },
+          "uniqueItems": true,
+          "description": "The points where a person is always asked: plan, effect or both. An empty list: none. A value replaces the one in defaults."
+        },
+        "channels": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/channel"
           },
           "minItems": 1,
           "uniqueItems": true,
-          "description": "The kinds a step that uses the effect must consume."
+          "description": "The channels of a run's thread. The first is the place of record. Absent: github-issue, cli."
         },
-        "subject": {
-          "$ref": "#/$defs/sharedKind",
-          "description": "The one consumed kind that the step's validators decide on."
+        "network": {
+          "enum": [
+            "none",
+            "open"
+          ],
+          "description": "The network that commands and specialists can ask for with needs.network. Absent: none."
         },
-        "delivers": {
-          "$ref": "#/$defs/name",
-          "description": "The fact kind the effect delivers, as a name under the same alias. The step's produces is exactly this kind, written ops/name."
+        "image": {
+          "$ref": "#/$defs/text",
+          "description": "The runner image, by its name in images. Absent: the installation's runner image."
         },
-        "repeatable": {
+        "trust_project": {
           "type": "boolean",
-          "description": "False: after the effect has delivered, nothing can amend its subject in the run."
+          "description": "false: the project's own validators do not count as evidence, except its person validators. A named list counts when all its members do. Absent: true."
+        },
+        "model_workflows": {
+          "$ref": "#/$defs/modelWorkflows"
         }
       },
-      "description": "One registered effect: what a step that uses it must hold."
+      "description": "The nine repository settings. In defaults they hold for every repository; in a projects entry they hold for one and replace the value of defaults, whole."
     },
     "trigger": {
-      "type": "object",
-      "required": [
-        "on",
-        "workflow"
-      ],
-      "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
-      "properties": {
-        "on": {
-          "enum": [
-            "issue-labeled",
-            "issue-typed",
-            "pull-request-opened",
-            "schedule"
-          ],
-          "description": "What starts the run."
-        },
-        "label": {
-          "$ref": "#/$defs/text",
-          "description": "With issue-labeled: the label."
-        },
-        "issue_type": {
-          "$ref": "#/$defs/text",
-          "description": "With issue-typed: the issue type."
-        },
-        "cron": {
-          "$ref": "#/$defs/text",
-          "description": "With schedule: when to run, as a five-field cron expression in UTC."
-        },
-        "objective": {
-          "$ref": "#/$defs/text",
-          "description": "The standing objective of every run the trigger starts. Required with schedule. With an issue or a pull request, it comes before their text."
-        },
-        "workflow": {
-          "$ref": "#/$defs/reference",
-          "description": "The workflow that runs, as a reference: one of the workspace's workflows.allowed."
-        },
-        "conversation": {
+      "oneOf": [
+        {
           "type": "object",
+          "required": [
+            "uses",
+            "label",
+            "workflow"
+          ],
           "additionalProperties": false,
-          "patternProperties": {
-            "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-          },
           "properties": {
-            "via": {
+            "uses": {
+              "const": "daggry/issue_labeled"
+            },
+            "label": {
+              "$ref": "#/$defs/text",
+              "description": "The label."
+            },
+            "objective": {
+              "$ref": "#/$defs/text",
+              "description": "The standing objective of every run the trigger starts. With an issue or a pull request, it comes before their text."
+            },
+            "workflow": {
+              "$ref": "#/$defs/reference",
+              "description": "The workflow that runs, as a reference. It is allowed on the repository without a listing in workflows. A repository that lacks it ignores the trigger."
+            },
+            "channels": {
               "type": "array",
               "items": {
                 "$ref": "#/$defs/channel"
               },
               "minItems": 1,
               "uniqueItems": true,
-              "description": "The channels, from the tenant's conversation.allowed."
+              "description": "The channels of the runs the trigger starts, in place of the channels setting."
             }
           },
-          "description": "The channels of the runs the trigger starts, in place of the project's."
-        }
-      },
-      "allOf": [
-        {
-          "if": {
-            "required": [
-              "on"
-            ],
-            "properties": {
-              "on": {
-                "const": "issue-labeled"
-              }
-            }
-          },
-          "then": {
-            "required": [
-              "label"
-            ]
-          }
+          "description": "A trigger: an issue gets a label."
         },
         {
-          "if": {
-            "required": [
-              "on"
-            ],
-            "properties": {
-              "on": {
-                "const": "issue-typed"
-              }
+          "type": "object",
+          "required": [
+            "uses",
+            "issue_type",
+            "workflow"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "uses": {
+              "const": "daggry/issue_typed"
+            },
+            "issue_type": {
+              "$ref": "#/$defs/text",
+              "description": "The issue type."
+            },
+            "objective": {
+              "$ref": "#/$defs/text",
+              "description": "The standing objective of every run the trigger starts. With an issue or a pull request, it comes before their text."
+            },
+            "workflow": {
+              "$ref": "#/$defs/reference",
+              "description": "The workflow that runs, as a reference. It is allowed on the repository without a listing in workflows. A repository that lacks it ignores the trigger."
+            },
+            "channels": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/channel"
+              },
+              "minItems": 1,
+              "uniqueItems": true,
+              "description": "The channels of the runs the trigger starts, in place of the channels setting."
             }
           },
-          "then": {
-            "required": [
-              "issue_type"
-            ]
-          }
+          "description": "A trigger: an issue gets a type."
         },
         {
-          "if": {
-            "required": [
-              "on"
-            ],
-            "properties": {
-              "on": {
-                "const": "schedule"
-              }
+          "type": "object",
+          "required": [
+            "uses",
+            "workflow"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "uses": {
+              "const": "daggry/pull_request_opened"
+            },
+            "objective": {
+              "$ref": "#/$defs/text",
+              "description": "The standing objective of every run the trigger starts. With an issue or a pull request, it comes before their text."
+            },
+            "workflow": {
+              "$ref": "#/$defs/reference",
+              "description": "The workflow that runs, as a reference. It is allowed on the repository without a listing in workflows. A repository that lacks it ignores the trigger."
+            },
+            "channels": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/channel"
+              },
+              "minItems": 1,
+              "uniqueItems": true,
+              "description": "The channels of the runs the trigger starts, in place of the channels setting."
             }
           },
-          "then": {
-            "required": [
-              "cron",
-              "objective"
-            ]
-          }
+          "description": "A trigger: a pull request is opened."
+        },
+        {
+          "type": "object",
+          "required": [
+            "uses",
+            "cron",
+            "objective",
+            "workflow"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "uses": {
+              "const": "daggry/schedule"
+            },
+            "cron": {
+              "$ref": "#/$defs/text",
+              "description": "When to run, as a five-field cron expression in UTC."
+            },
+            "objective": {
+              "$ref": "#/$defs/text",
+              "description": "The standing objective of every run the trigger starts."
+            },
+            "workflow": {
+              "$ref": "#/$defs/reference",
+              "description": "The workflow that runs, as a reference. It is allowed on the repository without a listing in workflows. A repository that lacks it ignores the trigger."
+            },
+            "channels": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/channel"
+              },
+              "minItems": 1,
+              "uniqueItems": true,
+              "description": "The channels of the runs the trigger starts, in place of the channels setting."
+            }
+          },
+          "description": "A trigger: a schedule. It has no person, so start does not apply."
         }
       ],
-      "description": "One trigger."
+      "description": "One trigger: uses names its module, and the other keys are that module's."
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "anyOf": [
+          {
+            "required": [
+              "defaults"
+            ],
+            "properties": {
+              "defaults": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "require_approval"
+                    ],
+                    "properties": {
+                      "require_approval": {
+                        "minItems": 1
+                      }
+                    }
+                  },
+                  {
+                    "required": [
+                      "model_workflows"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "required": [
+              "projects"
+            ],
+            "properties": {
+              "projects": {
+                "type": "object",
+                "not": {
+                  "additionalProperties": {
+                    "not": {
+                      "anyOf": [
+                        {
+                          "required": [
+                            "require_approval"
+                          ],
+                          "properties": {
+                            "require_approval": {
+                              "minItems": 1
+                            }
+                          }
+                        },
+                        {
+                          "required": [
+                            "model_workflows"
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "then": {
+        "required": [
+          "default_group"
+        ]
+      }
+    }
+  ]
 }

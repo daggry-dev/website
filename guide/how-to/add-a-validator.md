@@ -5,7 +5,7 @@ Add one when an agent's word is not enough. A step passes only when everything i
 
 Daggry seals what each validator decides into the evidence trail. The agent's own report is never sealed.
 
-The examples on this page are illustrative. `<engine>` stands for the name of a coding-agent engine your installation provides.
+The examples on this page are illustrative. `<engine>` stands for the name of an entry of `engines` in your tenant config, the coding-agent engine a rubric uses.
 
 ## Add a command validator
 
@@ -53,18 +53,18 @@ Daggry runs the command on a clean copy of the workspace, after the agent has fi
 - Your validators count as evidence with no setup.
 - When a validator does not pass, the work goes back to the agent with the findings, and the step tries again. See [When work does not pass](/guide/how-to/rework-and-attempts).
 
-To make a validator the canonical validator of the project, see [Set up a project](/guide/how-to/set-up-a-project).
+To make a validator the canonical validator of the project, add `canonical: project/summaries` to the project config. See [canonical](/reference/project-config#canonical).
 
 ::: details How does a script report more than pass or fail?
-By default Daggry reads the exit code alone. A script can also write a result file: an outcome and a list of findings, each with an id and its own outcome. Set `output: document` on the validator.
+By default Daggry reads the exit code alone. A script can also write a result file: an outcome and a list of findings, each with an id and its own outcome. Set `report: document` on the validator.
 
 ```yaml
 # .daggry/project.yaml (excerpt)
 validators:
-  summaries: { uses: daggry/command, runs: project/scan_summaries, output: document, output_file: reports/summaries.json }
+  summaries: { uses: daggry/command, runs: project/scan_summaries, report: document, report_file: reports/summaries.json }
 ```
 
-`output` can also name the format of a tool you already run, such as `junit` or `sarif`. For the result file's fields, see [Result document](/reference/project-config#result-document).
+`report` can also name the format of a tool you already run, such as `junit` or `sarif`. For the result file's fields, see [Result document](/reference/project-config#result-document).
 :::
 
 ### Set a limit on a number
@@ -74,11 +74,11 @@ To stop work that is too large, or that skips tests, use a limit. A limit is a v
 ```yaml
 # .daggry/project.yaml (excerpt)
 areas:
-  docs: { paths: ["docs/**"], role: docs }
+  docs: { paths: ["docs/**"] }
 commands:
   run_tests: { run: [sh, scripts/test.sh] }
 validators:
-  test:         { uses: daggry/command, runs: project/run_tests, output: junit, output_file: reports/junit.xml }
+  test:         { uses: daggry/command, runs: project/run_tests, report: junit, report_file: reports/junit.xml }
   no_skips:     { uses: daggry/limit, of: project/test, fact: findings.skip, max: 0 }
   small_change: { uses: daggry/limit, fact: lines, max: 200 }
   docs_only:    { uses: daggry/limit, fact: files, not_in: [project/docs], max: 0 }   # no changed file outside docs
@@ -104,7 +104,7 @@ Use a model validator for a rule that code cannot decide, such as whether a text
 
 1. Write the rubric, `rubrics/plain-language.md`: what passes and what fails for that one criterion.
 
-2. Define the validator. `rubric` is the file, `engine` is an engine that your tenant config declares, and `criterion` is the id of the criterion of the plan.
+2. Define the validator. `rubric` is the file, `engine` is the name of an entry of `engines` in your tenant config, and `criterion` is the id of the criterion of the plan.
 
    ```yaml
    # .daggry/project.yaml (excerpt)
@@ -131,16 +131,13 @@ A yes is sealed as an approval, bound to the digest of the exact version the per
 
 A workflow never names a person. It lists a person validator: a name that your project config binds to a group, and the tenant config says who is in the group. This example asks a maintainer before the merge.
 
-1. Find the group in the tenant config. Your tenant admin keeps the people and the groups there, and says which groups your workspace can use.
+1. Find the group in the tenant config. Your tenant admin keeps the groups there. A member is a GitHub login.
 
    ```yaml
    # the tenant config (excerpt)
-   people:
-     anna: { github: 4411, cli: anna }
-     ben:  { github: 5207 }
    groups:
-     product_owners: [anna]
-     maintainers:    [anna, ben]
+     product_owners: [github:anna]
+     maintainers:    [github:anna, github:ben]
    ```
 
    If the group you need is missing, see [Set up a tenant](/guide/how-to/set-up-a-tenant).
@@ -185,7 +182,7 @@ Daggry asks the group in the thread of the run: on the issue or the pull request
 
 A person validator that binds a group is enough for most steps. Four more settings cover the rest. For every key, see [A person validator](/reference/validators#a-person-validator).
 
-**Give the person less time, or the agent fewer replies.** Your tenant sets how long a run waits for a person and how often an agent can reply without a new version. A person validator can lower both, and never raise them.
+**Give the person less time, or the agent fewer replies.** Your tenant sets how long a run waits for a person (`limits.wait`) and how often an agent can reply without a new version (`limits.turns`). A person validator can lower both, and never raise them.
 
 ```yaml
 # .daggry/project.yaml (excerpt)
@@ -207,7 +204,7 @@ This person decides on the spec and on the plan, and is asked once for each. On 
 
 **Ask a person only when a limit does not hold.** Add `else: <person validator>` to a limit, such as `else: project/dba`. The person is asked only when the limit does not hold. See [Level 2 of a mission](/guide/how-to/autonomy#choose-how-much-you-decide).
 
-**Use `daggry/human` when you have no name of your own.** `daggry/human` is the person validator that ships with Daggry. It asks the group that your tenant names as its default, and it needs no entry in your project config. In the `merge` step of `feature_in_the_open`, it asks that group about every merge.
+**Use `daggry/human` when you have no name of your own.** `daggry/human` is the person validator that ships with Daggry. It asks the group that your tenant names as `default_group`, and it needs no entry in your project config. In the `merge` step of `feature_in_the_open`, it asks that group about every merge.
 
 Your tenant can also require a person at fixed points of every workflow. See [Forced approvals](/reference/approvals#forced-approvals).
 

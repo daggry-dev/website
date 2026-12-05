@@ -4,7 +4,7 @@ const steps = [
   {
     "who": "you write",
     "t": "The files you write",
-    "d": "The steps of the work, what its names mean and who the people are, each defined once.",
+    "d": "The steps of the work, what its names mean and who can approve, each defined once.",
     "tone": "cool",
     "chips": [
       "workflow",

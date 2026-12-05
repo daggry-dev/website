@@ -24,7 +24,7 @@ Use these rules for decisions 3 to 6.
 | Who does it | An agent step for writing or analysis. A command step for a fixed script. An effect step to deliver the result, such as a pull request. |
 | What must pass | Put code validators first and a person last. An agent never decides whether its own work passes. |
 | Freeze | Freeze the tests before the work that must make them pass. See [Prove the work first](/guide/how-to/rework-and-attempts#prove-the-work-first). |
-| Tries | Leave `attempts` out to get your tenant's default. Raise it for a step that needs several tries to satisfy its validators. |
+| Tries | Leave `attempts` out to get your tenant's `limits.attempts`. Raise it for a step that needs several tries to satisfy its validators. |
 | People | Ask a person where a wrong guess would waste the night: on the plan, and on the change before it is merged. |
 
 If an agent can do a piece of work but no code can decide it, keep the step small and ask a person about it.
@@ -40,12 +40,12 @@ Start with one step so that you can run the file at once. This workflow, `nightl
    ```yaml
    # .daggry/project.yaml (excerpt)
    areas:
-     exports:    { paths: ["exports/**"], role: generated }
+     exports: { paths: ["exports/**"] }
    commands:
      export_data:    { run: [sh, scripts/export.sh], writes: [project/exports], timeout: 600 }
      compare_export: { run: [sh, scripts/compare-export.sh] }
    validators:
-     export_matches: { uses: daggry/command, runs: project/compare_export, output: document }
+     export_matches: { uses: daggry/command, runs: project/compare_export, report: document }
    ```
 
    `writes` says where the command can write: the area `exports`. For the whole file, see [Set up a project](/guide/how-to/set-up-a-project).
@@ -85,7 +85,7 @@ Start with one step so that you can run the file at once. This workflow, `nightl
 
    The command prints what Daggry made of the file: the order of the steps and every reference it uses. A file that is not valid is refused with the reason.
 
-4. Commit both files. A run reads its workflow from the version of the repository it starts from. Your tenant must also allow the workflow for the workspace, and you must be in a group that can start runs. See [Set up a tenant](/guide/how-to/set-up-a-tenant).
+4. Commit both files. A run reads its workflow from the version of the repository it starts from. To run it with `daggry run`, your tenant must allow it in `workflows`, and you must be able to write to the repository. See [Set up a tenant](/guide/how-to/set-up-a-tenant).
 
 5. Start a run.
 
@@ -93,7 +93,7 @@ Start with one step so that you can run the file at once. This workflow, `nightl
    daggry run --workflow project/nightly_export --workspace <workspace> --objective "Refresh the export."
    ```
 
-   `<workspace>` is your project's workspace, named as the tenant config names it. For software, it is a git repository, `<owner>/<name>`. The objective says what the run is asked to do. On success, the command prints a run ID.
+   `<workspace>` is your project's workspace. For software, it is a git repository, `<owner>/<name>`. The objective says what the run is asked to do. On success, the command prints a run ID.
 
    ```text
    run-0123456789abcdef
@@ -181,7 +181,7 @@ With these steps `fix_docs` runs with no person: validators decide, and a small 
 approvals: [project/maintainer]
 ```
 
-`maintainer` is a person validator: a name that your project config binds to a group of people in the tenant config.
+`maintainer` is a person validator: a name that your project config binds to a group in the tenant config.
 
 ```yaml
 # .daggry/project.yaml (excerpt)

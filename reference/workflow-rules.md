@@ -19,8 +19,8 @@ Four rules hold in both cases.
 
 - **The file is read from the baseline.** A run reads the workflow from the version of the repository it started from. Nothing a step writes during the run changes it, and `.daggry/**` is protected.
 - **The digest is pinned.** The run lock holds the digest of the text. A workflow never changes during a run.
-- **The tenant allows it.** A workspace can run only the workflows in `projects.<workspace>.workflows.allowed` of the [Tenant config](/reference/tenant-config#projects).
-- **A workspace never assigns itself a workflow.** A trigger does, or the person who starts the run with `daggry run --workflow <reference>`. That person must be a member of a group in the workspace's `start` list. See [CLI](/reference/cli).
+- **The tenant allows it.** A repository can run a workflow that one of its triggers names, and the others that its `workflows` setting lists, such as one that a person starts with `daggry run`. See [`defaults`](/reference/tenant-config#defaults).
+- **A workspace never assigns itself a workflow.** A trigger does, or the person who starts the run with `daggry run --workflow <reference>`. That person must be able to write to the repository and, where `start` is set, be a member of one of its groups. See [CLI](/reference/cli).
 
 ## YAML subset
 
@@ -36,7 +36,7 @@ The loader reads a strict subset of YAML, so a file means one thing only. The pr
 
 One more rule holds for a workflow file.
 
-- **Every object is closed.** A key that [Workflow file](/reference/workflow-schema) does not define is refused, unless it is an [extension key](#extension-keys-in-a-workflow).
+- **Every object is closed.** A key that [Workflow file](/reference/workflow-schema) does not define is refused.
 
 ## Order
 
@@ -186,13 +186,14 @@ Everything that repeats has a number, so no run goes on without end.
 
 | What repeats | Bound | Where the number lives |
 |---|---|---|
-| Tries of an agent step, including the first | `attempts` | The workflow file, at most the tenant's `limits.attempts.max`. Absent: `limits.attempts.default`. Where the tenant sets none: 3. |
+| Tries of an agent step, including the first | `attempts` | The workflow file, at most the tenant's `limits.attempts`. Absent: `limits.attempts`. Where the tenant sets none: 10. |
 | Fresh allowances after a step is stuck | `limits.stuck_grants` | Tenant config. |
 | Replies by an agent with no new version | `turns` | The person validator's entry, at most the tenant's `limits.turns`. |
 | A wait for a person | `wait`, after a reminder at `limits.remind` | The person validator's entry, at most the tenant's `limits.wait`. Daggry's defaults apply where the tenant sets none. |
-| One try of a step: time and spend | `timeout` and `max_spend` of a specialist, `timeout` of a command | The specialist or the command, at most the tenant's `limits.step`. |
-| A run's spend | `limits.run.max_spend` | Tenant config. |
-| Retries of one job after a crash | `orchestration.attempts.max` | Tenant config. |
+| One try of a step: time and spend | `timeout` and `max_spend` of a specialist, `timeout` of a command | The specialist or the command, at most the tenant's `limits.timeout` and `limits.max_spend`. |
+| A run's spend | `limits.run_max_spend` | Tenant config. |
+| Jobs that run at one time | `limits.max_jobs` | Tenant config. |
+| Retries of one job after a crash | A value of the installation | Not a tenant setting. |
 
 For the tenant's keys, see [Limits](/reference/tenant-config#limits).
 
@@ -210,7 +211,7 @@ A try that runs out of time or spend fails, and it counts as an attempt. A wait 
 ::: details Two meanings of "attempt"
 An **attempt of a step** is one try of an agent step. `attempts` in a workflow counts these.
 
-A **retry of a job** is a new runner taking over after a crash. The step repeats from the last sealed version. `orchestration.attempts.max` bounds these, and a record's stamped `attempt` key counts them. A retry of a job is never an attempt of a step.
+A **retry of a job** is a new runner taking over after a crash. The step repeats from the last sealed version. The installation bounds these, and a record's stamped `attempt` key counts them. A retry of a job is never an attempt of a step.
 :::
 
 ## Load errors
@@ -221,9 +222,13 @@ The loader refuses a file it cannot fully understand, before anything runs. Each
 |---|---|
 | A YAML or schema error | The text is not YAML, uses a construct outside the [YAML subset](#yaml-subset); has an unknown key; lacks a required key; or holds a value that is not a list where a list is needed. |
 | `unresolved-reference` | A known origin does not define the name. See [The origin rule](/reference/names#the-origin-rule). |
-| `unknown-origin` | The origin is not `daggry`, `project` or an alias of the tenant. `catalog/` outside a catalog file is one. |
-| `wrong-sort` | A name is not the sort its place needs, such as a validator in `lead`, `of` that names a rubric, a person, a limit or a list, a list name in a slot for one entry, a registered effect in `approvals`, or an `else` that is not a person validator. |
-| `missing-requirement` | A `project/` reference in a catalog entry that the project lacks. |
+| `unknown-origin` | The origin is not `daggry`, `project` or an alias of a catalog of the tenant. `catalog/` outside a catalog file is one. |
+| `wrong-sort` | A name is not the sort its place needs, such as a validator in `lead`, `of` that names a rubric, a person, a limit or a list, a list name in a slot for one entry, an effect in `approvals`, or an `else` that is not a person validator. |
+| `missing-requirement` | A `project/` reference in a catalog entry that the project lacks. The workflow is treated as missing for that repository: no run starts there. See [What a catalog requires of a project](/reference/catalog#what-a-catalog-requires-of-a-project). |
+| `unknown-login` | A login in a group of the tenant config that GitHub does not know, when the document is saved. |
+| `unknown-repository` | A repository in `exclude` or `projects` that the installation lacks, when the document is saved. |
+| `network-not-permitted` | A command, validator or workflow whose need for the network is above the [permit](/reference/tenant-config#network), when a run starts. |
+| A group, image or engine that the tenant config lacks | The document or the run is refused, depending on the name. See [Names that resolve in the tenant config](/reference/tenant-config#names-that-resolve-in-the-tenant-config-and-when). |
 | `always-readable-kind` | `daggry/input`, a decision kind, `daggry/observation` or `daggry/run_lock` in `inputs`, `outputs`, `consumes` or `produces`. |
 | `never-produced` | A consumed kind, other than `daggry/work_item`, that neither `inputs` nor a step supplies, or a kind in `outputs` that no step makes. |
 | `two-creators`, `parallel-amend`, `cycle`, `ambiguous-order` | See [Order](#order). |
@@ -236,16 +241,16 @@ The loader refuses a file it cannot fully understand, before anything runs. Each
 | `validator-without-measurement` | `daggry/coverage`, `daggry/no_regression`, or a limit with `of`, with no measurement of that validator, or of the canonical one, before it in the list. A list that holds it, such as `project/core`, counts. |
 | `proof-without-freeze` | `daggry/fails_on_baseline` on a step with no `freeze`. |
 | `reads-not-present` | A command validator that reads a kind the step neither consumes nor produces, or `daggry/coverage`, `daggry/fails_on_baseline` or `daggry/rubric` on a step without `daggry/plan`. |
-| `ambiguous-read` | A step that holds two kinds that both match one `reads`, such as `daggry/plan` and a kind that extends it, or two kinds of one name under two origins (`project/review` and `acme/review`). Also an extension kind, validator or fact kind named like a kind Daggry ships or like another definition of the workflow, because ids and paths use the name alone, and two validators of one name from different origins in one `approvals` list (`project/test` and `org/test`). |
+| `ambiguous-read` | A step that holds two kinds that both match one `reads`, such as `daggry/plan` and a kind that extends it, or two kinds of one name under two origins (`project/review` and `acme/review`). Also a kind of your own, a validator or a fact kind named like a kind Daggry ships or like another definition of the workflow, because ids and paths use the name alone, and two validators of one name from different origins in one `approvals` list (`project/test` and `org/test`). |
 | `duplicate-validator` | A validator that appears twice in one `approvals` list after named lists are expanded, or a person who is both listed and named in an `else`. |
 | `freeze-without-change` | `freeze` on a step that does not produce `daggry/change`. |
-| `extends-not-allowed` | A kind that extends something other than `daggry/spec`, `daggry/plan` or another extension kind. |
+| `extends-not-allowed` | A kind that extends something other than `daggry/spec`, `daggry/plan` or another kind of your own. |
 | `attempts-over-limit` | `attempts` above the tenant's maximum. |
 | `workflow-limit` | A workflow a model wrote that is outside the tenant's limits. See [Workflows a model writes](#workflows-a-model-writes). |
 
 One case is not an error. Where the tenant forces an approval and the step lists no person validator that decides on the kind, the loader adds `daggry/human` to the step's `approvals` and prints it. See [Forced approvals](/reference/approvals#forced-approvals).
 
-Some references depend on the workspace, so Daggry checks them when a run starts and refuses the run if one fails: an area the project config lacks, a tool the image lacks, a group the workspace cannot use, a runner class a catalog cannot use. Everything the run resolved is pinned in the run lock.
+Some references depend on the workspace, so Daggry checks them when a run starts and refuses the run if one fails: an area the project config lacks, a tool the image lacks, a group the tenant config lacks, a command, specialist or catalog entry whose need for the network is above the [permit](/reference/tenant-config#network) (`network-not-permitted`). Everything the run resolved is pinned in the run lock. For when each file is checked, see [When each check runs](/reference/names#when-each-check-runs).
 
 ::: details Examples the loader refuses
 | Input | Refusal |
@@ -255,11 +260,11 @@ Some references depend on the workspace, so Daggry checks them when a run starts
 | No `format` key, or any other `format` value | Schema. |
 | `lead: developer` | Schema. A reference has an origin: `project/developer`. |
 | `uses: daggry/agent@1` | Schema. A reference has no version. |
-| `uses: org/devgate` | `wrong-sort`. A catalog holds entries, not modules. |
+| `uses: org/devgate` | Schema. A catalog holds entries, not modules. |
 | `lead: partner/developer`, where the tenant has no alias `partner` | `unknown-origin`. |
 | An agent step with `prompt: "Write the plan."` | Schema. A step names a specialist and holds no instructions. |
 | An agent step with no `lead` | Schema. |
-| `owner: "platform-team"` at the top level | Schema. A key without a namespace. |
+| `owner: "platform-team"` at the top level | Schema. An unknown key. |
 | `attempts: 0` | Schema. |
 | `uses: daggry/parallel` | `unresolved-reference`, by the loader. Daggry ships no such module. |
 | `approvals: [daggry/agent]` | Schema. An agent never decides. |
@@ -284,13 +289,13 @@ The schema checks shape only. The loader refuses the rows that name an error cod
 - Each named list, expanded to its members.
 - Each entry of `approvals`, with the kinds it decides on.
 - The `attempts` each step gets.
-- Every reference, with its digest.
+- Every reference, with the module or entry it names and its release or digest.
 - What the workflow requires of the project.
 - Each `daggry/human` the loader added for a forced approval.
 - The kinds that close, and at which step.
 - The highest number of agent starts the run can take.
 
-When a run starts, the run lock pins the parts of this view that a verifier of the trail needs: the order, each named list a step names and each list inside it, every reference with its digest, the groups with their members, and, for a workflow a model wrote, its author.
+When a run starts, the run lock pins the parts of this view that a verifier of the trail needs: the order, each named list a step names and each list inside it, every reference with its digest, the groups with their members, `start`, and, for a workflow a model wrote, its author.
 
 This is the part of the printout that gives the order of `feature_in_the_open`. The layout is illustrative.
 
@@ -323,34 +328,9 @@ During a run, each step has a state, shown with its reason.
 
 ## Workflows a model writes
 
-A model can write a workflow file for one request. Most teams never need this. Daggry loads such a file like any other and then holds it to `workflow_limits` of the [Tenant config](/reference/tenant-config#workflow_limits).
-
-For what each key requires, see [workflow_limits](/reference/tenant-config#workflow_limits).
+A model can write a workflow file for one request. Most teams never need this. Daggry loads such a file like any other and then holds it to `model_workflows` of the [Tenant config](/reference/tenant-config#model_workflows).
 
 A file outside the limits is refused with `workflow-limit`. An accepted one is sealed in the run lock with its digest and its author: the model and its engine. Three things keep such a file safe to load. It cannot change during the run. It has no syntax that defines a validator or a kind. Its `name` and `purpose` reach no agent.
-
-## Extension keys in a workflow
-
-You can add keys of your own to a workflow, for example to record an owner or a cost centre. An extension key has the form `<namespace>/<key>`, and Daggry ignores its value and keeps it. This is `nightly_export` with two extension keys added.
-
-```yaml
-format: daggry/workflow@1
-acme/owner: "platform-team"
-workflow:
-  name: "nightly export"
-  purpose: "Produce the nightly export and verify it."
-  inputs:  []
-  outputs: [daggry/change]
-  steps:
-    run_export:
-      uses: daggry/command
-      runs: project/export_data
-      produces: [daggry/change]
-      approvals: [project/export_matches]
-      acme/cost-centre: "build"
-```
-
-An extension key can sit at the top level, in `workflow` and on a step. It never widens what a step can write, raises `attempts` or changes the meaning of a key that Daggry defines. For the full rules, see [Extension keys](/reference/open-formats#extension-keys).
 
 ## Next steps
 

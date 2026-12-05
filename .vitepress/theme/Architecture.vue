@@ -70,7 +70,7 @@
         <text x="584" y="390" class="sm">The five stages of a run, in order</text>
       </g>
       <!-- legend -->
-      <text v-else x="695" y="390" text-anchor="middle" class="lbl">The modules, and where each one runs</text>
+      <text v-else x="695" y="390" text-anchor="middle" class="lbl">The parts, and where each one runs</text>
     </svg>
     </ScrollFrame>
     <figcaption v-if="run" class="cap">
@@ -80,7 +80,7 @@
       the result goes out to the forge. The signing key never enters a runner.
     </figcaption>
     <figcaption v-else class="cap">
-      Where each module runs. The control plane keeps the trail and the keys. The conductor orders the steps and
+      Where each part runs. The control plane keeps the trail and the keys. The conductor orders the steps and
       starts a throwaway runner for each job. The signing key never enters a runner. What the runner sends back
       is only a claim until a validator checks it and the control plane seals it.
     </figcaption>
@@ -92,7 +92,7 @@ import ScrollFrame from './ScrollFrame.vue'
 // `run` numbers the five stages of a run on the same picture (How it works).
 defineProps<{ run?: boolean }>()
 
-const label = 'Architecture: on your cluster, the control plane holds the store and the keys, and the conductor orders the steps and starts a throwaway runner for each job. The runner holds the engine and the validators you define, a token for one workspace, never the signing key; its runner class decides whether it holds a model credential and what it can reach on the network. The forge sends work in and takes the result. You use the CLI on your machine.'
+const label = 'Architecture: on your cluster, the control plane holds the store and the keys, and the conductor orders the steps and starts a throwaway runner for each job. The runner holds the engine and the validators you define, a token for one workspace, never the signing key; a runner for an agent step can also hold a model credential, and a step reaches the network only when its needs and the tenant allow it. The forge sends work in and takes the result. You use the CLI on your machine.'
 const runLabel =
   'One run in five numbered stages: 1, work comes in from the forge; 2, the conductor picks the next step; 3, the runner does the work; 4, the control plane checks and seals; 5, the result goes out to the forge. '
 // Each marker sits in free space beside its edge, or on the top edge of the module it numbers.

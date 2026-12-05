@@ -6,29 +6,28 @@ You set up a project once, and add to it when a workflow needs a new name.
 
 Daggry uses only what `.daggry/` names: it never looks for a script by folder or file name. A run reads `.daggry/` from the version of the workspace it started from and seals what your validators report, so the evidence trail shows which rule each result was measured against.
 
-The files on this page are illustrative. `<engine>` stands for the name of a coding-agent engine your installation provides.
+The files on this page are illustrative. `<engine>` stands for the name of an entry of `engines` in your tenant config, the coding-agent engine a specialist uses.
 
 ## Write the project config
 
-Start with the smallest file that is useful. It defines one command and one validator that runs it, puts the validator in the list `core`, and names it the canonical validator. To use `daggry/coverage` and `daggry/no_regression`, which read the canonical validator's measurements, give it `output: document` or a tool format: see [Add a validator](/guide/how-to/add-a-validator). In a workflow, `project/core` stands for the validators that list holds: here, this one.
+Start with the smallest file that is useful. It defines one command and one validator that runs it.
 
 1. Write the script `scripts/test.sh`. It exits with 0 when the work is good.
-2. Create `.daggry/project.yaml`. `commands.run_tests` names the script, `validators.test` makes it a validator, and `verification.canonical` picks it as the canonical validator.
+2. Create `.daggry/project.yaml`. `commands.run_tests` names the script, and `validators.test` makes it a validator.
 
    ```yaml
    format: daggry/project@1
    commands:
      run_tests: { run: [sh, scripts/test.sh] }
    validators:
-     test:    { uses: daggry/command, runs: project/run_tests }
-     core:    [project/test]
-   verification:
-     canonical: project/test
+     test: { uses: daggry/command, runs: project/run_tests }
    ```
 
 3. Commit both files. The next run uses them.
 
-From the next run, a step that lists `project/core` in its `approvals` runs the validators of that list on a clean copy of the work. Daggry seals what a command validator reports as a measurement, and the validator passes when the outcome is `pass`. To report more than pass or fail, see [Add a validator](/guide/how-to/add-a-validator).
+From the next run, a step that lists `project/test` in its `approvals` runs the validator on a clean copy of the work. Daggry seals what a command validator reports as a measurement, and the validator passes when the outcome is `pass`. To report more than pass or fail, or to group validators in a list such as `core`, see [Add a validator](/guide/how-to/add-a-validator).
+
+If a fresh copy needs tools or an install step, add `tools: [node-22]` and `setup: [project/install]`, where `install` is a command in `commands`. A command that needs the network says `needs: { network: open }`, and the repository's [permit](/reference/tenant-config#network) must allow it.
 
 <FileTree kind="project" />
 
@@ -59,8 +58,6 @@ tools: [read, search, edit]
 writes: [project/app, project/tests]
 timeout: 3600
 max_spend: 10
-needs:
-  runner: offline
 ---
 
 You are the developer of this team. Read the plan and the frozen tests.
@@ -71,12 +68,12 @@ Ask in the thread when the plan leaves a choice open.
 | Setting | Meaning |
 |---|---|
 | `description` | What the specialist is for, in one or two sentences. |
-| `engine` | The engine it runs on: a name from `agents.engines` of the tenant config. |
+| `engine` | The engine it runs on: a name from `engines` of the tenant config. |
 | `skills` | The skills it can use, each a folder under `skills/` with a `SKILL.md`. |
 | `tools` | The tools it can use. |
 | `writes` | The areas it can write. Define areas in [Name what a workflow can use](#name-what-a-workflow-can-use). |
 | `timeout`, `max_spend` | The most time, in seconds, and the most spend one try gets. |
-| `needs.runner` | The runner class it needs: a name from `runners` of the tenant config. |
+| `needs.network` | `none` (the default) or `open`. `open` needs the repository's [permit](/reference/tenant-config#network). |
 
 Instructions say who the specialist is and how it always works. What to do comes from the objective of each run, so one team serves many kinds of work.
 
@@ -93,9 +90,9 @@ A workflow holds no path, no command line and no person. It holds references suc
 ```yaml
 # .daggry/project.yaml (excerpt)
 areas:
-  app:        { paths: ["src/**"], role: source }
-  tests:      { paths: ["tests/**"], role: tests }
-  exports:    { paths: ["exports/**"], role: generated }
+  app:     { paths: ["src/**"] }
+  tests:   { paths: ["tests/**"] }
+  exports: { paths: ["exports/**"] }
 commands:
   export_data: { run: [sh, scripts/export.sh], writes: [project/exports], timeout: 600 }
 validators:
@@ -112,69 +109,18 @@ A name means one thing in a project: a specialist, a validator, an area or a com
 
 Protect a file that decides what "good" means, such as a style guide your validator reads. An agent that could edit it could pass by weakening the rule.
 
-Daggry always protects `.daggry/**`. It also protects the files that the `run` of each of your commands names, such as `scripts/test.sh`. Add your own paths under `protect.paths`, or whole areas under `protect.areas`.
+Daggry always protects `.daggry/**`. It also protects the files that the `run` of each of your commands names, such as `scripts/test.sh`. To protect more, define an area for the paths and list it in `protect`.
 
 ```yaml
 # .daggry/project.yaml (excerpt)
 areas:
-  style: { paths: ["style/**"] }
-protect:
-  areas: [project/style]
-  paths: ["templates/**"]
+  style:     { paths: ["style/**"] }
+  templates: { paths: ["templates/**"] }
+protect: [project/style, project/templates]
 ```
 
-A path is a glob. An area protects every path in it. No step can write a protected path, whatever its specialist or command can write. See [What an agent cannot change](/guide/concepts/protection).
+An area holds globs, and protecting an area protects every path in it. No step can write a protected path, whatever its specialist or command can write. See [What an agent cannot change](/guide/concepts/protection).
 
-::: details What does a larger project config look like?
-This is the project config of the example project `example/shop-web`. It defines every name that the example project's workflows use.
-
-```yaml
-format: daggry/project@1
-project:
-  name: shop-web
-  tools: [node-22]
-  setup:
-    - [npm, ci]
-areas:
-  app:        { paths: ["src/**"], role: source }
-  tests:      { paths: ["tests/**"], role: tests }
-  docs:       { paths: ["docs/**"], role: docs }
-  exports:    { paths: ["exports/**"], role: generated }
-  migrations: { paths: ["db/migrations/**"], role: source }
-commands:
-  run_tests:         { run: [sh, scripts/test.sh], timeout: 600 }
-  scan_links:        { run: [sh, scripts/links.sh] }
-  export_data:       { run: [sh, scripts/export.sh], writes: [project/exports], timeout: 600 }
-  compare_export:    { run: [sh, scripts/compare-export.sh] }
-  run_tlc:           { run: [sh, scripts/tlc.sh] }
-  trace_conformance: { run: [sh, scripts/trace.sh] }
-validators:
-  test:             { uses: daggry/command, runs: project/run_tests, output: junit, output_file: reports/junit.xml }
-  links:            { uses: daggry/command, runs: project/scan_links, output: document }
-  export_matches:   { uses: daggry/command, runs: project/compare_export, output: document }
-  tlc:              { uses: daggry/command, runs: project/run_tlc, subjects: [project/tla_spec] }
-  trace_conforms:   { uses: daggry/command, runs: project/trace_conformance, output: document, reads: [project/tla_spec] }
-  no_skips:         { uses: daggry/limit, of: project/test, fact: findings.skip, max: 0 }
-  docs_only:        { uses: daggry/limit, fact: files, not_in: [project/docs], max: 0 }
-  small_change:     { uses: daggry/limit, fact: lines, max: 200 }
-  nothing_restored: { uses: daggry/limit, fact: restored, max: 0 }
-  no_migrations:    { uses: daggry/limit, fact: files, in: [project/migrations], max: 0, else: project/dba }
-  product_owner:    { uses: daggry/human, group: product_owners, wait: 604800, turns: 5 }
-  design_owner:     { uses: daggry/human, group: product_owners, subjects: [daggry/spec, daggry/plan] }
-  maintainer:       { uses: daggry/human, group: maintainers }
-  dba:              { uses: daggry/human, group: database_admins }
-  core:             [project/test, project/no_skips]
-  docs_ok:          [project/links, project/docs_only, project/small_change, project/nothing_restored]
-verification:
-  canonical: project/test
-kinds:
-  review:   { media: text/markdown }
-  tla_spec: { media: text/x-tla }
-conversation:
-  via: [github-issue, cli]
-```
-
-For every key, see the [Project config reference](/reference/project-config).
-:::
+For a larger file with every key, see [The example project](/reference/project-config#the-example-project) in the Project config reference.
 
 Next, [write a workflow](/guide/how-to/write-a-workflow) with the names you defined here.

@@ -23,8 +23,8 @@ Read [The evidence trail](/reference/evidence-trail) first. Every other referenc
 | [References](/reference/names) | Look up where a name is defined: the origin rule, the slots and the five places. |
 | [Project config](/reference/project-config) | Look up the keys of `.daggry/project.yaml`: areas, commands, validators, kinds and protected paths, and the specialist folders beside it. |
 | [Catalog](/reference/catalog) | Look up the file that holds definitions for several projects, and how a tenant allows a catalog. |
-| [Tenant config](/reference/tenant-config) | Look up the tenant's document: people and groups, forced approvals, catalogs, limits, projects and their triggers. |
-| [What Daggry ships](/reference/platform) | Look up a name that Daggry defines: the agent step and the command step, the modules, the effects, the shipped validators and the defaults. |
+| [Tenant config](/reference/tenant-config) | Look up the tenant's document: groups, forced approvals, catalogs, engines, limits, and the settings and triggers of each repository. |
+| [What Daggry ships](/reference/platform) | Look up a name that Daggry defines: the modules, the parts, the effects, the shipped validators and the defaults. |
 
 ## Rules
 
@@ -47,14 +47,14 @@ Use these pages to decide what must pass and what a step can change.
 
 ## Specification
 
-Use these pages when you build a tool that reads the evidence trail, or a module of your own.
+Use these pages when you build a tool that reads the evidence trail, or a part of your own.
 
 | Page | Use it to |
 |---|---|
-| [Formats and versioning](/reference/open-formats) | Look up the five published formats, how each is versioned and the rules for extension keys. |
+| [Formats and versioning](/reference/open-formats) | Look up the five published formats, and how each is versioned. |
 | [Evidence envelope](/reference/envelope) | Look up the fields of a sealed record, the digest, the link and the signature. |
 | [Artifact kinds](/reference/kinds) | Look up the body of each kind of record and the JSON Schemas. |
-| [Conformance and module contracts](/reference/conformance) | Look up what a tool of your own must do to read or write the same files, and what can replace a module. |
+| [Conformance and part contracts](/reference/conformance) | Look up what a tool of your own must do to read or write the same files, and what can replace a part. |
 
 ## Terms
 

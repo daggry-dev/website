@@ -2,11 +2,11 @@
 
 Install the Daggry chart with its defaults on a first cluster. Set a value from this page only when you must change it, or to run the launcher in its own pod. For the steps, follow [Install Daggry](/guide/how-to/deploy).
 
-The chart holds what is true of the installation. How a tenant's factory works is in the [Tenant config](/reference/tenant-config): the lease length, the concurrency cap, the job images and each engine's credential. The chart also decides where the signing key and the evidence trail are kept: both stay with the control plane, on its data volume, and never enter a runner.
+The chart holds what is true of the installation. How a tenant's factory works is in the [Tenant config](/reference/tenant-config): the groups, the limits, the runner images and each engine's credential. A tenant cannot change how Daggry leases and retries jobs: those are the four job values below. The chart also decides where the signing key and the evidence trail are kept: both stay with the control plane, on its data volume, and never enter a runner.
 
 ## Chart values
 
-Set only the values you need to change.
+Set only the values you need to change. A retry of a job is a new runner that takes over after a crash. It is never an attempt of a step: see [Bounds](/reference/workflow-rules#bounds).
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -17,6 +17,10 @@ Set only the values you need to change.
 | `storage.className` | `local-path` | Storage class of the data volume |
 | `storage.size` | `1Gi` | Size of the data volume |
 | `launcher.separatePod` | `false` | `true` runs the launcher as its own pod |
+| `jobs.leaseSeconds` | `60` | How long a runner holds a job before the lease lapses |
+| `jobs.maxAttempts` | `3` | The most times one job is started, including the retries after a crash. A job that needs one more fails the run |
+| `jobs.retryBackoffSeconds` | Built-in | The wait before a retry of a job starts after a lapsed lease |
+| `jobs.parkingTimeoutSeconds` | Built-in | The longest a run stays `parked` before it fails |
 | `tokens.tenantToken` | `""` | The tenant token. Empty means generate one on first install |
 | `tokens.launcherToken` | `""` | Launcher token. Empty means generate one on first install |
 | `github.secret` | a Secret name | Secret that holds the GitHub App ID and key |

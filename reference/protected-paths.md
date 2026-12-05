@@ -6,8 +6,6 @@ Every refusal leaves a record. A change that Daggry puts back is sealed as an `o
 
 <PathMap />
 
-The diagram takes six paths of one workspace and shows whether a step can write each, and why.
-
 ## Protected paths
 
 No workflow, no step and no `writes` widens the set.
@@ -34,10 +32,10 @@ Everything under `.daggry/` changes only when a person accepts a change into the
 
 A [Project config](/reference/project-config) adds to the protected set in two ways, and both start from a name in the project config. It never removes a path from it.
 
-- **The files a command you define runs.** Every string in a command line of `commands` or `project.setup` that is the path of a file in the baseline is a protected path. You list nothing. With `run: [sh, scripts/test.sh]` the script `scripts/test.sh` is protected, and so is the file of any other string in the list that is a path in the baseline.
-- **The paths the project lists.** `protect.paths` lists globs, and `protect.areas` lists areas, such as `protect.areas: [project/style]`. See [protect](/reference/project-config#protect).
+- **The files a command you define runs.** Every string in the `run` of a command in `commands`, setup commands included, that is the path of a file in the baseline is a protected path. You list nothing. With `run: [sh, scripts/test.sh]` the script `scripts/test.sh` is protected, and so is the file of any other string in the list that is a path in the baseline.
+- **The areas the project lists.** `protect` lists areas, such as `protect: [project/style]`. An area holds the globs. See [protect](/reference/project-config#protect).
 
-The default covers the files a command line names, not the files those programs read. A script that reads a rules file does not protect the rules file. List such a file in `protect.paths`.
+The default covers the files a command line names, not the files those programs read. A script that reads a rules file does not protect the rules file. Define an area for such a file and list it in `protect`.
 
 ## What a step can write
 
@@ -47,15 +45,14 @@ A workflow does not say what a step can write. These limits, set outside the wor
 |---|---|---|
 | The step produces a change | `produces` of the step | Only a step that produces `daggry/change` can write the workspace. Any other step gets the workspace read-only. |
 | The `writes` of its specialist or its command | `AGENT.md` of the specialist the step names in `lead`, or the command it names in `runs` | The step can write only paths inside these areas. |
-| The tenant's areas for the workspace | `projects.<workspace>.areas` of the [Tenant config](/reference/tenant-config#projects) | A run on this workspace can write only paths inside these areas. Absent: the tenant does not narrow what a run can write. |
 | The protected set | [Protected paths](#protected-paths) | No step can write a protected path, whatever its specialist or command can write. |
 | Frozen paths | `freeze` of an earlier step | No later step can change a frozen file. See [Frozen paths](#frozen-paths). |
 
 A write outside these limits is put back and recorded as a `protected-restored` observation, and the step does not fail for it. See [Enforcement](#enforcement).
 
-An area is a named group of paths that the project config defines. `writes`, `freeze` and the tenant's `areas` take area references, such as `project/app`, and never a glob. See [areas](/reference/project-config#areas).
+An area is a named group of paths that the project config defines. `writes`, `freeze` and `protect` take area references, such as `project/app`, and never a glob. See [areas](/reference/project-config#areas).
 
-The excerpts show the two places where `writes` is set in the example project, and the tenant's list for the workspace.
+The excerpts show the two places where `writes` is set in the example project.
 
 ```markdown
 ---
@@ -67,18 +64,11 @@ writes: [project/app, project/tests]
 ```yaml
 # .daggry/project.yaml (excerpt)
 areas:
-  app:        { paths: ["src/**"], role: source }
-  tests:      { paths: ["tests/**"], role: tests }
-  exports:    { paths: ["exports/**"], role: generated }
+  app:     { paths: ["src/**"] }
+  tests:   { paths: ["tests/**"] }
+  exports: { paths: ["exports/**"] }
 commands:
   export_data: { run: [sh, scripts/export.sh], writes: [project/exports], timeout: 600 }
-```
-
-```yaml
-# the tenant config (excerpt)
-projects:
-  example/shop-web:
-    areas: [project/app, project/tests, project/docs, project/exports, project/migrations]
 ```
 
 The table applies the limits to three steps of the example workflows.
@@ -93,7 +83,7 @@ Know three rules about these limits.
 
 - **A step answers for its own change.** Daggry measures what the step changed against the last sealed version of the workspace. A step does not fail on files that earlier steps sealed. Protected paths are compared with the baseline.
 - **A workflow can only narrow.** Its one setting about paths is `freeze`. No key of a workflow gives a step a path that its specialist or command cannot write. See [What a workflow cannot say](/reference/workflow-schema#what-a-workflow-cannot-say).
-- **An unknown area name refuses the run.** A `writes`, a `freeze` or a tenant list that names an area the project config lacks is refused when the run starts.
+- **An unknown area name refuses the run.** A `writes`, a `freeze` or a `protect` that names an area the project config lacks is refused when the run starts.
 
 ## Frozen paths
 
@@ -127,7 +117,7 @@ daggry approve <run-id> --unfreeze <path>
 
 You can rely on the limits because an agent cannot skip what enforces them. A write that a step is not allowed to make is put back and recorded, and the step goes on with the rest of its change.
 
-A violation is a write to a protected path, to a frozen path, or to a path outside what the step can write: the `writes` of its specialist or command and the tenant's areas for the workspace. These rules apply to every violation.
+A violation is a write to a protected path, to a frozen path, or to a path outside what the step can write: the `writes` of its specialist or command. These rules apply to every violation.
 
 - **The path is put back.** It gets the content it had before the step wrote it. For a protected path that is the baseline.
 - **Each put-back is recorded.** Daggry seals one `observation` with the event `protected-restored` for each path.

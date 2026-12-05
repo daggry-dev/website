@@ -21,7 +21,7 @@ import DgIcon from './DgIcon.vue'
             <span class="dg-who">a command validator runs</span>
             <b>Your command</b>
             <span class="dg-mono sample">exit 1</span>
-            <span>The exit code always counts. Findings and metrics come with <code>output: document</code> or a tool format.</span>
+            <span>The exit code always counts. Findings and metrics come with <code>report: document</code> or a tool format.</span>
           </div>
           <DgArrow hot />
         </li>

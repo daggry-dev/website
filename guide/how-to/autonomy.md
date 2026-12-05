@@ -25,22 +25,21 @@ The first three are triggers. Triggers live in the tenant config and never in th
 
 ```yaml
 # the tenant config (excerpt)
-projects:
-  example/shop-web:
-    triggers:
-      factory_label: { on: issue-labeled, label: factory, workflow: project/issue_to_pr }
-      docs_label:    { on: issue-labeled, label: docs, workflow: project/fix_docs }
-      nightly:
-        on: schedule
-        cron: "0 2 * * *"
-        objective: Refresh the export.
-        workflow: project/nightly_export
-        conversation: { via: [cli] }
+defaults:
+  triggers:
+    factory_label: { uses: daggry/issue_labeled, label: factory, workflow: project/issue_to_pr }
+    docs_label:    { uses: daggry/issue_labeled, label: docs, workflow: project/fix_docs }
+    nightly:
+      uses: daggry/schedule
+      cron: "0 2 * * *"
+      objective: Refresh the export.
+      workflow: project/nightly_export
+      channels: [cli]
 ```
 
-A trigger names a workflow that the tenant allows for the workspace. A schedule has no issue to read, so it carries a standing objective. On the channel `github-issue`, Daggry opens an issue for each scheduled run, with the objective as its text, and the run reports and asks there. The trigger `nightly` names its own channel instead: its runs use the command line, `cli`, in place of the project's channels. For every key, see [Triggers](/reference/tenant-config#triggers).
+A trigger applies in every repository that has the workflow it names. A schedule has no issue to read, so it carries a standing objective. On the channel `github-issue`, Daggry opens an issue for each scheduled run, with the objective as its text, and the run reports and asks there. The trigger `nightly` names its own channel instead: its runs use the command line, `cli`, in place of the channels of the tenant. For every key, see [Triggers](/reference/tenant-config#triggers).
 
-The fourth mission is one command. You must be in a group that can start runs on the workspace.
+The fourth mission is one command. You must be able to write to the repository, and a member of a `start` group if the tenant sets one.
 
 ```sh
 daggry run --workflow project/fix_docs --workspace example/shop-web --objective "Correct the install steps in docs/setup.md."
@@ -79,7 +78,7 @@ merge:
 ```yaml
 # .daggry/project.yaml (excerpt)
 areas:
-  migrations: { paths: ["db/migrations/**"], role: source }
+  migrations: { paths: ["db/migrations/**"] }
 validators:
   no_migrations: { uses: daggry/limit, fact: files, in: [project/migrations], max: 0, else: project/dba }
   dba:           { uses: daggry/human, group: database_admins }
@@ -114,11 +113,11 @@ write:
 ```yaml
 # .daggry/project.yaml (excerpt)
 areas:
-  docs: { paths: ["docs/**"], role: docs }
+  docs: { paths: ["docs/**"] }
 commands:
   scan_links: { run: [sh, scripts/links.sh] }
 validators:
-  links:            { uses: daggry/command, runs: project/scan_links, output: document }
+  links:            { uses: daggry/command, runs: project/scan_links, report: document }
   docs_only:        { uses: daggry/limit, fact: files, not_in: [project/docs], max: 0 }
   small_change:     { uses: daggry/limit, fact: lines, max: 200 }
   nothing_restored: { uses: daggry/limit, fact: restored, max: 0 }
@@ -164,9 +163,9 @@ A workflow can ask for less of you. It cannot overrule your organisation. The te
 
 ```yaml
 # the tenant config (excerpt)
-approval:
-  require: [plan]
-  default_group: maintainers
+default_group: maintainers
+defaults:
+  require_approval: [plan]
 ```
 
 With `plan`, a person approves every plan. `fix_docs` makes no plan, so it still runs with no person. With `effect` in the list too, a person approves before every effect, also in `fix_docs`. See [Forced approvals](/reference/approvals#forced-approvals).

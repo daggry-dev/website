@@ -26,7 +26,6 @@ Protected files are what no step can write. You also need to know what one step 
 
 - **Only a step that produces a change can write at all.** A step that produces a spec, a plan or a review gets the workspace read-only.
 - **A step writes inside the areas of its specialist or its command.** An area is a named group of paths in your project config. A specialist or a command lists the areas it can write in `writes`.
-- **The tenant can narrow that for the whole repository.** The tenant config can list the areas that any run on a workspace can write.
 
 A write outside these limits is put back and sealed as a record, the same as a write to a protected file, and the step does not fail for it. A workflow cannot widen any of them. For the rules, see [What a step can write](/reference/protected-paths#what-a-step-can-write).
 
@@ -52,4 +51,4 @@ daggry approve <run-id> --unfreeze <path>
 `<run-id>` is the waiting run. `<path>` is the frozen path to open. Daggry seals the grant as an approval, bound to the digest of the file at that moment. The grant opens that one path for the next attempt only.
 :::
 
-Next, see [the modules and where they run](/guide/concepts/modules).
+Next, see [the parts and where they run](/guide/concepts/parts).

@@ -79,7 +79,7 @@
       "type": "string",
       "minLength": 1,
       "x-fact-class": "derived",
-      "description": "The person who said yes, by their identity on the channel, such as github:4411."
+      "description": "The person who said yes, by their GitHub id, such as github:4411. The same on every channel, the command line included."
     },
     "channel": {
       "$ref": "#/$defs/channel",
@@ -123,9 +123,11 @@
       "description": "A reference, origin/name. The origin is daggry, project or an alias of the tenant config."
     },
     "channel": {
-      "type": "string",
-      "pattern": "^[a-z][a-z0-9-]*$",
-      "description": "A channel, such as github-issue or cli."
+      "enum": [
+        "github-issue",
+        "cli"
+      ],
+      "description": "A channel: github-issue or cli."
     }
   }
 }

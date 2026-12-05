@@ -30,7 +30,7 @@ const rows = [
     "note": "Code, a model or a person decides, and Daggry seals the record. A list of validators has a name too. The tenant says who is in a group."
   },
   {
-    "code": "verification:\n  canonical: project/test",
+    "code": "canonical: project/test",
     "tone": "rose",
     "chips": [],
     "note": "The command validator that daggry/coverage and the other shipped validators read."
@@ -46,6 +46,6 @@ const rows = [
 
 <template>
   <DgRows :rows="rows" left=".daggry/project.yaml" right="what it gives a run">
-    The main sections of a project config and what each gives a run. Areas name parts of the project, and a step can freeze one. Commands define each program once, and a command step or a command validator runs one by its reference. A validator is code, a model or a person: Daggry seals a measurement, a verdict or an approval. A list of validators has a name too, and the list named <code>core</code> holds the validators your project runs wherever a step lists <code>project/core</code>. Verification names the command validator that the shipped validators read. A specialists folder holds who does the work of an agent step.
+    The main sections of a project config and what each gives a run. Areas name parts of the project, and a step can freeze one. Commands define each program once, and a command step or a command validator runs one by its reference. A validator is code, a model or a person: Daggry seals a measurement, a verdict or an approval. A list of validators has a name too, and the list named <code>core</code> holds the validators your project runs wherever a step lists <code>project/core</code>. The canonical key names the command validator that the shipped validators read. A specialists folder holds who does the work of an agent step.
   </DgRows>
 </template>

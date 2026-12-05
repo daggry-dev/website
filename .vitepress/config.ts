@@ -6,7 +6,7 @@ const base = process.env.SITE_BASE ?? '/'
 export default defineConfig({
   base,
   title: 'Daggry',
-  description: 'A factory kit: modules you set up as your own factory, where agents do the work, code checks every step, and each result is signed in an evidence trail you can verify yourself.',
+  description: 'A factory kit: set it up as your own factory, where agents do the work, code checks every step, and each result is signed in an evidence trail you can verify yourself.',
   cleanUrls: true,
   srcExclude: ['research/**', 'README.md'],
   // Light and dark, following the OS preference until the reader picks one.
@@ -51,7 +51,7 @@ export default defineConfig({
         { text: 'Go deeper', items: [
           { text: 'Why you can trust a run', link: '/guide/concepts/trust' },
           { text: 'What an agent cannot change', link: '/guide/concepts/protection' },
-          { text: 'The modules and where they run', link: '/guide/concepts/modules' },
+          { text: 'The parts and where they run', link: '/guide/concepts/parts' },
         ] },
       ],
       '/reference/': [
@@ -83,7 +83,7 @@ export default defineConfig({
           { text: 'Formats and versioning', link: '/reference/open-formats' },
           { text: 'Evidence envelope', link: '/reference/envelope' },
           { text: 'Artifact kinds', link: '/reference/kinds' },
-          { text: 'Conformance and module contracts', link: '/reference/conformance' },
+          { text: 'Conformance and part contracts', link: '/reference/conformance' },
         ] },
         { text: 'Terms', items: [
           { text: 'Glossary', link: '/reference/glossary' },

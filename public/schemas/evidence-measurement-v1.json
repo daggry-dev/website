@@ -34,10 +34,10 @@
       "x-fact-class": "derived",
       "description": "With the label red: the id of the criterion the measurement proves."
     },
-    "output": {
-      "$ref": "#/$defs/outputFormat",
+    "report": {
+      "$ref": "#/$defs/reportFormat",
       "x-fact-class": "derived",
-      "description": "The output format the validator names."
+      "description": "The report format the validator names."
     },
     "exit_code": {
       "type": "integer",
@@ -80,10 +80,16 @@
       "pattern": "^[a-z][a-z0-9_]*/[a-z][a-z0-9_]*$",
       "description": "A reference, origin/name. The origin is daggry, project or an alias of the tenant config."
     },
-    "outputFormat": {
-      "type": "string",
-      "pattern": "^[a-z][a-z0-9_-]*$",
-      "description": "The name of an output format: exit-code, document, or a tool format such as junit."
+    "reportFormat": {
+      "enum": [
+        "exit-code",
+        "document",
+        "junit",
+        "tap",
+        "sarif",
+        "cobertura"
+      ],
+      "description": "How Daggry reads what a command reported: exit-code, document, junit, tap, sarif or cobertura."
     },
     "outcome": {
       "enum": [

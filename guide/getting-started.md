@@ -13,24 +13,24 @@ You need three things. Each missing one stops the run.
 
 - **The `daggry` CLI** and two environment variables that point it at your Daggry. [Install Daggry](/guide/how-to/deploy) sets both.
 - **A scratch repository on GitHub** with one open issue, with the Daggry GitHub App installed on it. A run pushes a branch named `daggry/<run-id>` to it, so do not use a repository you care about.
-- **A tenant config that knows you and the repository.** A tenant is one team's part of a Daggry installation, and its tenant config names the team's people and repositories. The tenant admin writes it. See [Set up a tenant](/guide/how-to/set-up-a-tenant).
+- **A tenant config that knows you and the repository.** A tenant is one team's part of a Daggry installation, and its tenant config names who can approve and what each repository can use. The tenant admin writes it. See [Set up a tenant](/guide/how-to/set-up-a-tenant).
 
 Check that your tenant config says three things.
 
 ```yaml
 # the tenant config (excerpt)
-approval:
-  default_group: maintainers
-projects:
-  <owner>/<name>:
-    start: [maintainers]
-    workflows:
-      allowed: [project/first]
+groups:
+  maintainers: [github:<login>]
+default_group: maintainers
+defaults:
+  workflows: [project/first]
 ```
 
-- **You can start a run.** You are a member of a group in the repository's `start` list: here, `maintainers`.
-- **You can approve.** You are a member of `approval.default_group`. The workflow on this page asks that group for a yes.
-- **The workflow is allowed.** `first` is in the repository's `workflows.allowed`.
+`<login>` is your GitHub login.
+
+- **You can start a run.** You can write to the repository, and the tenant config has no `start` list that leaves you out.
+- **You can approve.** You are a member of `default_group`. The workflow on this page asks that group for a yes.
+- **The workflow is allowed.** `first` is in `defaults.workflows`, so a person can start it with `daggry run`.
 
 Check that the CLI is ready.
 
@@ -93,7 +93,7 @@ A workflow holds no command line, only names. So you write two files in the scra
    daggry inspect .daggry/workflows/first.yaml
    ```
 
-   The command prints what Daggry made of the file: the order of the steps and every reference it uses. A file that is not valid is refused with the reason.
+   The command prints what Daggry made of the file: the order of the steps and every reference it uses, with what fixes each one: the release of Daggry, or a catalog at its digest. A file that is not valid is refused with the reason.
 
    ```text
    order

@@ -4,62 +4,59 @@ The project config is one YAML file in the workspace, `.daggry/project.yaml`. It
 
 Daggry uses only what this file names, with two conventions: the folders `specialists/` and `workflows/` beside it. It never finds a script or a path by its folder or file name. A run reads the file from the baseline, the version of the workspace the run starts from, and pins what it read in the run lock, the first record of the run. The evidence trail therefore shows which validators and specialists a run ran under, and an agent's edit to the file changes nothing for its own run.
 
-The files on this page are illustrative. `<engine>` stands for the name of a coding-agent engine your installation provides.
+The files on this page are illustrative. `<engine>` stands for the name of an entry of `engines` in your tenant config, the coding-agent engine a specialist or a rubric uses.
 
 <ProjectConfigMap />
 
 ## The file
 
-The smallest file that lets a workflow list `project/core` in `approvals` defines one command, one validator, a list named `core` and the canonical validator.
+The smallest file that lets a workflow list a validator in `approvals` defines one command and one validator.
 
 ```yaml
 format: daggry/project@1
 commands:
-  run_review:
-    run: [sh, scripts/review.sh]
+  run_tests: { run: [sh, scripts/test.sh] }
 validators:
-  review:
-    uses: daggry/command
-    runs: project/run_review
-  core: [project/review]
-verification:
-  canonical: project/review
+  test: { uses: daggry/command, runs: project/run_tests }
 ```
 
-The canonical validator here has the default `exit-code` output. That is enough to list `project/core`. To use `daggry/coverage` or `daggry/no_regression`, see [verification](#verification).
-
-Only `format` is required.
+Only `format` is required. The other keys are optional.
 
 | Key | What it holds |
 |---|---|
 | `format` | Always `daggry/project@1`. |
-| [`project`](#project) | The project's name and what a copy of the workspace needs. |
+| [`tools`](#tools-and-setup) | The tools a fresh copy of the workspace needs. |
+| [`setup`](#tools-and-setup) | The commands that prepare a fresh copy. |
 | [`areas`](#areas) | Named groups of paths. |
 | [`commands`](#commands) | The programs a command step or a command validator runs. |
 | [`validators`](#validators) | What decides whether work passes: code, a model or a person, and named lists of them. |
-| [`verification`](#verification) | The command validator that the shipped validators read. |
-| [`kinds`](#kinds) | Kinds of the project's own, such as `review`. |
-| [`conversation`](#conversation) | The channels of a run's thread. |
-| [`protect`](#protect) | Paths the project adds to the protected set. |
+| [`canonical`](#canonical) | The command validator that the shipped validators read. |
+| [`kinds`](#kinds) | Kinds of your own, such as `review`. |
+| [`protect`](#protect) | Areas that no step can change. |
 
 Two folders beside the file complete it: [`specialists/`](#specialists) holds the project's specialists, and `workflows/` holds its [workflow files](/reference/workflow-schema).
 
 Every key of a section is a name: a lowercase letter, then lowercase letters, digits and `_`. A workflow writes it with the origin `project`, as in `project/developer`. Names are unique across the sections of one project. See [Unique names](/reference/names#unique-names).
 
-The file never says which workflow runs, who is in a group, what starts a run or where a person must always approve, and it holds no credential. The tenant decides those. See [Tenant config](/reference/tenant-config). Every object is closed: a key this page does not define is refused, unless it is an [extension key](/reference/open-formats#extension-keys). The file uses the strict [YAML subset](/reference/workflow-rules#yaml-subset).
+The file never says which workflow runs, who is in a group, what starts a run or where a person must always approve, and it holds no credential. The tenant decides those. See [Tenant config](/reference/tenant-config). Every object is closed: a key this page does not define is refused. The file uses the strict [YAML subset](/reference/workflow-rules#yaml-subset).
 
-## `project`
+## Tools and setup {#tools-and-setup}
 
 Say what a fresh copy of the workspace needs before a validator can run.
 
+```yaml
+tools: [node-22]
+setup: [project/install]
+```
+
 | Key | Type | Meaning |
 |---|---|---|
-| `project.name` | string | The project's name. |
-| `project.tools` | array of labels | The tools a copy needs, such as `node-22` or `pandoc-3`. |
-| `project.setup` | array of commands | Commands that prepare a fresh copy, in order. Daggry runs them before the first validator. Each is an inline command line, as in [The form of a command](#the-form-of-a-command). |
-| `project.entry_points` | array of paths | The files a reader starts from. |
+| `tools` | array of labels | The tools a copy needs, such as `node-22` or `pandoc-3`. |
+| `setup` | array of command references | Commands that prepare a fresh copy, in order. Daggry runs them before the first validator. Each names a command: `project/<name>` for an entry of [`commands`](#commands), or an entry of a catalog. |
 
-A label is a short name of ASCII letters, digits, `.`, `_` and `-`. Labels are an open list: Daggry keeps a label it does not know and applies nothing.
+A label is a short name of ASCII letters, digits, `.`, `_` and `-`. A label that no image holds refuses the run.
+
+A setup command is a command like any other, so it can say `needs.network: open` for an install that downloads packages. See [The form of a command](#the-form-of-a-command).
 
 ## `areas`
 
@@ -67,15 +64,14 @@ Give a group of paths a name, so a workflow, a specialist and the tenant can ref
 
 ```yaml
 areas:
-  app:        { paths: ["src/**"], role: source }
-  tests:      { paths: ["tests/**"], role: tests }
-  docs:       { paths: ["docs/**"], role: docs }
+  app:   { paths: ["src/**"] }
+  tests: { paths: ["tests/**"] }
+  docs:  { paths: ["docs/**"] }
 ```
 
 | Key | Type | Required | Meaning |
 |---|---|---|---|
 | `paths` | array of globs | yes | The paths the area holds. At least one. |
-| `role` | label | no | What the paths are for, such as `source`, `tests`, `docs`, `config`, `generated` or `vendor`. |
 | `description` | string | no | One or two sentences for a reader, person or agent. |
 
 An area on its own grants and limits nothing. These places use an area.
@@ -85,10 +81,9 @@ An area on its own grants and limits nothing. These places use an area.
 | A specialist or a command | `writes` | `project/tests` | A step that this specialist leads, or that runs this command, can write only inside these areas. |
 | A workflow step | `freeze`. See [Freeze](/reference/workflow-schema#freeze). | `project/tests` | The files the step wrote inside the area are frozen for the rest of the run. |
 | A limit | `in`, `not_in`. See [A limit](/reference/validators#a-limit). | `project/docs` | The limit counts only the changed paths inside, or outside, the areas. |
-| The tenant | `projects.<workspace>.areas`. See [projects](/reference/tenant-config#projects). | `project/docs` | A run can change only paths inside the named areas. |
-| The project | `protect.areas`. See [protect](#protect). | `project/docs` | No step can change a path the area holds. |
+| The project | `protect`. See [protect](#protect). | `project/docs` | No step can change a path the area holds. |
 
-Areas can overlap. An area that this section lacks is refused: for a step, a specialist or the tenant, the run is refused when it starts. For how these limits work together, see [What a step can write](/reference/protected-paths#what-a-step-can-write).
+Areas can overlap. An area that this section lacks is refused: for a step or a specialist, the run is refused when it starts. For how these limits work together, see [What a step can write](/reference/protected-paths#what-a-step-can-write).
 
 ## `specialists`
 
@@ -118,8 +113,6 @@ tools: [read, search, edit]
 writes: [project/app, project/tests]
 timeout: 3600
 max_spend: 10
-needs:
-  runner: offline
 ---
 
 You are the developer of this team. Read the plan and the frozen tests.
@@ -127,19 +120,19 @@ Write the work that makes every test pass. Follow the conventions in CONTRIBUTIN
 Ask in the thread when the plan leaves a choice open.
 ```
 
-The last four bound every step the specialist leads, in every workflow.
+`timeout`, `max_spend` and `needs.network` bound every step the specialist leads, in every workflow.
 
 | Setting | Required | Meaning |
 |---|---|---|
 | `description` | yes | One or two sentences that say what the specialist is for. |
-| `engine` | yes | The name of an engine in `agents.engines` of the [Tenant config](/reference/tenant-config#agents). |
+| `engine` | yes | The name of an entry of `engines` in the [Tenant config](/reference/tenant-config#engines). |
 | `skills` | no | The skills the specialist can use, each a folder under `skills/` with a `SKILL.md`. |
 | `tools` | no | The tools the specialist can use. It narrows what the specialist does. The limit that code enforces is `writes`. |
 | `delegates` | no | Other specialists this one can hand part of its step to. |
 | `writes` | no | Area references. What the specialist can write, in a step that produces `daggry/change`. In any other step the workspace is read-only. |
-| `timeout` | no | The longest one try of a step can run, in seconds. At most the tenant's `limits.step.timeout`. |
-| `max_spend` | no | The most one try of a step can spend. At most the tenant's `limits.step.max_spend`. |
-| `needs.runner` | no | The runner class the specialist needs, by its name in the tenant config. |
+| `timeout` | no | The longest one try of a step can run, in seconds. At most the tenant's `limits.timeout`. |
+| `max_spend` | no | The most one try of a step can spend. At most the tenant's `limits.max_spend`. |
+| `needs.network` | no | `none` or `open`. `open` needs the network, and the repository's [permit](/reference/tenant-config#network) must allow it. Absent: `none`. |
 
 A specialist follows these rules.
 
@@ -164,16 +157,16 @@ Only `run` is required.
 |---|---|---|
 | `run` | command | What runs: the program and its arguments. The files it names are protected paths. |
 | `writes` | array of area references | What the command can write, in a step that produces `daggry/change`. Ignored when a validator runs the command. |
-| `timeout` | integer | The longest the command can run, in seconds. At most the tenant's `limits.step.timeout`. A command that runs longer is stopped: in a step, the step fails; in a validator, the measurement is `fail`. |
+| `timeout` | integer | The longest the command can run, in seconds. At most the tenant's `limits.timeout`. A command that runs longer is stopped: in a step, the step fails; in a validator, the measurement is `fail`. |
 | `env` | array of names | The environment variables Daggry can pass to the command. The file holds names, never values. |
-| `needs.tools` | array of labels | The tools the command needs, by the labels of `project.tools`. |
-| `needs.runner` | string | The runner class the command needs, by its name in the tenant config. |
+| `needs.tools` | array of labels | The tools the command needs, by the labels of [`tools`](#tools-and-setup). |
+| `needs.network` | `none` or `open` | `open` needs the network, and the repository's [permit](/reference/tenant-config#network) must allow it. Absent: `none`. A run that needs more than the permit is refused when it starts, with `network-not-permitted`. |
 
 `runs` is a reference, and `run` is the program. A command that exits with a code other than 0 fails its step. See [A command step](/reference/workflow-schema#a-command-step). A validator that needs another timeout names another command.
 
 ### The form of a command
 
-A command line has one form everywhere: the `run` of a command and each entry of `project.setup`. It is a list of strings. The first is the program, and the rest are its arguments.
+A command line has one form: the `run` of a command. It is a list of strings. The first is the program, and the rest are its arguments.
 
 No shell reads the list, so no quoting, pipe or variable applies. A command that needs a shell names it: `[sh, -c, "make test > out.txt"]`. The working directory is the workspace root.
 
@@ -185,7 +178,7 @@ The key `uses` names the module, and the entry has the keys of that module and n
 
 ```yaml
 validators:
-  test:           { uses: daggry/command, runs: project/run_tests, output: junit, output_file: reports/junit.xml }
+  test:           { uses: daggry/command, runs: project/run_tests, report: junit, report_file: reports/junit.xml }
   tlc:            { uses: daggry/command, runs: project/run_tlc, subjects: [project/tla_spec] }
   plain_language: { uses: daggry/rubric, rubric: rubrics/plain-language.md, engine: <engine>, criterion: AC-3 }
   maintainer:     { uses: daggry/human, group: maintainers }
@@ -202,36 +195,35 @@ validators:
 
 For the keys of each module, see [A command validator](/reference/validators#a-command-validator), [A model validator](/reference/validators#a-model-validator), [A person validator](/reference/validators#a-person-validator) and [A limit](/reference/validators#a-limit). A value that is a list is a named list. See [Named lists](/reference/validators#named-lists).
 
-### Output formats
+### Report formats {#report-formats}
 
-The `output` key says how Daggry reads what a command validator reported. Whatever the format, Daggry seals the result in one form, a [measurement](/reference/kinds#daggry-measurement).
+The `report` key says how Daggry reads what a command validator reported. Whatever the format, Daggry seals the result in one form, a [measurement](/reference/kinds#daggry-measurement).
 
-| `output` | Daggry reads | The measurement holds |
+| `report` | Daggry reads | The measurement holds |
 |---|---|---|
 | `exit-code` | The exit code only. | Pass for 0, fail otherwise. No findings. |
 | `document` | A [result document](#result-document) the command writes. | The outcome, findings and metrics of the document. |
-| `junit` | A JUnit XML report, in the file that `output_file` names. `output_file` is required. | One finding for each `testcase`. |
+| `junit` | A JUnit XML report, in the file that `report_file` names. `report_file` is required. | One finding for each `testcase`. |
 | `tap` | Test Anything Protocol, version 13 or 14. | One finding for each test point. |
-| `libtest` | The result lines of Rust's test harness, on standard output. | One finding for each result line. |
 | `sarif` | A SARIF 2.1.0 document. | One finding for each result: `fail` at level `error`, else `pass`. The metrics `errors` and `warnings`. |
+| `cobertura` | A Cobertura XML coverage report, in the file that `report_file` names. `report_file` is required. | No findings. The metrics `line_coverage` and `branch_coverage`, whole percentages from 0 to 100 (the `line-rate` and `branch-rate` of the report times 100, rounded down). A report with no branch rate gives no `branch_coverage`. |
 
-The exit code is always recorded. A report that is missing or does not parse makes the outcome `error`. An `output` that is none of these values, and that the tenant has registered no reader for, refuses the run when it starts.
+The exit code is always recorded. A report that is missing or does not parse makes the outcome `error`. A `report` that is none of these values is refused when the file is read.
+
+The list is closed. A format is in it only because Daggry ships a parser for it, and the list holds documented formats that tools in several stacks write. To read a number of a `cobertura` report, use a [limit](/reference/validators#a-limit) with `fact: metrics.line_coverage`.
 
 ::: details How the test formats map to findings
-In the three test formats, a finding's id is the test's name in the report.
+In the two test formats, a finding's id is the test's name in the report.
 
 | Format | `pass` | `fail` | `skip` |
 |---|---|---|---|
 | `junit` | A `testcase` with no failure. | A `testcase` with a failure or an error. | A skipped `testcase`. |
 | `tap` | `ok` | `not ok` | A `SKIP` directive. |
-| `libtest` | `test <name> ... ok` | `test <name> ... FAILED` | `test <name> ... ignored` |
-
-The `libtest` reader skips every other line, and the captured output between `failures:` and the next `test result:` line. `cargo test` prints these lines, and any other program can print the same lines.
 :::
 
 ### Result document
 
-A result document is how a command reports more than pass or fail. The command writes it when its validator has `output: document`.
+A result document is how a command reports more than pass or fail. The command writes it when its validator has `report: document`.
 
 | Key | Type | Required | Meaning |
 |---|---|---|---|
@@ -265,28 +257,23 @@ A command validator is declared once and can run in two ways. Only the first pro
 | Use | Where it runs | Evidence |
 |---|---|---|
 | As an entry of a step's `approvals` | On a clean copy of the last sealed version, as an unprivileged user, after the agent process has ended. | Yes. One sealed measurement. |
-| A preview, for a validator with `expose: agent` | In the agent's runner, on its working copy. | Never. A preview seals nothing. |
+| A preview, for a validator with `preview: true` | In the agent's runner, on its working copy. | Never. A preview seals nothing. |
 
-## `verification`
+## `canonical`
 
-Name the command validator that the shipped validators `daggry/coverage`, `daggry/no_regression` and `daggry/fails_on_baseline` read.
-
-| Key | Type | Meaning |
-|---|---|---|
-| `verification.canonical` | reference of a command validator | Required. The project's canonical validator. |
+Name the command validator that the shipped validators `daggry/coverage`, `daggry/no_regression` and `daggry/fails_on_baseline` read. Set it to a reference of a validator in `validators`.
 
 ```yaml
-verification:
-  canonical: project/test
+canonical: project/test
 ```
 
-The shipped validators read the findings of the canonical validator. To use `daggry/coverage` or `daggry/no_regression`, give the canonical validator `output: document` or a tool format: a validator with `exit-code` has no findings and covers no criterion.
+The shipped validators read the findings of the canonical validator. To use `daggry/coverage` or `daggry/no_regression`, give the canonical validator `report: document` or a tool format: a validator with `exit-code` has no findings and covers no criterion.
 
 A limit on a number that a validator reports is a limit with `of`, listed after that validator. See [A limit](/reference/validators#a-limit).
 
-## `kinds`
+## Kinds of your own {#kinds}
 
-Define kinds of the project's own, beside the ones Daggry ships. A step names such a kind in `consumes` and `produces`, as `project/review`, and hands its content in as a body. Daggry seals the body in the evidence trail. It is not a file in the workspace.
+Define kinds of your own, beside the ones Daggry ships. A step names such a kind in `consumes` and `produces`, as `project/review`, and hands its content in as a body. Daggry seals the body in the evidence trail. It is not a file in the workspace.
 
 ```yaml
 kinds:
@@ -300,34 +287,17 @@ kinds:
 | `schema` | A JSON Schema file that describes the body, as a path in the workspace. Daggry validates each body against it. |
 | `extends` | The kind this one adds fields to: `daggry/spec`, `daggry/plan` or another kind of the project or a catalog. Never `daggry/change`. |
 
-A kind has `media` or `schema`, never both. A kind with `extends` keeps every field of its base and adds its own: another project defines `migration_plan: { extends: daggry/plan, schema: schemas/migration-plan.json }`. For the rules, see [Extension kinds](/reference/kinds#extension-kinds).
-
-## `conversation`
-
-Say on which channels the thread of a run happens. The workflow never names a channel.
-
-```yaml
-conversation:
-  via: [github-issue, cli]
-```
-
-| Key | Meaning |
-|---|---|
-| `conversation.via` | The channels, from those the tenant allows in `conversation.allowed`. At least one. The first is the place of record. The others mirror it, and a person can reply on any of them. |
-
-A trigger in the tenant config can set other channels for the runs it starts. See [Triggers](/reference/tenant-config#triggers) and [Comments and approvals](/reference/conversation).
+A kind has `media` or `schema`, never both. A kind with `extends` keeps every field of its base and adds its own: another project defines `migration_plan: { extends: daggry/plan, schema: schemas/migration-plan.json }`. For the rules, see [Kinds of your own](/reference/kinds#kinds-of-your-own).
 
 ## `protect`
 
-Add paths to the protected set. Daggry already protects `.daggry/**` and the files that a command's `run` names. See [Protected paths](/reference/protected-paths).
+Add areas to the protected set. Daggry already protects `.daggry/**` and the files that a command's `run` names. See [Protected paths](/reference/protected-paths).
 
 ```yaml
-protect:
-  areas: [project/style]
-  paths: ["templates/**"]
+protect: [project/style]
 ```
 
-`protect.areas` holds area references, and `protect.paths` holds globs. The section only adds: no key removes a path from the protected set, and no `writes` opens one.
+`protect` is a list of area references. To protect a path, define an area for it in [`areas`](#areas). The section only adds: no key removes a path from the protected set, and no `writes` opens one.
 
 ## Workspaces and work items
 
@@ -352,6 +322,7 @@ Other sorts of work use the same names. A handbook or a dataset in a git reposit
 | Path | `.daggry/project.yaml` in the workspace, with `.daggry/specialists/` and `.daggry/workflows/` beside it. |
 | Read from | The baseline. Never the working copy of a step. |
 | Protected | `.daggry/**` is always protected. A step that edits the file has its edit put back and recorded. |
+| Checked | The shape when Daggry reads the file, and every reference when a run starts. See [When each check runs](/reference/names#when-each-check-runs). |
 | Changed by | A person, outside every run. The change applies from the next run whose baseline holds it. |
 
 A lower place can only narrow. See [Who can narrow what](/reference/tenant-config#who-can-narrow-what).
@@ -364,18 +335,16 @@ This is the project config of `example/shop-web`, the example project of the gui
 
 ```yaml
 format: daggry/project@1
-project:
-  name: shop-web
-  tools: [node-22]
-  setup:
-    - [npm, ci]
+tools: [node-22]
+setup: [project/install]
 areas:
-  app:        { paths: ["src/**"], role: source }
-  tests:      { paths: ["tests/**"], role: tests }
-  docs:       { paths: ["docs/**"], role: docs }
-  exports:    { paths: ["exports/**"], role: generated }
-  migrations: { paths: ["db/migrations/**"], role: source }
+  app:        { paths: ["src/**"] }
+  tests:      { paths: ["tests/**"] }
+  docs:       { paths: ["docs/**"] }
+  exports:    { paths: ["exports/**"] }
+  migrations: { paths: ["db/migrations/**"] }
 commands:
+  install:           { run: [npm, ci], needs: { network: open } }
   run_tests:         { run: [sh, scripts/test.sh], timeout: 600 }
   scan_links:        { run: [sh, scripts/links.sh] }
   export_data:       { run: [sh, scripts/export.sh], writes: [project/exports], timeout: 600 }
@@ -383,11 +352,11 @@ commands:
   run_tlc:           { run: [sh, scripts/tlc.sh] }
   trace_conformance: { run: [sh, scripts/trace.sh] }
 validators:
-  test:             { uses: daggry/command, runs: project/run_tests, output: junit, output_file: reports/junit.xml }
-  links:            { uses: daggry/command, runs: project/scan_links, output: document }
-  export_matches:   { uses: daggry/command, runs: project/compare_export, output: document }
+  test:             { uses: daggry/command, runs: project/run_tests, report: junit, report_file: reports/junit.xml }
+  links:            { uses: daggry/command, runs: project/scan_links, report: document }
+  export_matches:   { uses: daggry/command, runs: project/compare_export, report: document }
   tlc:              { uses: daggry/command, runs: project/run_tlc, subjects: [project/tla_spec] }
-  trace_conforms:   { uses: daggry/command, runs: project/trace_conformance, output: document, reads: [project/tla_spec] }
+  trace_conforms:   { uses: daggry/command, runs: project/trace_conformance, report: document, reads: [project/tla_spec] }
   no_skips:         { uses: daggry/limit, of: project/test, fact: findings.skip, max: 0 }
   docs_only:        { uses: daggry/limit, fact: files, not_in: [project/docs], max: 0 }
   small_change:     { uses: daggry/limit, fact: lines, max: 200 }
@@ -399,13 +368,10 @@ validators:
   dba:              { uses: daggry/human, group: database_admins }
   core:             [project/test, project/no_skips]
   docs_ok:          [project/links, project/docs_only, project/small_change, project/nothing_restored]
-verification:
-  canonical: project/test
+canonical: project/test
 kinds:
   review:   { media: text/markdown }
   tla_spec: { media: text/x-tla }
-conversation:
-  via: [github-issue, cli]
 ```
 
 The specialists are seven folders beside the file: `product_manager`, `software_architect`, `test_engineer`, `developer`, `code_reviewer`, `technical_writer` and `formal_methods_engineer`.
@@ -417,18 +383,14 @@ This workspace holds documents. Its canonical validator reviews every page and w
 ```yaml
 format: daggry/project@1
 
-project:
-  name: handbook
-  tools: [pandoc-3]
+tools: [pandoc-3]
 
 areas:
   handbook:
     paths: ["handbook/**"]
-    role: docs
     description: One Markdown page for each policy.
   style:
     paths: ["style/**"]
-    role: config
 
 commands:
   review_handbook:
@@ -441,15 +403,13 @@ validators:
   review:
     uses: daggry/command
     runs: project/review_handbook
-    role: style
-    output: document
-    output_file: reports/review.json
+    report: document
+    report_file: reports/review.json
   citations:
     uses: daggry/command
     runs: project/scan_citations
-    role: citations
-    output: document
-    expose: agent
+    report: document
+    preview: true
   grade_ok:
     uses: daggry/limit
     of: project/review
@@ -460,39 +420,29 @@ validators:
     group: document_owners
   core: [project/review, project/citations, project/grade_ok]
 
-verification:
-  canonical: project/review
+canonical: project/review
 
-conversation:
-  via: [github-issue]
-
-protect:
-  areas: [project/style]
+protect: [project/style]
 ```
 
 `project/style` protects the house style the commands read. The default protection covers the scripts a `run` names, not the files those scripts read.
 
 ### Software project: Rust
 
-`cargo test` prints one result line for each test, and the `libtest` format reads those lines from standard output, so the validator needs no report file. A limit refuses a skipped test. The command `build_release` and the validators `build_ok` and `changelog_format` fit the workflow in [Verify a release](/guide/how-to/workflow-patterns#verify-a-release).
+The `ci` profile of `cargo nextest` writes a JUnit report, and the `junit` format reads it from `report_file`. A limit refuses a skipped test. The command `build_release` and the validators `build_ok` and `changelog_format` fit the workflow in [Verify a release](/guide/how-to/workflow-patterns#verify-a-release).
 
 ```yaml
 format: daggry/project@1
 
-project:
-  name: shop-core
-  tools: [rust-1.90]
+tools: [rust-1.90]
 
 areas:
   crates:
     paths: ["crates/**"]
-    role: source
   dist:
     paths: ["dist/**"]
-    role: generated
   changelog:
     paths: ["CHANGELOG.md"]
-    role: docs
 
 commands:
   build_release:
@@ -500,7 +450,7 @@ commands:
     writes: [project/dist]
     timeout: 1800
   cargo_test:
-    run: [cargo, test, --workspace]
+    run: [cargo, nextest, run, --workspace, --profile, ci]
     timeout: 1200
   cargo_clippy:
     run: [cargo, clippy, --workspace, --, -D, warnings]
@@ -513,23 +463,20 @@ validators:
   test:
     uses: daggry/command
     runs: project/cargo_test
-    role: tests
-    output: libtest
+    report: junit
+    report_file: target/nextest/ci/junit.xml
   clippy:
     uses: daggry/command
     runs: project/cargo_clippy
-    role: lint
-    expose: agent
+    preview: true
   build_ok:
     uses: daggry/command
     runs: project/scan_build
-    role: build
-    output: document
+    report: document
   changelog_format:
     uses: daggry/command
     runs: project/scan_changelog
-    role: format
-    output: document
+    report: document
   no_skips:
     uses: daggry/limit
     of: project/test
@@ -540,8 +487,7 @@ validators:
     group: release_managers
   core: [project/test, project/clippy, project/no_skips]
 
-verification:
-  canonical: project/test
+canonical: project/test
 ```
 
 ::: details Files that Daggry refuses
@@ -559,10 +505,10 @@ Daggry refuses these files, among others.
 | `runs: export_data` or `lead: developer` | Schema. A reference has an origin: `project/export_data`. |
 | A key `project/run_tests` in `commands` | Schema. A defining key is a plain name. |
 | A validator named `licence-terms` | Not a name. A name holds lowercase letters, digits and `_`. |
-| `output: report` | An unknown format. The run is refused when it starts. |
-| `output_file: /tmp/out.json` | Not a path relative to the workspace root. |
+| `report: lcov` | Schema. `report` is one of the formats in [Report formats](#report-formats). |
+| `report_file: /tmp/out.json` | Not a path relative to the workspace root. |
 | A command with `env:` that holds `TOKEN=abc` | Not a variable name. The file holds names, never values. |
-| `verification:` with no `canonical`, or with a reference `validators` lacks | No canonical validator. |
+| `canonical:` with a reference that `validators` lacks | No such validator. |
 | A limit with neither `min` nor `max` | A limit needs a bound. |
 | A limit with `else` only: `{ uses: daggry/limit, fact: files, else: project/maintainer }` | A limit needs `min` or `max`. |
 | A limit with `of: project/test` and `fact: lines` | `of` is for a measurement fact only. |
@@ -574,16 +520,18 @@ Daggry refuses these files, among others.
 | A kind with `media` and `schema` | A kind has one of the two. |
 | A kind with `extends: daggry/change` | `extends-not-allowed`. Nothing extends a change. |
 | An area and a kind that are both named `docs` | A name used twice. Names are unique across the sections. |
-| `protect.areas: [project/web]` where `areas` holds no `web` | No such area. |
-| `protect.areas` with the old `area:` form of an area | Schema. Write `project/style`. |
+| `protect: [project/web]` where `areas` holds no `web` | No such area. |
+| `protect: ["templates/**"]`, a glob | Schema. `protect` lists areas: `project/templates`. |
+| `project:` at the top level, or `role:` on an area | Schema. The file has no `project` section and no `role`. |
+| `setup: [[npm, ci]]`, an inline command | Schema. `setup` lists command references: `[project/install]`. |
 | `in: [docs]` on a limit | Schema. An area has an origin and is the project's: `project/docs`. |
 
-The schema checks shape only. The loader refuses the rows that name an error code or a reference that matches nothing: a `verification` that names a validator `validators` lacks, a name used twice, `output: report`, a list that contains itself, an `else` that is not a person validator and an area that `protect.areas` names and `areas` does not define.
+The schema checks shape only. The loader refuses the rows that name an error code or a reference that matches nothing: a `canonical` that names a validator `validators` lacks, a name used twice, a list that contains itself, an `else` that is not a person validator and an area that `protect` names and `areas` does not define. It refuses a command whose `needs.network` is `open` when the repository's [permit](/reference/tenant-config#network) is `none`, when a run starts (`network-not-permitted`). For when each check runs, see [When each check runs](/reference/names#when-each-check-runs).
 :::
 
 ## Schemas
 
-The project config and the result document each have a published JSON Schema (draft 2020-12): [daggry-project-v1.json](/schemas/daggry-project-v1.json) and [daggry-result-v1.json](/schemas/daggry-result-v1.json). A schema checks shape only. It does not check that a reference matches a definition, such as a validator in `canonical`, an area in `writes` or a member of a list, that a name is used once, that a list does not contain itself, or that a validator with `output: junit` has an `output_file`.
+The project config and the result document each have a published JSON Schema (draft 2020-12): [daggry-project-v1.json](/schemas/daggry-project-v1.json) and [daggry-result-v1.json](/schemas/daggry-result-v1.json). A schema checks shape only. It does not check that a reference matches a definition, such as a validator in `canonical`, an area in `writes` or a member of a list, that a name is used once, that a list does not contain itself.
 
 ::: details Schema: project config
 ```json
@@ -597,50 +545,25 @@ The project config and the result document each have a published JSON Schema (dr
     "format"
   ],
   "additionalProperties": false,
-  "patternProperties": {
-    "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-  },
   "properties": {
     "format": {
       "const": "daggry/project@1",
       "description": "Always daggry/project@1."
     },
-    "project": {
-      "type": "object",
-      "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
+    "tools": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/label"
       },
-      "properties": {
-        "name": {
-          "$ref": "#/$defs/text",
-          "description": "The project's name."
-        },
-        "tools": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/label"
-          },
-          "uniqueItems": true,
-          "description": "The tools a copy of the project needs, such as node-22."
-        },
-        "setup": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/argv"
-          },
-          "description": "Commands that prepare a fresh copy, in order. Daggry runs them before the first validator."
-        },
-        "entry_points": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/path"
-          },
-          "uniqueItems": true,
-          "description": "The files a reader starts from."
-        }
+      "uniqueItems": true,
+      "description": "The tools a copy of the project needs, such as node-22."
+    },
+    "setup": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/reference"
       },
-      "description": "What the project is and how a fresh copy is prepared."
+      "description": "Commands that prepare a fresh copy, as references such as project/install, in order. Daggry runs them before the first validator."
     },
     "areas": {
       "type": "object",
@@ -672,22 +595,9 @@ The project config and the result document each have a published JSON Schema (dr
       },
       "description": "Validators and named lists of validators, keyed by name."
     },
-    "verification": {
-      "type": "object",
-      "required": [
-        "canonical"
-      ],
-      "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
-      "properties": {
-        "canonical": {
-          "$ref": "#/$defs/reference",
-          "description": "The command validator that daggry/coverage, daggry/no_regression and daggry/fails_on_baseline read."
-        }
-      },
-      "description": "What the shipped validators read."
+    "canonical": {
+      "$ref": "#/$defs/reference",
+      "description": "The command validator that daggry/coverage, daggry/no_regression and daggry/fails_on_baseline read."
     },
     "kinds": {
       "type": "object",
@@ -697,52 +607,16 @@ The project config and the result document each have a published JSON Schema (dr
       "propertyNames": {
         "$ref": "#/$defs/name"
       },
-      "description": "Extension kinds, keyed by kind name."
-    },
-    "conversation": {
-      "type": "object",
-      "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
-      "properties": {
-        "via": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/channel"
-          },
-          "minItems": 1,
-          "uniqueItems": true,
-          "description": "The channels of a run's thread, from those the tenant allows. The first is the place of record."
-        }
-      },
-      "description": "Where the thread of a run happens."
+      "description": "Kinds of your own, keyed by kind name."
     },
     "protect": {
-      "type": "object",
-      "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/areaReference"
       },
-      "properties": {
-        "areas": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/areaReference"
-          },
-          "uniqueItems": true,
-          "description": "Areas, as project/name. Every path of each area is protected."
-        },
-        "paths": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/text"
-          },
-          "uniqueItems": true,
-          "description": "More protected paths, as globs."
-        }
-      },
-      "description": "Paths that no step can change, beside those Daggry protects itself."
+      "minItems": 1,
+      "uniqueItems": true,
+      "description": "Areas, as project/name. Every path of each area is protected: no step can change it, beside the paths Daggry protects itself."
     }
   },
   "$defs": {
@@ -798,7 +672,7 @@ The project config and the result document each have a published JSON Schema (dr
           }
         }
       ],
-      "description": "A kind that an extension kind can extend: daggry/spec, daggry/plan or another extension kind."
+      "description": "A kind that a kind of your own can extend: daggry/spec, daggry/plan or another kind of your own."
     },
     "validatorReference": {
       "allOf": [
@@ -837,15 +711,16 @@ The project config and the result document each have a published JSON Schema (dr
       "minItems": 1,
       "description": "A program and its arguments. The first string is the program. No shell reads the list."
     },
-    "channel": {
-      "type": "string",
-      "pattern": "^[a-z][a-z0-9-]*$",
-      "description": "A channel, such as github-issue or cli."
-    },
-    "outputFormat": {
-      "type": "string",
-      "pattern": "^[a-z][a-z0-9_-]*$",
-      "description": "The name of an output format: exit-code, document, or a tool format such as junit."
+    "reportFormat": {
+      "enum": [
+        "exit-code",
+        "document",
+        "junit",
+        "tap",
+        "sarif",
+        "cobertura"
+      ],
+      "description": "How Daggry reads what a command reported: exit-code, document, junit, tap, sarif or cobertura."
     },
     "area": {
       "type": "object",
@@ -853,9 +728,6 @@ The project config and the result document each have a published JSON Schema (dr
         "paths"
       ],
       "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
       "properties": {
         "paths": {
           "type": "array",
@@ -865,10 +737,6 @@ The project config and the result document each have a published JSON Schema (dr
           },
           "minItems": 1,
           "description": "The globs of the paths the area holds."
-        },
-        "role": {
-          "$ref": "#/$defs/label",
-          "description": "What the paths are for, such as source, tests or docs."
         },
         "description": {
           "$ref": "#/$defs/text",
@@ -883,9 +751,6 @@ The project config and the result document each have a published JSON Schema (dr
         "run"
       ],
       "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
       "properties": {
         "run": {
           "$ref": "#/$defs/argv",
@@ -902,7 +767,7 @@ The project config and the result document each have a published JSON Schema (dr
         "timeout": {
           "type": "integer",
           "minimum": 1,
-          "description": "The longest the command can run, in seconds. Absent: the tenant's limits.step.timeout."
+          "description": "The longest the command can run, in seconds. Absent: the tenant's limits.timeout. It can only lower that limit."
         },
         "env": {
           "type": "array",
@@ -916,9 +781,6 @@ The project config and the result document each have a published JSON Schema (dr
         "needs": {
           "type": "object",
           "additionalProperties": false,
-          "patternProperties": {
-            "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-          },
           "properties": {
             "tools": {
               "type": "array",
@@ -926,11 +788,14 @@ The project config and the result document each have a published JSON Schema (dr
                 "$ref": "#/$defs/label"
               },
               "uniqueItems": true,
-              "description": "The tools the command needs, by the labels of project.tools."
+              "description": "The tools the command needs, by the labels in the project's tools."
             },
-            "runner": {
-              "$ref": "#/$defs/name",
-              "description": "The runner class the command needs: a name in runners.classes of the tenant config."
+            "network": {
+              "enum": [
+                "none",
+                "open"
+              ],
+              "description": "none: the command runs with no network. open: it needs the network, and the permit must allow it. Absent: none."
             }
           },
           "description": "What the command needs from its runner."
@@ -941,9 +806,6 @@ The project config and the result document each have a published JSON Schema (dr
     "kind": {
       "type": "object",
       "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
       "properties": {
         "media": {
           "type": "string",
@@ -971,7 +833,7 @@ The project config and the result document each have a published JSON Schema (dr
           ]
         }
       ],
-      "description": "One extension kind. It has media or schema, not both."
+      "description": "One kind of your own. It has media or schema, not both."
     },
     "validator": {
       "oneOf": [
@@ -1009,9 +871,6 @@ The project config and the result document each have a published JSON Schema (dr
         "runs"
       ],
       "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
       "properties": {
         "uses": {
           "const": "daggry/command"
@@ -1020,24 +879,17 @@ The project config and the result document each have a published JSON Schema (dr
           "$ref": "#/$defs/reference",
           "description": "The command that runs."
         },
-        "output": {
-          "$ref": "#/$defs/outputFormat",
+        "report": {
+          "$ref": "#/$defs/reportFormat",
           "description": "How Daggry reads what the command reported. Absent: exit-code."
         },
-        "output_file": {
+        "report_file": {
           "$ref": "#/$defs/path",
-          "description": "The file the command writes its report to. Absent: standard output."
+          "description": "The file the command writes its report to. Required with report junit or cobertura. Absent: standard output."
         },
-        "role": {
-          "$ref": "#/$defs/label",
-          "description": "What the validator looks at, such as tests or lint. Absent: custom."
-        },
-        "expose": {
-          "enum": [
-            "factory",
-            "agent"
-          ],
-          "description": "factory, or agent: an agent can also run the validator on its working copy, as a preview that seals nothing. Absent: factory."
+        "preview": {
+          "type": "boolean",
+          "description": "true: an agent can also run the validator on its working copy, as a preview that seals nothing. Absent: false."
         },
         "subjects": {
           "type": "array",
@@ -1058,7 +910,25 @@ The project config and the result document each have a published JSON Schema (dr
           "description": "More kinds the command needs. The step must consume or produce each."
         }
       },
-      "description": "A command validator. It seals a measurement."
+      "description": "A command validator. It seals a measurement.",
+      "if": {
+        "properties": {
+          "report": {
+            "enum": [
+              "junit",
+              "cobertura"
+            ]
+          }
+        },
+        "required": [
+          "report"
+        ]
+      },
+      "then": {
+        "required": [
+          "report_file"
+        ]
+      }
     },
     "rubricValidator": {
       "type": "object",
@@ -1069,9 +939,6 @@ The project config and the result document each have a published JSON Schema (dr
         "criterion"
       ],
       "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
       "properties": {
         "uses": {
           "const": "daggry/rubric"
@@ -1082,7 +949,7 @@ The project config and the result document each have a published JSON Schema (dr
         },
         "engine": {
           "$ref": "#/$defs/text",
-          "description": "The engine that answers: a name in agents.engines of the tenant config."
+          "description": "The engine that answers: a name in engines of the tenant config."
         },
         "criterion": {
           "$ref": "#/$defs/text",
@@ -1106,16 +973,13 @@ The project config and the result document each have a published JSON Schema (dr
         "uses"
       ],
       "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
       "properties": {
         "uses": {
           "const": "daggry/human"
         },
         "group": {
           "$ref": "#/$defs/name",
-          "description": "The group that is asked: a name in groups of the tenant config. Any one member can say yes. Absent: the tenant's approval.default_group."
+          "description": "The group that is asked: a name in groups of the tenant config. Any one member can say yes. Absent: the tenant's default_group."
         },
         "wait": {
           "type": "integer",
@@ -1146,9 +1010,6 @@ The project config and the result document each have a published JSON Schema (dr
         "fact"
       ],
       "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
       "properties": {
         "uses": {
           "const": "daggry/limit"
@@ -1279,16 +1140,13 @@ The project config and the result document each have a published JSON Schema (dr
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "daggry/result@1",
   "title": "daggry/result@1: the result document a validator writes",
-  "description": "What a command validator with output document writes: an outcome, and the findings and metrics behind it.",
+  "description": "What a command validator with report document writes: an outcome, and the findings and metrics behind it.",
   "type": "object",
   "required": [
     "format",
     "outcome"
   ],
   "additionalProperties": false,
-  "patternProperties": {
-    "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-  },
   "properties": {
     "format": {
       "const": "daggry/result@1",
@@ -1338,9 +1196,6 @@ The project config and the result document each have a published JSON Schema (dr
         "message"
       ],
       "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
       "properties": {
         "id": {
           "type": "string",

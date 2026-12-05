@@ -40,7 +40,7 @@ Nine steps take you from an empty namespace to a working CLI.
    1. Create a GitHub App.
    2. Grant the repository permissions in the table after these steps. Grant no other permission.
    3. Generate a private key.
-   4. Install the App on the repositories Daggry can work on, and no others.
+   4. Install the App on the repositories Daggry can work on, and no others. Each of these repositories that holds `.daggry/project.yaml` is a project of the tenant. Choose "Only select repositories" unless every repository of the organisation is meant.
    5. Create the Secret in the release namespace. Its keys are `app-id` and `private-key.pem`. Its name must match the chart value `github.secret`. The chart never creates it.
 
       ```sh
@@ -58,11 +58,11 @@ Nine steps take you from an empty namespace to a working CLI.
    | Contents | Read and write | It reads the repository, pushes the branch of each run and merges a pull request. |
    | Pull requests | Read and write | It opens a draft pull request, keeps it up to date, marks it ready and merges it. It reads reviews and review comments, and it posts in the thread there. |
    | Issues | Read and write | It reads an issue, its labels, its comments and its edits. It posts in the thread, and it opens an issue for each scheduled run. |
-   | Metadata | Read | It reads the repository itself. |
+   | Metadata | Read | It reads the repository itself and who can write to it. |
 
-   The App also needs these events from each repository: an issue is labelled, typed or edited; a label is removed; a comment is added to an issue or a pull request; a pull request is opened; a review or a review comment is added; an issue or a pull request is closed. They start runs, carry what people say and stop runs. See [Triggers](/reference/tenant-config#triggers) and [Comments and approvals](/reference/conversation).
+   The App also needs these events from each repository: an issue is labelled, typed or edited; a label is removed; a comment is added to an issue or a pull request; a pull request is opened; a review or a review comment is added; an issue or a pull request is closed. The App is also installed on a repository or removed from one: GitHub sends these two events to every App, so there is nothing to subscribe to. Of the events you subscribe to, some start runs, some carry what people say and some stop runs. See [Triggers](/reference/tenant-config#triggers) and [Comments and approvals](/reference/conversation).
 
-   Four points are not defined yet: how the events reach the control plane, with a webhook or without one; how a thumbs-up reaches it; which permission lets Daggry read who can write to the repository; and which lets it read the repository's own required status checks. See [Open points](/roadmap#open-points).
+   Three points are not defined yet: how the events reach the control plane, with a webhook or without one, which the installation events share; how a thumbs-up reaches it; and which permission lets Daggry read the repository's own required status checks. See [Open points](/roadmap#open-points).
 
 4. **Store the engine's credential.** Agent steps need a credential for the engine. Store it in a Secret under the key `key`. The tenant config names the Secret and never holds its value.
 
@@ -73,7 +73,7 @@ Nine steps take you from an empty namespace to a working CLI.
 
    A runner never renews a credential. Replace the Secret before the credential expires.
 
-5. **Write the tenant config.** It says who the people are, what starts a run, what each repository can use and where a person must approve. [Set up a tenant](/guide/how-to/set-up-a-tenant) shows the file. How the file is loaded into the control plane is not defined yet. See [Open points](/roadmap#open-points).
+5. **Write the tenant config.** It says who can approve, what starts a run, what repositories can use and where a person must approve. [Set up a tenant](/guide/how-to/set-up-a-tenant) shows the file. How the file is loaded into the control plane is not defined yet. See [Open points](/roadmap#open-points).
 
 6. **Install the Daggry chart with your values.** Set only the values you need to change. For every value, see [Helm chart values](/reference/helm-chart).
 
@@ -118,14 +118,16 @@ Nine steps take you from an empty namespace to a working CLI.
    For every command, see the [CLI reference](/reference/cli).
 
 ::: details What gets installed?
-The chart creates one control-plane Deployment with a single replica, a Service, a data volume and two token Secrets. Four things run on your cluster.
+The chart creates one control-plane Deployment with a single replica, a Service, a data volume and two token Secrets. Four parts run on your cluster, and a coding-agent engine runs beside them.
 
 - **Control plane.** Takes in work, seals results and serves the API. It holds the signing key, the forge key and the evidence trail. It also turns each job into a pod, watches it and deletes it when it ends. That part can run in a pod of its own: see [Helm chart values](/reference/helm-chart).
 - **Conductor.** Decides which step runs next. It holds no key and seals nothing. By default it runs inside the control plane process.
-- **Runner.** Runs the steps of one job inside the pod, with a token for that one job. Its runner class decides what else it holds and what it can reach on the network. See [runners](/reference/tenant-config#runners).
-- **Engine.** The coding-agent program a specialist runs on.
+- **Runner.** Runs the steps of one job inside the pod, with a token for that one job. The setting `network` decides what it can reach on the network. See [`network`](/reference/tenant-config#network).
+- **Store.** Keeps the evidence trail and each tenant's state.
 
-Every connection goes out from the pod. Nothing dials into a pod. If a runner stops responding, Daggry deletes its pod and starts a new one from the last sealed change. See [The modules and where they run](/guide/concepts/modules).
+The engine is the coding-agent program that a specialist runs on. It runs inside the runner's pod and is not a part of Daggry.
+
+Every connection goes out from the pod. Nothing dials into a pod. If a runner stops responding, Daggry deletes its pod and starts a new one from the last sealed change. See [The parts and where they run](/guide/concepts/parts).
 :::
 
 ::: details Do I need to install validators?
@@ -142,4 +144,4 @@ Upgrade when you have new images. Runs that are in progress keep their old ones.
 
 The chart keeps the generated tokens across upgrades, so the CLI variables stay valid. The control plane has one replica and is recreated on upgrade, because the data volume attaches to one pod at a time. The evidence trail survives on the volume.
 
-Next, [set up a tenant](/guide/how-to/set-up-a-tenant) to say who your people are.
+Next, [set up a tenant](/guide/how-to/set-up-a-tenant) to say who can approve and what starts a run.

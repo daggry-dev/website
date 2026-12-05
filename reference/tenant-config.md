@@ -1,8 +1,8 @@
 # Tenant config
 
-The tenant config is one YAML document that holds what your organisation decides for its factory. It names the people, what starts a run, and which workflows, catalogs and areas each repository can use. It also says where a person must always approve, and holds every limit. To write one, follow [Set up a tenant](/guide/how-to/set-up-a-tenant).
+The tenant config is one YAML document that holds what your organisation decides for its factory: who can say yes, what starts a run, and what every repository can use. It also holds every limit. Write it once, as the tenant admin. To write one, follow [Set up a tenant](/guide/how-to/set-up-a-tenant).
 
-The control plane holds the document outside every runner, so no agent can change it. A run pins what it uses from it in the run lock, the first record of the run: the groups it can ask, with their members, and the digest of every catalog entry it names. So the evidence trail shows which rules a run ran under. A later change applies to new runs only.
+The control plane holds the document outside every runner, so no agent can change it. A run pins what it uses from it in the run lock, the first record of the run: who started the run, the groups it can ask with their members, and the digest of every catalog entry it names. So the evidence trail shows which rules a run ran under. A later change applies to new runs only.
 
 The documents on this page are illustrative. `<engine>` stands for the name of a coding-agent engine your installation provides, and `<digest>` for the digest a catalog is pinned at.
 
@@ -10,204 +10,161 @@ The documents on this page are illustrative. `<engine>` stands for the name of a
 
 ## The document
 
-The smallest tenant config for the example project names the people and their groups, the organisation's catalog, a credential for the engine, two runner classes for the catalog's entries (one for agent steps, one for commands and validators), and one project with one trigger.
+The smallest useful tenant config names one group, an engine with its credential, and one trigger. It names no repository.
 
 ```yaml
 format: daggry/tenant@1
-people:
-  anna: { github: 4411, cli: anna }
-  ben:  { github: 5207 }
 groups:
-  product_owners: [anna]
-  maintainers:    [anna, ben]
-approval:
-  default_group: maintainers
-catalogs:
-  org: { source: example/factory-catalog, digest: "<digest>", runners: [offline, scripts] }
-agents:
-  engines:
-    <engine>:
-      credential:
-        ref: model-credential
-runners:
-  classes:
-    offline: { uses: daggry/agent_runner, network: none }
-    scripts: { uses: daggry/deterministic_runner, network: none }
-projects:
-  example/shop-web:
-    start: [maintainers, product_owners]
-    workflows:
-      allowed: [project/issue_to_pr]
-    groups:
-      allowed: [product_owners, maintainers]
-    triggers:
-      factory_label: { on: issue-labeled, label: factory, workflow: project/issue_to_pr }
+  maintainers: [github:anna]
+engines:
+  <engine>: { uses: daggry/<engine>, credential: model-credential }
+defaults:
+  triggers:
+    factory_label: { uses: daggry/issue_labeled, label: factory, workflow: project/issue_to_pr }
 ```
 
-With this document, Anna or Ben labels an issue of `example/shop-web` with `factory`, and a run of the workflow `issue_to_pr` starts. The workflow file, the specialists and the project config are in the repository. See [Set up a project](/guide/how-to/set-up-a-project).
+Install Daggry's GitHub App on `example/shop-web`. Anyone who can write to that repository labels an issue `factory`, and a run of the repository's workflow `issue_to_pr` starts. Anna says yes where the workflow asks the group `maintainers`. The same file serves the next repository that gets the App and has a project config and a workflow with that name. A workflow that asks no person needs no `groups`. See [Set up a project](/guide/how-to/set-up-a-project) for the files in the repository.
 
-Only `format`, always `daggry/tenant@1`, is required.
+Only `format`, always `daggry/tenant@1`, is required. An absent `defaults` means that nothing starts a run, and an absent `groups` means that nobody can say yes.
 
-| Section | What it holds |
+| Key | What it holds |
 |---|---|
-| [`people`, `groups`](#people-and-groups) | The people, their identity on each channel, and the groups they are in. |
-| [`approval`](#approval) | Where a person must always approve, and the default group. |
+| [`groups`](#groups) | The groups of people who can say yes, as GitHub logins. |
+| [`default_group`](#approval) | The group of `daggry/human`, and of every forced approval. |
 | [`catalogs`](#catalogs) | The catalogs the tenant allows, each pinned at a digest. |
-| [`agents`](#agents) | The engines that specialists run on, and their credentials. |
+| [`engines`](#engines) | The engines that specialists run on, and their credentials. |
+| [`images`](#images) | The runner images, by name. |
 | [`limits`](#limits) | The number for everything that repeats. |
-| [`conversation`](#conversation) | The channels a run can use. |
-| [`projects`](#projects) | The workspaces the factory serves, and what each one is allowed. It holds the [triggers](#triggers) and the [`workflow_limits`](#workflow_limits) of one workspace. |
-| [`workflow_limits`](#workflow_limits) | At the top level: limits on a workflow that a model writes, for every workspace. |
-| [`orchestration`](#orchestration), [`runners`](#runners) | How jobs are given to runners, the runner images and the runner classes. |
-| [`extensions`](#extensions) | What the tenant registers beyond what Daggry ships. |
+| [`exclude`](#exclude) | The repositories of the installation that are not projects. |
+| [`defaults`](#defaults) | The nine repository settings, for every repository. |
+| [`projects`](#projects) | An entry for each repository that needs another value of a setting. |
 
 The document holds no path of a project, no validator and no specialist. Those belong to a project or a catalog. See [The five places](/reference/names#the-five-places).
 
-Every object is closed: a key this page does not define is refused, unless it is an [extension key](/reference/open-formats#extension-keys). A map that is keyed by names you choose, such as `people` or `triggers`, holds those names only. The document uses the strict [YAML subset](/reference/workflow-rules#yaml-subset).
+Every object is closed: a key this page does not define is refused. A map that is keyed by names you choose, such as `groups` or `triggers`, holds those names only. The document uses the strict [YAML subset](/reference/workflow-rules#yaml-subset).
 
-A name you choose in this document is snake_case: a lowercase letter, then lowercase letters, digits and `_`. This holds for a person, a group, an alias, a runner class, a trigger and the key of an identity, such as `github`. None of them can contain `-`, so a group named `release-managers` is refused. A channel is the exception: it is a fixed value in kebab-case, such as `github-issue`.
+A name you choose in this document is snake_case: a lowercase letter, then lowercase letters, digits and `_`. This holds for a group, an alias and a trigger. None of them can contain `-`, so a group named `release-managers` is refused. A channel is the exception: it is a fixed value in kebab-case, such as `github-issue`.
 
 ::: details The full document of the example tenant
 ```yaml
 format: daggry/tenant@1
-people:
-  anna: { github: 4411, cli: anna }
-  ben:  { github: 5207 }
 groups:
-  product_owners:  [anna]
-  maintainers:     [anna, ben]
-  database_admins: [ben]
-approval:
-  require: [plan]
-  default_group: maintainers
+  product_owners:  [github:anna]
+  maintainers:     [github:anna, github:ben]
+  database_admins: [github:ben]
+default_group: maintainers
 catalogs:
-  org:       { source: example/factory-catalog, digest: "<digest>", runners: [offline, networked] }
-  acme:      { source: acme/factory-catalog, digest: "<digest>", runners: [offline] }
+  org:       { source: example/factory-catalog, digest: "<digest>", network: open }
+  acme:      { source: acme/factory-catalog, digest: "<digest>" }
   acme_next: { source: acme/factory-catalog, digest: "<digest>" }
-agents:
-  engines:
-    <engine>:
-      credential:
-        ref: model-credential
-runners:
-  classes:
-    offline:   { uses: daggry/agent_runner, network: none }
-    networked: { uses: daggry/deterministic_runner, network: open }
-orchestration:
-  attempts: { max: 3 }
+engines:
+  <engine>: { uses: daggry/<engine>, credential: model-credential }
 limits:
-  attempts: { default: 3, max: 8 }
-  stuck_grants: 3
-  turns: 10
-  remind: 172800
-  wait: 1209600
-  step: { timeout: 3600, max_spend: 20 }
-  run:  { max_spend: 150 }
-  body_bytes: 1048576
-conversation:
-  allowed: [github-issue, cli]
-extensions:
-  output_readers:
-    cobertura: { version: 1 }
-  effects:
-    ops:
-      tag_release:
-        module: release-tagger
-        requires: [daggry/change, daggry/merge_commit]
-        subject: daggry/change
-        delivers: release_tag
-        repeatable: false
+  attempts: 8
+  max_spend: 20
+  run_max_spend: 150
+defaults:
+  require_approval: [plan]
+  start: [maintainers, product_owners]
+  triggers:
+    factory_label: { uses: daggry/issue_labeled, label: factory, workflow: project/issue_to_pr }
+    docs_label:    { uses: daggry/issue_labeled, label: docs, workflow: project/fix_docs }
+    nightly:
+      uses: daggry/schedule
+      cron: "0 2 * * *"
+      objective: Refresh the export.
+      workflow: project/nightly_export
+      channels: [cli]
 projects:
   example/shop-web:
-    start: [maintainers, product_owners]
-    workflows:
-      allowed: [project/issue_to_pr, project/fix_docs, project/nightly_export, org/issue_to_pr]
-    areas: [project/app, project/tests, project/docs, project/exports, project/migrations]
-    groups:
-      allowed: [product_owners, maintainers, database_admins]
-    trust_project: true
-    workflow_limits:
-      author_approval: required
+    workflows: [org/issue_to_pr]
+    network: open
+    model_workflows:
       change_needs_one_of: [project/core, org/devgate]
       effect_needs_group_of: [maintainers]
       freeze_required: [project/tests]
-      allowed:
-        specialists: [project/developer, org/developer]
-        commands: []
-        effects: [daggry/open_pull_request, ops/tag_release]
+      specialists: [project/developer, org/developer]
+      commands: []
+      effects: [daggry/open_pull_request]
       max_steps: 8
       max_total_attempts: 20
-    triggers:
-      factory_label: { on: issue-labeled, label: factory, workflow: project/issue_to_pr }
-      docs_label:    { on: issue-labeled, label: docs, workflow: project/fix_docs }
-      nightly:
-        on: schedule
-        cron: "0 2 * * *"
-        objective: Refresh the export.
-        workflow: project/nightly_export
-        conversation: { via: [cli] }
 ```
+
+The entry holds only what differs for `shop-web`. The trigger `nightly` runs in every project that has a workflow `nightly_export`, and in no other.
 :::
 
-## People and groups
-
-`people` and `groups` say who Daggry listens to. A workflow never names a person: it lists a person validator, the project config binds that validator to a group, and the group is defined here.
+An entry replaces a value of `defaults`, whole, and a repository can be left out. In `example/handbook` below, only Ben starts a run, and only the label `docs` does: `factory_label` does not apply there. `example/sandbox` is no project, whatever files it holds.
 
 ```yaml
-people:
-  anna: { github: 4411, cli: anna }
-  ben:  { github: 5207 }
+format: daggry/tenant@1
 groups:
-  product_owners:  [anna]
-  maintainers:     [anna, ben]
-  database_admins: [ben]
+  maintainers: [github:anna, github:ben]
+  docs_team:   [github:ben]
+engines:
+  <engine>: { uses: daggry/<engine>, credential: model-credential }
+defaults:
+  triggers:
+    factory_label: { uses: daggry/issue_labeled, label: factory, workflow: project/issue_to_pr }
+exclude: [example/sandbox]
+projects:
+  example/handbook:
+    start: [docs_team]
+    triggers:
+      docs_label: { uses: daggry/issue_labeled, label: docs, workflow: project/fix_docs }
+```
+
+## Groups
+
+A group is the only way to give the right to say yes, and it lists people as GitHub logins, `github:<login>`. A workflow never names a person: it lists a person validator, the project config binds that validator to a group, and the group is defined here.
+
+```yaml
+groups:
+  product_owners:  [github:anna]
+  maintainers:     [github:anna, github:ben]
+  database_admins: [github:ben]
 ```
 
 | Key | Meaning |
 |---|---|
-| `people.<name>` | One person. The entry holds the person's identity on each channel, and at least one. |
-| `people.<name>.github` | The person's numeric GitHub id. Daggry uses it on the channel `github-issue`. |
-| `people.<name>.cli` | The person's identity on the channel `cli`. |
-| `groups.<name>` | A list of people, by their names in `people`. |
+| `groups.<name>` | A list of identities. Each is `github:<login>`. |
+
+Nothing in the format ties the document to one forge: an identity is written `<forge>:<name>`, and the trigger modules, such as `daggry/issue_labeled`, carry no forge name. Daggry works with GitHub, so `github:<login>` is the only form. A login of digits only, such as `github:4411`, is still a login.
 
 Keep four rules in mind.
 
 - **Any one member can say yes.** See [A person validator](/reference/validators#a-person-validator).
-- **A group is used by name.** A person validator of a project binds one in `group`. A project entry lists the groups that can start a run in `start`. `approval.default_group` names the group of `daggry/human` when it is listed directly.
-- **The run lock pins the groups and their members.** Each run records the groups it can ask, with the members and their identities when the run started. A change here applies to new runs only, and a verifier can check who could approve.
-- **A group names known people.** A group that names a person `people` lacks is refused.
+- **A group is used by name.** A person validator of a project binds one in `group`. `start` lists the groups that can start a run. `default_group` names the group that a `daggry/human` asks, where a step lists it directly.
+- **Daggry resolves a login when the document is saved.** It looks up each login that it has not stored yet and stores the numeric account id. From then on the id is the member, and the login is a label, so a renamed account stays a member. A login that GitHub does not know refuses the document (`unknown-login`). See [What Daggry stores when it saves the document](#what-daggry-stores-when-it-saves-the-document).
+- **The run lock pins the groups and their members.** Each run records the groups it can ask, with the members as `github:<id>`, when the run started. A change here applies to new runs only, and a verifier can check who could approve.
 
-Daggry knows a person on a channel by the identity under the first segment of the channel's name: `github` for the channel `github-issue`. For who can comment and how a yes is read, see [Comments and approvals](/reference/conversation).
+A person is a GitHub account on every channel, the command line included. For who can comment and how a yes is read, see [Comments and approvals](/reference/conversation).
 
-## `approval`
+## Approval
 
-The `approval` section holds the tenant's last word: the points where a run always asks a person, whatever the workflow lists.
+The tenant has the last word on where a run asks a person. `default_group` names the group, and `require_approval` in [`defaults`](#defaults) names the points that always ask.
 
-| Key | Meaning |
-|---|---|
-| `approval.require` | The points where a person is always asked: `plan`, `effect` or both. Absent: no point is forced. |
-| `approval.default_group` | The group of `daggry/human`, the person validator that ships with Daggry, and so the group of every forced approval that Daggry adds. |
+`default_group` is the group of `daggry/human`, the person validator that ships with Daggry, and so the group of every forced approval that Daggry adds. It is required when `require_approval` is a list with an item, and when any `model_workflows` appears, because its `author_approval` asks this group unless it is `waived`. `require_approval` is a repository setting. It holds the points where a person is always asked: `plan`, `effect` or both. Absent or `[]`: no point is forced.
 
 ```yaml
-approval:
-  require: [plan]
-  default_group: maintainers
+default_group: maintainers
+defaults:
+  require_approval: [plan]
 ```
 
 With `plan`, a person approves every plan. With `effect`, a person approves before every effect step. No workflow, project or validator entry can remove a forced approval. For what the loader adds to a step, see [Forced approvals](/reference/approvals#forced-approvals).
 
-A project entry can add points for one workspace, in `projects.<workspace>.approval.require`. It adds and never removes one.
+An entry of `projects` that sets `require_approval` replaces the list of `defaults`. An entry with `require_approval: [effect]` drops a `plan` from `defaults` for that repository, and `require_approval: []` drops every forced approval there.
 
-Set `default_group` when you set `require`, or when a workflow lists `daggry/human`.
+A run whose workflow lists `daggry/human` is refused when it starts if the document has no `default_group`.
 
 ## `catalogs`
 
-The `catalogs` section lists the catalogs this tenant allows, each under an alias. A catalog holds what several projects share, under names such as `devgate`. The alias is the origin of its entries: `org/devgate`. See [Catalog](/reference/catalog).
+A catalog holds what several projects share, under names such as `devgate`. Allow each one under an alias, which is the origin of its entries: `org/devgate`. See [Catalog](/reference/catalog).
 
 ```yaml
 catalogs:
-  org:       { source: example/factory-catalog, digest: "<digest>", runners: [offline, networked] }
-  acme:      { source: acme/factory-catalog, digest: "<digest>", runners: [offline] }
+  org:       { source: example/factory-catalog, digest: "<digest>", network: open }
+  acme:      { source: acme/factory-catalog, digest: "<digest>" }
   acme_next: { source: acme/factory-catalog, digest: "<digest>" }
 ```
 
@@ -215,154 +172,179 @@ catalogs:
 |---|---|---|
 | `source` | yes | The workspace that holds the catalog. |
 | `digest` | yes | The digest the catalog is pinned at. Runs read the catalog at this digest and at no other. |
-| `runners` | no | The runner classes the catalog's commands and specialists can use, by name. See [runners](#runners). |
+| `network` | no | `none` or `open`: the permit for the network that the catalog's entries can ask for with `needs.network`. Absent: `none`. See [Network](#network). |
 
-Keep four rules in mind.
+Keep three rules in mind.
 
 - **A new digest needs a person's yes.** A publisher can change a catalog at any time. Your runs use the new content only after a person changes `digest` here.
-- **The alias is the origin.** A workflow writes `org/devgate` for the entry `devgate` of the catalog `org`. No alias can be `daggry`, `project` or `catalog`, and an alias is declared once: a key of `catalogs` cannot also be a key of `extensions.effects`. The document is refused when it is saved otherwise.
+- **The alias is the origin.** A workflow writes `org/devgate` for the entry `devgate` of the catalog `org`. No alias can be `daggry`, `project` or `catalog`.
 - **Two versions are two aliases.** To try a new version of a catalog beside the old one, pin both: `acme` and `acme_next`.
-- **A runner class is checked when a run starts.** A catalog entry that needs a class its `runners` list lacks refuses the run.
 
-## `agents`
+## `engines`
 
-The `agents` section names the engines that specialists and model validators run on.
+An engine is the coding-agent program that specialists and model validators run on. Each entry names the engine module and the stored secret it uses.
+
+```yaml
+engines:
+  <engine>: { uses: daggry/<engine>, credential: model-credential }
+```
 
 | Key | Meaning |
 |---|---|
-| `agents.engines.<name>.credential.ref` | The name of the stored secret the engine uses. The document never holds a secret value. |
+| `engines.<name>` | Your name for the engine. A specialist names it in the `engine` setting of its `AGENT.md`, and the name resolves here and nowhere else. |
+| `engines.<name>.uses` | The engine module, as `daggry/<engine>`. Daggry ships every engine module. Two entries can use one module with two credentials. See [The module rule](/reference/names#the-module-rule). |
+| `engines.<name>.credential` | The name of the stored secret the engine uses. The document never holds a secret value. |
 
-A specialist names its engine in the `engine` setting of its `AGENT.md`, and the name resolves here and nowhere else. See [Specialists](/reference/project-config#specialists). To limit the engines of one workspace, see `agents.engines` in [projects](#projects).
+See [Specialists](/reference/project-config#specialists).
+
+## `images`
+
+An image is the environment a runner starts for a step. Register each one by name and digest, then choose one with the setting [`image`](#defaults).
+
+```yaml
+images:
+  node: { image: "registry.example/runner-node@sha256:<digest>", tools: [node-22] }
+```
+
+| Key | Meaning |
+|---|---|
+| `images.<name>.image` | The image reference, by digest. |
+| `images.<name>.tools` | The tools the image holds, by the labels a project config uses in `tools`. |
+
+Absent `image`: the installation's runner image.
 
 ## `limits`
 
-Everything that repeats in a run has a number, and the `limits` section holds the tenant's. A duration is a whole number of seconds, here and in every other section. A lower place can lower a number and never raise it.
+Everything that repeats in a run has a number, and `limits` holds the tenant's. Each key has the name of what it bounds. A duration is a whole number of seconds, here and everywhere else. A lower place can lower a number and never raise it.
+
+```yaml
+limits:
+  attempts: 8
+  run_max_spend: 150
+```
 
 | Key | Unit | Meaning | Default |
 |---|---|---|---|
-| `limits.attempts.default` | Tries | The tries an agent step gets when it sets no `attempts`. | Daggry's default |
-| `limits.attempts.max` | Tries | The most a step's `attempts` can be. A workflow that asks for more is refused (`attempts-over-limit`). | None |
-| `limits.stuck_grants` | Grants | The most times a person can grant a stuck step one more allowance. | None |
-| `limits.turns` | Replies | The most replies an agent can give in the thread with no new version. | None |
-| `limits.remind` | Seconds | How long a run waits for a person before it reminds the people it asked. | Daggry's default: see [What Daggry ships](/reference/platform#defaults) |
-| `limits.wait` | Seconds | How long a run waits for a person before the wait expires and the run ends `stopped`. It must be above `remind`. | Daggry's default |
-| `limits.step.timeout` | Seconds | The longest one try of a step can run. | None |
-| `limits.step.max_spend` | The unit your installation bills in | The most one try of a step can spend. | None |
-| `limits.run.max_spend` | The unit your installation bills in | The most one run can spend. | None |
-| `limits.body_bytes` | Bytes | The largest body a step can hand in for a kind that is not a change. A larger one is refused. | None |
+| `attempts` | Tries | The most tries a step can have. A step can lower it with its own `attempts`. | 10 |
+| `stuck_grants` | Grants | The most times a person can grant a stuck step one more allowance. | 3 |
+| `turns` | Replies | The most replies an agent can give in the thread with no new version. | 10 |
+| `remind` | Seconds | How long a run waits for a person before it reminds the people it asked. | 172800 |
+| `wait` | Seconds | How long a run waits for a person before the run ends `stopped`. It must be above `remind`. | 1209600 |
+| `timeout` | Seconds | The longest one try of a step can run. | 3600 |
+| `max_spend` | The unit your installation bills in | The most one try of a step can spend. | No limit |
+| `run_max_spend` | The unit your installation bills in | The most one run can spend. | No limit |
+| `body_bytes` | Bytes | The largest body a step can hand in for a kind that is not a change. A larger one is refused. | 1048576 |
+| `max_jobs` | Jobs | The most jobs that run at one time for this tenant. | No limit of its own |
 
-Daggry has a default for three keys, listed under [Defaults](/reference/platform#defaults). Set each of the others that you rely on.
+Set `run_max_spend` before you install the App on a whole organisation. With no spend limit, a repository that becomes a project spends without a bound.
 
 | Limit | Lowered by |
 |---|---|
-| `limits.attempts.max` | `attempts` on a step of a workflow. |
-| `limits.wait`, `limits.turns` | `wait` and `turns` of a person validator in the project config. A `wait` at or below `limits.remind` is refused. |
-| `limits.step` | `timeout` and `max_spend` of a specialist, and `timeout` of a command. |
+| `attempts` | `attempts` on a step of a workflow. |
+| `wait`, `turns` | `wait` and `turns` of a person validator in the project config. A `wait` at or below `remind` is refused. |
+| `timeout` | `timeout` of a specialist and of a command. |
+| `max_spend` | `max_spend` of a specialist. |
 
-For what happens when a step reaches a limit, see [Bounds](/reference/workflow-rules#bounds).
+For what happens when a step reaches a limit, see [Bounds](/reference/workflow-rules#bounds). For Daggry's defaults, see [What Daggry ships](/reference/platform#defaults).
 
-## `conversation`
+## `exclude`
 
-The `conversation` section lists the channels this tenant allows. A channel is where the thread of a run happens. The workflow never names one.
-
-| Key | Meaning |
-|---|---|
-| `conversation.allowed` | The channels, such as `github-issue` and `cli`. At least one. The first is the default place of record. |
-
-A project picks from this list in `conversation.via` of its [Project config](/reference/project-config#conversation), and a [trigger](#triggers) can set its own. A channel that this list lacks is refused. See [Comments and approvals](/reference/conversation).
-
-## `projects`
-
-The `projects` section lists the workspaces the factory serves and what the tenant allows each. A run starts only for a listed workspace. The key of an entry is the workspace id, such as `example/shop-web`.
+Daggry's GitHub App decides which repositories can be projects, and GitHub offers "all repositories" or "selected repositories", never "all but these". `exclude` is your last word: a list of repositories of the installation, as `owner/name`, that are never projects, whatever files they hold.
 
 ```yaml
-projects:
-  example/shop-web:
-    start: [maintainers, product_owners]
-    workflows:
-      allowed: [project/issue_to_pr, project/fix_docs, project/nightly_export, org/issue_to_pr]
-    areas: [project/app, project/tests, project/docs, project/exports, project/migrations]
-    groups:
-      allowed: [product_owners, maintainers, database_admins]
-    trust_project: true
+exclude: [example/sandbox]
 ```
 
-| Key | Meaning |
+A repository that is not in the installation refuses the document (`unknown-repository`). So does a repository that is both in `exclude` and in `projects`.
+
+## `defaults`
+
+`defaults` holds the nine repository settings that apply to every repository of the installation. An entry in [`projects`](#projects) has the same nine keys and replaces a value of `defaults` for one repository, whole. Nothing merges, and an entry cannot revert a default: to give a setting to some repositories only, write it in those entries and not in `defaults`.
+
+| Setting | Meaning |
 |---|---|
-| `start` | The groups whose members can start a run on this workspace. |
-| `workflows.allowed` | The workflows that can run on this workspace. References: `project/issue_to_pr` is the file `.daggry/workflows/issue_to_pr.yaml` of the project, and `org/issue_to_pr` is an entry of the catalog `org`. |
-| `areas` | Area references, `project/<name>`, from the workspace's [Project config](/reference/project-config#areas). A run on this workspace can write only paths inside these areas. At least one. Absent: the tenant does not narrow what a run can write. |
-| `groups.allowed` | The groups that the project's person validators can bind. Absent: any group. |
-| `trust_project` | Default `true`. With `false`, the project's own validators do not count as evidence, except its person validators. |
-| `approval.require` | Forced approvals for this workspace, added to the tenant's. See [approval](#approval). |
-| `agents.engines` | The engines that can work on this workspace. Absent: all of them. |
-| `image` | The runner image, by its name in `runners.images`. Absent: the default image. |
-| [`triggers`](#triggers) | What starts a run on this workspace. |
-| [`workflow_limits`](#workflow_limits) | Limits on a workflow that a model writes. |
+| [`triggers`](#triggers) | What starts a run. |
+| `start` | The groups whose members can start a run, at least one. Absent: everyone who can write to the repository. See [Who can start a run](#who-can-start-a-run). |
+| `workflows` | More workflows that can run, as references: `project/issue_to_pr` is the file `.daggry/workflows/issue_to_pr.yaml` of the project, and `org/issue_to_pr` is an entry of the catalog `org`. The workflows of the triggers are allowed already, so list only the others, such as one that a person starts with `daggry run`. |
+| `require_approval` | The forced approvals. See [Approval](#approval). |
+| `channels` | The channels of a run's thread, from `github-issue` and `cli`. The first is the place of record. Absent: `[github-issue, cli]`. A trigger can set its own `channels`, and the nearest one wins. See [Comments and approvals](/reference/conversation#one-thread-for-each-run). |
+| [`network`](#network) | `none` or `open`: the permit for the network that commands and specialists can ask for with `needs.network`. Absent: `none`. |
+| `image` | The runner image, by its name in [`images`](#images). Absent: the installation's runner image. |
+| `trust_project` | Absent: `true`. With `false`, the project's own validators do not count as evidence, except its person validators. |
+| [`model_workflows`](#model_workflows) | Limits on a workflow that a model writes. Absent: such a workflow is refused. |
 
-**`trust_project: false`.** Use it for a workspace whose own validators you do not accept as proof. A workflow that names one of them is then refused when the run starts. A catalog entry counts. A catalog list counts only when its `project/` members do. The project's person validators, areas, commands, kinds and specialists still apply. See [When a validator counts as evidence](/reference/validators#when-a-validator-counts-as-evidence).
+**`trust_project: false`.** Use it for a repository whose own validators you do not accept as proof. A workflow that names one of them is then refused when the run starts. A catalog entry counts. A catalog list counts only when its `project/` members do. The project's person validators, areas, commands, kinds and specialists still apply. See [When a validator counts as evidence](/reference/validators#when-a-validator-counts-as-evidence).
 
-**What Daggry checks, and when.** A reference this document lacks is refused: a group in `start` that `groups` lacks, or a trigger whose workflow the workspace is not allowed. When the tenant allows a catalog workflow for a workspace, Daggry checks that the project has what the workflow requires (`missing-requirement`). Some names depend on the workspace, so Daggry checks them when a run starts and refuses the run if one fails: an area the project config lacks, a tool the image lacks, a group the workspace cannot use (among the validators the workflow lists), a runner class a catalog cannot use.
+### Who can start a run
+
+A run starts only for a person who can write to the repository: the GitHub role Write, Maintain or Admin. `start` narrows this to the members of the named groups, who must still be able to write.
+
+- **A schedule has no person.** Its trigger is your standing order, so `start` does not apply and the run always starts.
+- **A bot starts nothing.** This covers a repository's own automation that applies a label.
+- **A person without write access starts nothing.** For a label, Daggry says so in one comment. For a pull request that such a person opens, Daggry says nothing.
+
+The run lock records how a run started: the person, and the rule (`write-access`, `group` or `schedule`). See [Starting, waiting and stopping](/reference/conversation#starting-waiting-and-stopping).
+
+### Network
+
+`network` is the permit for `needs.network`: a command or a specialist can ask for the network only up to it. The lower permit wins. A project command is bounded by the repository permit only (`network` of the entry, else of `defaults`). A catalog entry, whether its command, validator or workflow, is bounded by the permit of its catalog (`catalogs.<alias>.network`) and by the repository permit. A need above the permit refuses the run when it starts (`network-not-permitted`).
 
 ### Triggers
 
-A trigger starts a run when something happens on GitHub, so nobody has to run a command. Triggers live here and never in the repository: a workspace never assigns itself a workflow. The workflow file can be in the repository. Which workflow runs, and when, is the tenant's decision. `triggers` is a map from a trigger name to its entry.
+A trigger starts a run when something happens on GitHub or on a schedule, so nobody has to run a command. Triggers live here and never in the repository: a repository never assigns itself a workflow. The workflow file can be in the repository. Which workflow runs, and when, is your decision. `triggers` is a map from a trigger name to its entry.
 
 <TriggerRouting />
 
-Each of the three triggers, two labels and a schedule, starts one workflow.
-
 ```yaml
-projects:
-  example/shop-web:
-    triggers:
-      factory_label: { on: issue-labeled, label: factory, workflow: project/issue_to_pr }
-      docs_label:    { on: issue-labeled, label: docs, workflow: project/fix_docs }
-      nightly:
-        on: schedule
-        cron: "0 2 * * *"
-        objective: Refresh the export.
-        workflow: project/nightly_export
-        conversation: { via: [cli] }
+defaults:
+  triggers:
+    factory_label: { uses: daggry/issue_labeled, label: factory, workflow: project/issue_to_pr }
+    docs_label:    { uses: daggry/issue_labeled, label: docs, workflow: project/fix_docs }
+    nightly:
+      uses: daggry/schedule
+      cron: "0 2 * * *"
+      objective: Refresh the export.
+      workflow: project/nightly_export
+      channels: [cli]
 ```
+
+A trigger is `uses`, the module that names the event, and the keys of that module.
 
 | Key | Required | Meaning |
 |---|---|---|
-| `on` | yes | What starts the run: `issue-labeled`, `issue-typed`, `pull-request-opened` or `schedule`. |
-| `label` | with `issue-labeled` | The label. |
-| `issue_type` | with `issue-typed` | The issue type. |
-| `cron` | with `schedule` | When to run, as a five-field cron expression in UTC. |
-| `objective` | with `schedule` | The standing objective of every run the trigger starts. With an issue or a pull request it is optional, and it comes before their text. |
-| `workflow` | yes | A workflow in the workspace's `workflows.allowed`. |
-| `conversation.via` | no | The channels of the runs this trigger starts, in place of the project's. Each must be in the tenant's `conversation.allowed`. |
+| `uses` | yes | The event module: `daggry/issue_labeled`, `daggry/issue_typed`, `daggry/pull_request_opened` or `daggry/schedule`. |
+| `label` | with `daggry/issue_labeled` | The label. |
+| `issue_type` | with `daggry/issue_typed` | The issue type. |
+| `cron` | with `daggry/schedule` | When to run, as a five-field cron expression in UTC. |
+| `objective` | with `daggry/schedule` | The standing objective of every run the trigger starts. With an issue or a pull request it is optional, and it comes before their text. |
+| `workflow` | yes | The workflow to run, as a reference. It is allowed without a listing in `workflows`. |
+| `channels` | no | The channels of the runs this trigger starts, in place of the `channels` setting. |
 
-Keep five rules in mind about triggers.
+Several triggers can start the same workflow. Keep four rules in mind about triggers.
 
-- **Many triggers, one workflow.** Several triggers can start the same workflow, and a project can have any number of triggers.
-- **Every run has an objective.** For `issue-labeled` and `issue-typed`, the objective is the title and the body of the issue, and the run talks to you there. For `pull-request-opened`, it is the title and the body of the pull request. For `schedule`, it is the trigger's `objective`. Daggry seals the objective as the work item when the run starts, with the trigger's name and the fields of the event beside it. The text takes no placeholders: a specialist reads the event fields from the same record.
+- **A repository that lacks the workflow ignores the trigger.** It does nothing there and says nothing. The resolved view lists the trigger as "no workflow" for that repository. A catalog workflow with a requirement that the repository lacks (`missing-requirement`) is treated the same way: no run starts there, nothing refuses the save, and the resolved view shows the trigger as "missing requirement".
+- **Every run has an objective.** For `daggry/issue_labeled` and `daggry/issue_typed`, the objective is the title and the body of the issue, and the run talks to you there. For `daggry/pull_request_opened`, it is the title and the body of the pull request. For `daggry/schedule`, it is the trigger's `objective`. Daggry seals the objective as the work item when the run starts, with the trigger's name and the fields of the event beside it. The text takes no placeholders: a specialist reads the event fields from the same record.
 - **A schedule has no issue to start from.** On the channel `github-issue`, Daggry opens an issue for each scheduled run, with the objective as its text, and the run reports and asks there. The trigger `nightly` sets its own channel, `cli`.
-- **Only a member of a `start` group starts a run, and an issue has one run at a time.** See [Starting, waiting and stopping](/reference/conversation#starting-waiting-and-stopping).
 - **The trail names the trigger.** The work item of the run holds the objective and the trigger that started it, and `daggry status` shows the trigger.
 
 Daggry's GitHub App watches the repository for these events. See [Install Daggry](/guide/how-to/deploy).
 
-### `workflow_limits` {#workflow_limits}
+### `model_workflows` {#model_workflows}
 
-A model can write a workflow file for one request. Most teams never need this. `workflow_limits` says what such a file must hold before Daggry runs it. A file outside the limits is refused (`workflow-limit`).
+A model can write a workflow file for one request. Most teams never need this. `model_workflows` says what such a file must hold before Daggry runs it. A file outside the limits is refused (`workflow-limit`). Absent: Daggry refuses a workflow that a model writes. Any `model_workflows` needs a [`default_group`](#approval).
 
 ```yaml
-# in projects.example/shop-web (excerpt)
-workflow_limits:
-  author_approval: required
-  change_needs_one_of: [project/core, org/devgate]
-  effect_needs_group_of: [maintainers]
-  freeze_required: [project/tests]
-  allowed:
+default_group: maintainers
+defaults:
+  model_workflows:
+    change_needs_one_of: [project/core, org/devgate]
+    effect_needs_group_of: [maintainers]
+    freeze_required: [project/tests]
     specialists: [project/developer, org/developer]
     commands: []
-    effects: [daggry/open_pull_request, ops/tag_release]
-  max_steps: 8
-  max_total_attempts: 20
+    effects: [daggry/open_pull_request]
+    max_steps: 8
+    max_total_attempts: 20
 ```
 
 | Key | Requires |
@@ -371,128 +353,122 @@ workflow_limits:
 | `change_needs_one_of` | Every step that produces `daggry/change` lists at least one of these validators in `approvals`. A `project/` reference is the project's. A named list stands for all its members. |
 | `effect_needs_group_of` | Every effect step lists a person validator bound to one of these groups, or `daggry/human` when the default group is one of them. The rule names groups, so a project cannot meet it with a look-alike name. |
 | `freeze_required` | A step whose change touches one of these areas lists the area in `freeze`. This is checked when the step seals. |
-| `allowed.specialists`, `allowed.commands`, `allowed.effects` | The specialists, commands and effects the file can name. An empty list allows none. |
-| `max_steps` | The most steps the file can hold. |
-| `max_total_attempts` | The most attempts the steps of the file can have, added together. |
+| `specialists`, `commands`, `effects` | The specialists, commands and effects the file can name. An empty or an absent list allows none. Effects are `daggry/open_pull_request` and `daggry/merge_pull_request`. |
+| `max_steps` | The most steps the file can hold. Absent: no limit of its own. |
+| `max_total_attempts` | The most attempts the steps of the file can have, added together. Absent: no limit of its own. |
 
-A `workflow_limits` section can also sit at the top level of the document, beside `projects`. It holds for every workspace. It never names `project/`, and it has no `freeze_required`, because a `project/` reference and an area belong to one project.
+`model_workflows: {}` is valid. It lets a model write a workflow that names no specialist, command or effect, and that waits for a person's yes.
+
+A `project/` reference in `defaults` names the entry of each repository's own project. A repository that lacks it cannot meet the rule, so the file is refused there.
 
 For how Daggry loads and seals such a file, see [Workflows a model writes](/reference/workflow-rules#workflows-a-model-writes).
 
+## `projects`
+
+A repository is a project of the tenant when the GitHub App is installed on it and it holds `.daggry/project.yaml` on its default branch. The first is the organisation's grant, and the second is the project's own. A repository with no entry in `projects` uses `defaults`. Write an entry only to change a setting for one repository. An entry for a repository that has no `.daggry/project.yaml` does nothing.
+
+```yaml
+projects:
+  example/shop-web:
+    workflows: [org/issue_to_pr]
+    network: open
+```
+
+The key of an entry is the repository, as `owner/name`. An entry has the nine keys of [`defaults`](#defaults) and no other. Each value replaces the value in `defaults`, whole:
+
+- An entry with `triggers` uses its own triggers and none of the `defaults` ones.
+- `triggers: {}` gives the repository no trigger.
+- A repository that wants the common triggers and one more repeats the common ones.
+
+A repository that is not in the installation refuses the document (`unknown-repository`). When you save the document, Daggry stores the repository's id, so a rename or a transfer keeps the entry. A new repository that takes the name of a renamed one gets `defaults`, not the entry.
+
+**Choose the repositories of the installation.** With "all repositories", every repository of the organisation that holds `.daggry/project.yaml` becomes a project, without a change here. Install the App on selected repositories unless you mean the whole organisation, and use [`exclude`](#exclude) for the exceptions.
+
+### Names that resolve in the tenant config, and when
+
+Some names depend on the repository, so Daggry checks them when a run starts and refuses the run if one fails. The others it checks when you save the document.
+
+- **When you save:** a group in `start`; `default_group`; a group in `effect_needs_group_of`; an `image` setting that names an entry of `images`; a repository that the installation holds; the `uses` of an engine, which must be an engine module of Daggry.
+- **When a run starts:** the `engine` of a specialist, which must name an entry of `engines` (specialists live in the repository); the `group` of a person validator, which must name a group; an area the project config lacks; a tool that no image holds; a `needs.network` above the [permit](#network).
+
+A catalog workflow with a requirement that the repository lacks is not checked at all: see [Triggers](#triggers).
+
 ## Who can narrow what
 
-Everything a run uses is defined in one of five places, and a lower place can only narrow what a higher place allows. The order is platform, tenant config, catalog, project config, workflow file.
+A lower place can only narrow what a higher place allows.
 
 <FivePlaces />
 
 For what each place holds, see [The five places](/reference/names#the-five-places).
 
-| The tenant sets | A lower place narrows it with |
-|---|---|
-| The areas of a workspace, `projects.<workspace>.areas` | `writes` of a specialist or a command, and `freeze` on a step. |
-| The groups a workspace can use, `groups.allowed` | `group` of a person validator in the project config. |
-| The channels, `conversation.allowed` | `conversation.via` in the project config. |
-| The runner classes of a catalog, `catalogs.<alias>.runners` | `needs.runner` of a command or a specialist. |
-| The numbers in `limits` | `attempts` on a step, `wait` and `turns` of a person validator, `timeout` and `max_spend` of a specialist, `timeout` of a command. |
-| Forced approvals, `approval.require` | Nothing. A project entry of this document can add a point. No place removes one. |
+| Who grants | What | Who narrows it, and with what |
+|---|---|---|
+| GitHub: the installation | Which repositories can be projects | The project: no `.daggry/project.yaml`, no project. The tenant: `exclude`. |
+| GitHub: write access | Who can start a run | The tenant: `start`. |
+| The tenant: `groups` | Who can say yes | The project: `group` of a person validator. |
+| The tenant: `network`, and `catalogs.<alias>.network` | The network permit | `needs.network` of a command or a specialist. |
+| The tenant: `limits` | Every number | The key of the same name on a step, a person validator, a specialist or a command. |
+| The tenant: `require_approval` | Forced approvals | Nothing below the tenant config. |
 
 Only a person widens a rule, and the act is sealed: an approval, an [unfreeze grant](/reference/protected-paths#unfreeze-grant), or a grant to a step that is stuck. An agent can change none of the five places.
 
-## Other sections
+## What Daggry stores when it saves the document
 
-You rarely change these sections after the first setup.
+Daggry asks GitHub when it saves the document, because a schema cannot know who has an account or which repositories the installation holds. It stores the document as written, and beside it one id for each login and each repository. A run pins ids, never logins.
 
-### `orchestration`
+- A login that Daggry has not stored is looked up. A stored login is not looked up again, and removing it from the document forgets it.
+- Saved again after a member renamed their account, `github:anna` is still the same person.
+- Saved fresh on another installation, a login binds whoever holds it then. Check the resolved view after such a save.
 
-The `orchestration` section holds the limits Daggry follows when it gives jobs to runners.
+Saving answers with the resolved view of the tenant, and the same view is available on request:
 
-| Key | Meaning |
-|---|---|
-| `orchestration.max_jobs` | The most jobs that run at one time for this tenant. |
-| `orchestration.lease` | The length of a job lease, in seconds. |
-| `orchestration.attempts.max` | The most times one job is started, including the retries after a crash. A job that needs one more fails the run. |
-| `orchestration.retry.backoff` | The wait before a retry of a job starts after a lapsed lease, in seconds. |
-| `orchestration.parking.timeout` | The longest a run stays `parked` before it fails, in seconds. See [States and reasons](/reference/api#states-and-reasons). |
+- each login, with its id and its name at GitHub;
+- each repository of the installation as a project, as excluded, or without a project config;
+- for each project, who can start a run, and each trigger as live or as "no workflow";
+- for each `uses`, what fixes the module, and each engine with its module.
 
-A retry of a job is a new runner that takes over after a crash. It is never an attempt of a step: `limits.attempts` and the `attempts` of a workflow count tries of an agent step. See [Bounds](/reference/workflow-rules#bounds).
+A mistyped login that exists binds a stranger, and the view shows who was bound. A member counts only with write access to the repository.
 
-### `runners`
+How the document reaches the control plane is an open point: see [Open points](/roadmap#open-points).
 
-The `runners` section holds the images that run steps, and the isolation class of each sort of runner.
+## Refused documents
 
-| Key | Meaning |
-|---|---|
-| `runners.images.<name>.image` | The image reference, by digest. |
-| `runners.images.<name>.tools` | The tools the image holds, by the labels a project config uses in `needs.tools`. |
-| `runners.images.<name>.default` | `true` on at most one image: the one a workspace gets when its project entry names none. |
-| `runners.classes.<name>.uses` | The runner module: `daggry/agent_runner` for agent steps, or `daggry/deterministic_runner` for commands and validators. The other keys are the module's. See [The module rule](/reference/names#the-module-rule). |
-| `runners.classes.<name>.network` | `none` or `open`. With `none`, a runner of the class has no network. With `open`, it can reach the network. |
-| `runners.classes.<name>.model_credential` | Optional, and a key of `daggry/agent_runner` only. Whether a runner of the class holds an engine's credential. |
-
-**When `model_credential` is absent.** A runner of the class uses the credential of its engine in `agents.engines`. A `daggry/deterministic_runner` class never holds an engine's credential: the module has no such key, so the schema refuses it.
-
-**The runner class decides.** What a step can reach, and whether its runner holds an engine's credential, depends on the class of its runner and on nothing else. What a `daggry/agent_runner` class with `network: none` can still reach, such as its engine, is not defined yet. See [Open points](/roadmap#open-points).
-
-A specialist and a command ask for a class by name in `needs.runner`. No class gives a runner the signing key.
-
-### `extensions`
-
-The `extensions` section registers what a tenant adds to what Daggry ships: readers of more output formats, and more effects. Most tenants leave it out. For what ships, see [What Daggry ships](/reference/platform).
-
-```yaml
-extensions:
-  output_readers:
-    cobertura: { version: 1 }
-  effects:
-    ops:
-      tag_release:
-        module: release-tagger
-        requires: [daggry/change, daggry/merge_commit]
-        subject: daggry/change
-        delivers: release_tag
-        repeatable: false
-```
-
-| Key | Meaning |
-|---|---|
-| `extensions.output_readers.<format>.version` | Registers a reader for one more output format of a tool. A validator's `output` names the format. The version is a whole number or a string. |
-| `extensions.effects.<alias>` | An alias of your own, such as `ops`. It is the origin of the effects under it and of their fact kinds. |
-| `extensions.effects.<alias>.<name>` | Registers one more effect that a step can name in `uses`, such as `ops/tag_release`. |
-| `extensions.effects.<alias>.<name>.module` | The module that delivers the effect. It runs in the control plane. |
-| `extensions.effects.<alias>.<name>.requires` | The kinds, as references, that a step that uses the effect must consume. A step that lacks one is refused (`module-requirement`). |
-| `extensions.effects.<alias>.<name>.subject` | The one consumed kind, as a reference, that the step's validators decide on. Never `project/`. |
-| `extensions.effects.<alias>.<name>.delivers` | The fact kind the effect delivers, a plain name under the same alias: `release_tag`. A step writes it as `ops/release_tag`, and its `produces` must be exactly this kind (`effect-produces-mismatch`). |
-| `extensions.effects.<alias>.<name>.repeatable` | `true` or `false`. With `false`, nothing can amend the subject in the run after the effect has delivered. See [Rework](/reference/workflow-rules#rework). |
-
-All five keys of an effect are required. A registered effect resolves for this tenant only: a workflow writes `uses: ops/tag_release` and `produces: [ops/release_tag]`. An alias is declared once, and it is never `daggry`, `project` or `catalog`. A reference to an effect that this section does not register is refused (`unresolved-reference`).
-
-## Where it lives
-
-The control plane holds the document, outside every runner and every workspace. A person changes it. No run, no step and no agent writes it.
+The control plane holds the document outside every runner and every repository. A person changes it. No run, no step and no agent writes it.
 
 ::: details Documents that Daggry refuses
 | Input | Refusal | Refused by |
 |---|---|---|
 | No `format` key, or `format: daggry/tenant@2` | Missing `format`, or a version Daggry does not know. | Schema |
-| A group that names a person `people` lacks | An unknown person. | Loader |
-| A person with no identity: `carl: {}` | A person needs an identity on at least one channel. | Schema |
+| A group member written as `anna` | A member is `github:<login>`. | Schema |
+| A group with `github:carl`, an account GitHub does not have | `unknown-login`. | Loader, when the document is saved |
+| `exclude: [example/sandbx]`, not a repository of the installation | `unknown-repository`. | Loader, when saved |
+| An entry in `projects` for a repository that the installation lacks | `unknown-repository`. | Loader, when saved |
+| A repository in both `exclude` and `projects` | A repository is excluded or has an entry. | Loader, when saved |
+| `start: [owners]` with no group `owners` | An unknown group. | Loader, when saved |
+| `start: []` | `start` lists at least one group. Leave it out for everyone who can write. | Schema |
+| `default_group: owners` with no group `owners` | An unknown group. | Loader, when saved |
+| `effect_needs_group_of: [owners]` with no group `owners` | An unknown group. | Loader, when saved |
+| `image: gpu` with no `images.gpu` | An unknown image. | Loader, when saved |
+| A specialist with `engine: fast` and no `engines.fast` | An unknown engine. | Loader, when a run starts |
+| A person validator with `group: owners` and no group `owners` | An unknown group. | Loader, when a run starts |
+| `require_approval: [plan]` or `model_workflows: {}`, and no `default_group` | A forced approval and a model's workflow need a group to ask. | Schema |
+| A workflow that lists `daggry/human`, and no `default_group` | The run is refused when it starts. | Loader |
 | `limits` with `remind: 172800` and `wait: 86400` | A `wait` at or below `remind`. The run would stop before anyone was reminded. | Loader |
-| `extensions.effects` or `catalogs` with the key `daggry`, `project` or `catalog` | A reserved origin. | Schema |
-| An alias in both `catalogs` and `extensions.effects` | An alias is declared once. The document is refused when it is saved. | Loader |
-| An effect with no `repeatable` | A registered effect declares all five keys. | Schema |
-| Top-level `workflow_limits` with `change_needs_one_of: [project/core]` | The top level serves every workspace, so it never names `project/`. | Schema |
-| `runners.classes.offline.uses: agent_runner@1` | A reference has an origin and no version. Write `daggry/agent_runner`. | Schema |
-| An `agents.engines` entry with `credential: {value: ...}` | An unknown key. A credential is given by `ref` only. | Schema |
-| A project entry with `areas: ["src/**"]` | Not an area reference. The project config defines the paths. | Schema |
-| A trigger with `on: schedule` and no `objective` | A scheduled run needs an objective. | Schema |
-| A runner class with `uses: daggry/deterministic_runner` and `model_credential: true` | A key the module does not have. A deterministic runner never holds an engine's credential. | Schema |
-| A runner class with `module: agent-runner` | An unknown key, and no `uses`. | Schema |
-| `retries: 3` at the top level | An unknown key without a namespace. | Schema |
+| `catalogs` with the key `daggry`, `project` or `catalog` | A reserved origin. | Schema |
+| `triggers:` or `start:` at the top level | A repository setting belongs in `defaults`. | Schema |
+| An entry in `projects` with `groups`, `engines`, `limits` or `areas` | An entry has the nine settings and no other key. | Schema |
+| A trigger with `uses: daggry/schedule` and no `objective` | A scheduled run needs an objective. | Schema |
+| `channels: [slack]` | A channel is `github-issue` or `cli`. | Schema |
+| An `engines` entry with no `uses`, or with `credential: {value: ...}` | An engine names a module and the name of a secret. | Schema |
+| An `engines` entry with `uses: daggry/command` | A module that is not an engine (`wrong-sort`). | Loader, when saved |
+| A project command with `needs.network: open` where the repository permit is `none` | `network-not-permitted`. | Loader, when a run starts |
+| A catalog entry with `needs.network: open` where its catalog permit is `none`, whatever the repository permit | `network-not-permitted`. | Loader, when a run starts |
+| `retries: 3` at the top level | An unknown key. | Schema |
 :::
 
 ## Schema
 
-The tenant config has a published JSON Schema (draft 2020-12): [daggry-tenant-v1.json](/schemas/daggry-tenant-v1.json). A schema checks shape only. It does not check that a name exists, such as a person in a group, or that `wait` is above `remind`.
+The tenant config has a published JSON Schema (draft 2020-12): [daggry-tenant-v1.json](/schemas/daggry-tenant-v1.json). A schema checks shape only. It does not check that a login or a repository exists, that a name resolves, or that `wait` is above `remind`.
 
 ::: details Schema: tenant config
 ```json
@@ -500,69 +476,35 @@ The tenant config has a published JSON Schema (draft 2020-12): [daggry-tenant-v1
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "daggry/tenant@1",
   "title": "daggry/tenant@1: the tenant config",
-  "description": "What an organisation decides for its factory: the people, what starts a run, what each workspace is allowed, where a person must always approve, and every limit.",
+  "description": "What an organisation decides for its factory: who can say yes, what starts a run, what each repository can use, where a person must always approve, and every limit.",
   "type": "object",
   "required": [
     "format"
   ],
   "additionalProperties": false,
-  "patternProperties": {
-    "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-  },
   "properties": {
     "format": {
       "const": "daggry/tenant@1",
       "description": "Always daggry/tenant@1."
-    },
-    "people": {
-      "type": "object",
-      "additionalProperties": {
-        "$ref": "#/$defs/person"
-      },
-      "propertyNames": {
-        "$ref": "#/$defs/name"
-      },
-      "description": "The people, keyed by name."
     },
     "groups": {
       "type": "object",
       "additionalProperties": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/name"
+          "$ref": "#/$defs/identity"
         },
         "uniqueItems": true,
-        "description": "The members, by their names in people. Any one member can say yes."
+        "description": "The members, as github:<login>. Daggry stores the numeric id when the document is saved. Any one member can say yes."
       },
       "propertyNames": {
         "$ref": "#/$defs/name"
       },
-      "description": "Groups of people, keyed by group name."
+      "description": "Groups of people, keyed by group name. A group is the only way to give the right to say yes."
     },
-    "approval": {
-      "type": "object",
-      "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
-      "properties": {
-        "require": {
-          "type": "array",
-          "items": {
-            "enum": [
-              "plan",
-              "effect"
-            ]
-          },
-          "uniqueItems": true,
-          "description": "The points where a person is always asked: plan, effect or both. Absent: none."
-        },
-        "default_group": {
-          "$ref": "#/$defs/name",
-          "description": "The group of daggry/human, and so of every forced approval."
-        }
-      },
-      "description": "Where a person must always approve."
+    "default_group": {
+      "$ref": "#/$defs/name",
+      "description": "The group of daggry/human, and so of every forced approval. Required when any require_approval is not empty or any model_workflows appears."
     },
     "catalogs": {
       "type": "object",
@@ -573,9 +515,6 @@ The tenant config has a published JSON Schema (draft 2020-12): [daggry-tenant-v1
           "digest"
         ],
         "additionalProperties": false,
-        "patternProperties": {
-          "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-        },
         "properties": {
           "source": {
             "$ref": "#/$defs/text",
@@ -585,13 +524,12 @@ The tenant config has a published JSON Schema (draft 2020-12): [daggry-tenant-v1
             "$ref": "#/$defs/text",
             "description": "The digest the catalog is pinned at."
           },
-          "runners": {
-            "type": "array",
-            "items": {
-              "$ref": "#/$defs/name"
-            },
-            "uniqueItems": true,
-            "description": "The runner classes the catalog's commands and specialists can use."
+          "network": {
+            "enum": [
+              "none",
+              "open"
+            ],
+            "description": "The network the catalog's commands and specialists can ask for with needs.network. Absent: none."
           }
         },
         "description": "One catalog."
@@ -601,210 +539,80 @@ The tenant config has a published JSON Schema (draft 2020-12): [daggry-tenant-v1
       },
       "description": "The catalogs the tenant allows, keyed by alias. The alias is the origin of every entry of the catalog."
     },
-    "agents": {
+    "engines": {
       "type": "object",
-      "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
-      "properties": {
-        "engines": {
-          "type": "object",
-          "additionalProperties": {
-            "type": "object",
-            "required": [
-              "credential"
-            ],
-            "additionalProperties": false,
-            "patternProperties": {
-              "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-            },
-            "properties": {
-              "credential": {
-                "type": "object",
-                "required": [
-                  "ref"
-                ],
-                "additionalProperties": false,
-                "patternProperties": {
-                  "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-                },
-                "properties": {
-                  "ref": {
-                    "$ref": "#/$defs/text",
-                    "description": "The name of the stored secret. The document never holds its value."
-                  }
-                },
-                "description": "The credential the engine uses."
-              }
-            },
-            "description": "One engine."
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "uses",
+          "credential"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "uses": {
+            "type": "string",
+            "pattern": "^daggry/[a-z][a-z0-9_]*$",
+            "description": "The engine module, daggry/name. It runs the engine."
           },
-          "propertyNames": {
-            "$ref": "#/$defs/text"
-          },
-          "description": "The engines, keyed by engine name. A specialist and a model validator name one in engine."
-        }
+          "credential": {
+            "$ref": "#/$defs/text",
+            "description": "The name of the stored secret. The document never holds its value."
+          }
+        },
+        "description": "One engine: the module that runs it and the stored secret it uses."
       },
-      "description": "The engines that specialists and model validators run on."
+      "propertyNames": {
+        "$ref": "#/$defs/text"
+      },
+      "description": "The engines, keyed by the tenant's name for each. A specialist and a model validator name one in engine."
     },
-    "runners": {
+    "images": {
       "type": "object",
-      "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
-      "properties": {
-        "images": {
-          "type": "object",
-          "additionalProperties": {
-            "type": "object",
-            "required": [
-              "image"
-            ],
-            "additionalProperties": false,
-            "patternProperties": {
-              "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "image"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "image": {
+            "$ref": "#/$defs/text",
+            "description": "The image reference, by digest."
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/label"
             },
-            "properties": {
-              "image": {
-                "$ref": "#/$defs/text",
-                "description": "The image reference, by digest."
-              },
-              "tools": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/label"
-                },
-                "uniqueItems": true,
-                "description": "The tools the image holds, by the labels a project config uses."
-              },
-              "default": {
-                "type": "boolean",
-                "description": "True on at most one image: the one a workspace gets when its entry names none. Absent: false."
-              }
-            },
-            "description": "One runner image."
-          },
-          "propertyNames": {
-            "$ref": "#/$defs/text"
-          },
-          "description": "The runner images, keyed by image name."
+            "uniqueItems": true,
+            "description": "The tools the image holds, by the labels a project config uses in tools."
+          }
         },
-        "classes": {
-          "type": "object",
-          "additionalProperties": {
-            "$ref": "#/$defs/runnerClass"
-          },
-          "propertyNames": {
-            "$ref": "#/$defs/name"
-          },
-          "description": "The runner classes, keyed by class name. A command and a specialist name one in needs.runner."
-        }
+        "description": "One runner image."
       },
-      "description": "The images that run steps, and the isolation class of each sort of runner."
-    },
-    "orchestration": {
-      "type": "object",
-      "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
+      "propertyNames": {
+        "$ref": "#/$defs/text"
       },
-      "properties": {
-        "max_jobs": {
-          "type": "integer",
-          "minimum": 1,
-          "description": "The most jobs that run at one time."
-        },
-        "lease": {
-          "type": "integer",
-          "minimum": 1,
-          "description": "The length of a job lease, in seconds."
-        },
-        "attempts": {
-          "type": "object",
-          "additionalProperties": false,
-          "patternProperties": {
-            "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-          },
-          "properties": {
-            "max": {
-              "type": "integer",
-              "minimum": 1,
-              "description": "The most times one job is started, counting the retries after a crash."
-            }
-          },
-          "description": "How often a job is started."
-        },
-        "retry": {
-          "type": "object",
-          "additionalProperties": false,
-          "patternProperties": {
-            "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-          },
-          "properties": {
-            "backoff": {
-              "type": "integer",
-              "minimum": 0,
-              "description": "The wait before a retry of a job starts, in seconds."
-            }
-          },
-          "description": "How a job is retried after a crash."
-        },
-        "parking": {
-          "type": "object",
-          "additionalProperties": false,
-          "patternProperties": {
-            "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-          },
-          "properties": {
-            "timeout": {
-              "type": "integer",
-              "minimum": 1,
-              "description": "The longest a run stays parked before it fails, in seconds."
-            }
-          },
-          "description": "How long a run can be parked."
-        }
-      },
-      "description": "How jobs are given to runners."
+      "description": "The runner images, keyed by image name. The setting image names one."
     },
     "limits": {
       "type": "object",
       "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
       "properties": {
         "attempts": {
-          "type": "object",
-          "additionalProperties": false,
-          "patternProperties": {
-            "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-          },
-          "properties": {
-            "default": {
-              "type": "integer",
-              "minimum": 1,
-              "description": "The tries an agent step gets when it sets no attempts. Absent: 3."
-            },
-            "max": {
-              "type": "integer",
-              "minimum": 1,
-              "description": "The most a step's attempts can be."
-            }
-          },
-          "description": "The tries of an agent step."
+          "type": "integer",
+          "minimum": 1,
+          "description": "The most tries a step can have. A step can lower it with its own attempts. Absent: 10."
         },
         "stuck_grants": {
           "type": "integer",
           "minimum": 0,
-          "description": "The most times a person can grant a stuck step one more allowance."
+          "description": "The most times a person can grant a stuck step one more allowance. Absent: 3."
         },
         "turns": {
           "type": "integer",
           "minimum": 1,
-          "description": "The most replies by an agent in the thread with no new version."
+          "description": "The most replies by an agent in the thread with no new version. A person validator can lower it. Absent: 10."
         },
         "remind": {
           "type": "integer",
@@ -814,416 +622,58 @@ The tenant config has a published JSON Schema (draft 2020-12): [daggry-tenant-v1
         "wait": {
           "type": "integer",
           "minimum": 1,
-          "description": "How long a run waits for a person before the run stops, in seconds. Absent: 1209600."
+          "description": "How long a run waits for a person before the run stops, in seconds. A person validator can lower it. Absent: 1209600."
         },
-        "step": {
-          "type": "object",
-          "additionalProperties": false,
-          "patternProperties": {
-            "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-          },
-          "properties": {
-            "timeout": {
-              "type": "integer",
-              "minimum": 1,
-              "description": "The longest one try of a step can run, in seconds."
-            },
-            "max_spend": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "description": "The most one try of a step can spend."
-            }
-          },
-          "description": "The limits of one try of a step."
+        "timeout": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The longest one try of a step can run, in seconds. A command or a specialist can lower it. Absent: 3600."
         },
-        "run": {
-          "type": "object",
-          "additionalProperties": false,
-          "patternProperties": {
-            "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-          },
-          "properties": {
-            "max_spend": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "description": "The most one run can spend."
-            }
-          },
-          "description": "The limits of one run."
+        "max_spend": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "The most one try of a step can spend. A specialist can lower it. Absent: no limit."
+        },
+        "run_max_spend": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "The most one run can spend. Absent: no limit."
         },
         "body_bytes": {
           "type": "integer",
           "minimum": 1,
-          "description": "The largest body a step can hand in, in bytes."
+          "description": "The largest body a step can hand in, in bytes. Absent: 1048576."
+        },
+        "max_jobs": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The most jobs that run at one time. Absent: the installation's value."
         }
       },
       "description": "The number for everything that repeats. A lower place can lower a number and never raise it."
     },
-    "conversation": {
-      "type": "object",
-      "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
+    "exclude": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/repository"
       },
-      "properties": {
-        "allowed": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/channel"
-          },
-          "minItems": 1,
-          "uniqueItems": true,
-          "description": "The channels the tenant allows. The first is the default place of record."
-        }
-      },
-      "description": "Where the thread of a run can happen."
+      "minItems": 1,
+      "uniqueItems": true,
+      "description": "Repositories of the installation that are not projects, as owner/name, whatever files they hold. A repository that is also in projects refuses the document."
     },
-    "workflow_limits": {
-      "type": "object",
-      "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
-      "properties": {
-        "author_approval": {
-          "enum": [
-            "required",
-            "waived"
-          ],
-          "description": "required: a run waits until a person says yes to the workflow. waived: it does not wait. Absent: required."
-        },
-        "change_needs_one_of": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/sharedReference"
-          },
-          "uniqueItems": true,
-          "description": "Validators. Every step that produces daggry/change lists at least one of them in approvals."
-        },
-        "effect_needs_group_of": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/name"
-          },
-          "uniqueItems": true,
-          "description": "Groups. Every effect step lists a person validator of one of them, or daggry/human when the default group is one of them."
-        },
-        "allowed": {
-          "type": "object",
-          "additionalProperties": false,
-          "patternProperties": {
-            "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-          },
-          "properties": {
-            "specialists": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/sharedReference"
-              },
-              "uniqueItems": true,
-              "description": "The specialists the workflow can name. An empty list allows none."
-            },
-            "commands": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/sharedReference"
-              },
-              "uniqueItems": true,
-              "description": "The commands the workflow can name. An empty list allows none."
-            },
-            "effects": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/sharedReference"
-              },
-              "uniqueItems": true,
-              "description": "The effects the workflow can name. An empty list allows none."
-            }
-          },
-          "description": "What the workflow can name."
-        },
-        "max_steps": {
-          "type": "integer",
-          "minimum": 1,
-          "description": "The most steps the workflow can hold."
-        },
-        "max_total_attempts": {
-          "type": "integer",
-          "minimum": 1,
-          "description": "The most attempts the steps of the workflow can have, added together."
-        }
-      },
-      "description": "Limits on a workflow that a model writes, for every workspace. It takes group names and references that are not the project's."
-    },
-    "extensions": {
-      "type": "object",
-      "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
-      "properties": {
-        "output_readers": {
-          "type": "object",
-          "additionalProperties": {
-            "type": "object",
-            "required": [
-              "version"
-            ],
-            "additionalProperties": false,
-            "patternProperties": {
-              "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-            },
-            "properties": {
-              "version": {
-                "type": [
-                  "string",
-                  "integer"
-                ],
-                "minLength": 1,
-                "minimum": 1,
-                "description": "The version of the reader: a whole number or a string."
-              }
-            },
-            "description": "One output reader."
-          },
-          "propertyNames": {
-            "$ref": "#/$defs/outputFormat"
-          },
-          "description": "Readers of more output formats, keyed by format name. A command validator names one in output."
-        },
-        "effects": {
-          "type": "object",
-          "additionalProperties": {
-            "type": "object",
-            "minProperties": 1,
-            "additionalProperties": {
-              "$ref": "#/$defs/effect"
-            },
-            "propertyNames": {
-              "$ref": "#/$defs/name"
-            },
-            "description": "The effects of one alias, keyed by name."
-          },
-          "propertyNames": {
-            "$ref": "#/$defs/alias"
-          },
-          "description": "Effects the tenant registers, keyed by alias and then by name. A step names one in uses as alias/name."
-        }
-      },
-      "description": "What the tenant adds to what Daggry ships."
+    "defaults": {
+      "$ref": "#/$defs/repositorySettings",
+      "description": "The repository settings that hold for every repository. An entry in projects has the same keys and replaces a value of defaults, whole. Nothing merges."
     },
     "projects": {
       "type": "object",
       "additionalProperties": {
-        "type": "object",
-        "additionalProperties": false,
-        "patternProperties": {
-          "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-        },
-        "properties": {
-          "start": {
-            "type": "array",
-            "items": {
-              "$ref": "#/$defs/name"
-            },
-            "uniqueItems": true,
-            "description": "The groups whose members can start a run."
-          },
-          "workflows": {
-            "type": "object",
-            "additionalProperties": false,
-            "patternProperties": {
-              "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-            },
-            "properties": {
-              "allowed": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/reference"
-                },
-                "uniqueItems": true,
-                "description": "The workflows, as references: project/name for a file of the workspace, an alias for an entry of a catalog."
-              }
-            },
-            "description": "The workflows that can run on the workspace."
-          },
-          "areas": {
-            "type": "array",
-            "items": {
-              "$ref": "#/$defs/areaReference"
-            },
-            "minItems": 1,
-            "uniqueItems": true,
-            "description": "Areas of the project config, as project/name. A run can write only paths inside them. Absent: the tenant does not narrow what a run can write."
-          },
-          "groups": {
-            "type": "object",
-            "additionalProperties": false,
-            "patternProperties": {
-              "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-            },
-            "properties": {
-              "allowed": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/name"
-                },
-                "uniqueItems": true,
-                "description": "The groups. Absent: any group."
-              }
-            },
-            "description": "The groups the project's person validators can name."
-          },
-          "approval": {
-            "type": "object",
-            "additionalProperties": false,
-            "patternProperties": {
-              "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-            },
-            "properties": {
-              "require": {
-                "type": "array",
-                "items": {
-                  "enum": [
-                    "plan",
-                    "effect"
-                  ]
-                },
-                "uniqueItems": true,
-                "description": "The points where a person is always asked: plan, effect or both. Absent: none."
-              }
-            },
-            "description": "Forced approvals for the workspace. It adds to the tenant's and never removes one."
-          },
-          "agents": {
-            "type": "object",
-            "additionalProperties": false,
-            "patternProperties": {
-              "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-            },
-            "properties": {
-              "engines": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/text"
-                },
-                "uniqueItems": true,
-                "description": "The engines, by their names in agents.engines. Absent: all of them."
-              }
-            },
-            "description": "The engines that can work on the workspace."
-          },
-          "image": {
-            "$ref": "#/$defs/text",
-            "description": "The runner image, by its name in runners.images. Absent: the default image."
-          },
-          "trust_project": {
-            "type": "boolean",
-            "default": true,
-            "description": "False: the project's own validators do not count as evidence, except its person validators. A named list counts when all its members do. Absent: true."
-          },
-          "workflow_limits": {
-            "type": "object",
-            "additionalProperties": false,
-            "patternProperties": {
-              "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-            },
-            "properties": {
-              "author_approval": {
-                "enum": [
-                  "required",
-                  "waived"
-                ],
-                "description": "required: a run waits until a person says yes to the workflow. waived: it does not wait. Absent: required."
-              },
-              "change_needs_one_of": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/reference"
-                },
-                "uniqueItems": true,
-                "description": "Validators. Every step that produces daggry/change lists at least one of them in approvals."
-              },
-              "effect_needs_group_of": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/name"
-                },
-                "uniqueItems": true,
-                "description": "Groups. Every effect step lists a person validator of one of them, or daggry/human when the default group is one of them."
-              },
-              "freeze_required": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/areaReference"
-                },
-                "uniqueItems": true,
-                "description": "Areas, as project/name. A step whose change touches one of them lists it in freeze."
-              },
-              "allowed": {
-                "type": "object",
-                "additionalProperties": false,
-                "patternProperties": {
-                  "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-                },
-                "properties": {
-                  "specialists": {
-                    "type": "array",
-                    "items": {
-                      "$ref": "#/$defs/reference"
-                    },
-                    "uniqueItems": true,
-                    "description": "The specialists the workflow can name. An empty list allows none."
-                  },
-                  "commands": {
-                    "type": "array",
-                    "items": {
-                      "$ref": "#/$defs/reference"
-                    },
-                    "uniqueItems": true,
-                    "description": "The commands the workflow can name. An empty list allows none."
-                  },
-                  "effects": {
-                    "type": "array",
-                    "items": {
-                      "$ref": "#/$defs/sharedReference"
-                    },
-                    "uniqueItems": true,
-                    "description": "The effects the workflow can name. An empty list allows none."
-                  }
-                },
-                "description": "What the workflow can name."
-              },
-              "max_steps": {
-                "type": "integer",
-                "minimum": 1,
-                "description": "The most steps the workflow can hold."
-              },
-              "max_total_attempts": {
-                "type": "integer",
-                "minimum": 1,
-                "description": "The most attempts the steps of the workflow can have, added together."
-              }
-            },
-            "description": "Limits on a workflow that a model writes for this workspace."
-          },
-          "triggers": {
-            "type": "object",
-            "additionalProperties": {
-              "$ref": "#/$defs/trigger"
-            },
-            "propertyNames": {
-              "$ref": "#/$defs/name"
-            },
-            "description": "What starts a run on the workspace, keyed by trigger name."
-          }
-        },
-        "description": "One workspace."
+        "$ref": "#/$defs/repositorySettings"
       },
       "propertyNames": {
-        "$ref": "#/$defs/text"
+        "$ref": "#/$defs/repository"
       },
-      "description": "The workspaces the factory serves, keyed by workspace id."
+      "description": "Entries that change settings for one repository, keyed by owner/name. A repository with no entry uses defaults. An entry has the same keys as defaults."
     }
   },
   "$defs": {
@@ -1236,11 +686,6 @@ The tenant config has a published JSON Schema (draft 2020-12): [daggry-tenant-v1
       "type": "string",
       "pattern": "^[a-z][a-z0-9_]*/[a-z][a-z0-9_]*$",
       "description": "A reference, origin/name. The origin is daggry, project or an alias of the tenant config."
-    },
-    "sharedReference": {
-      "type": "string",
-      "pattern": "^(?!(project|catalog)/)[a-z][a-z0-9_]*/[a-z][a-z0-9_]*$",
-      "description": "A reference that is not the project's: daggry or an alias."
     },
     "areaReference": {
       "type": "string",
@@ -1262,7 +707,7 @@ The tenant config has a published JSON Schema (draft 2020-12): [daggry-tenant-v1
           }
         }
       ],
-      "description": "An alias: a name that is not daggry, project or catalog. It is the origin of the entries of a catalog, or of the effects the tenant registers."
+      "description": "An alias: a name that is not daggry, project or catalog. It is the origin of the entries of a catalog."
     },
     "text": {
       "type": "string",
@@ -1275,270 +720,387 @@ The tenant config has a published JSON Schema (draft 2020-12): [daggry-tenant-v1
       "description": "A label: letters, digits, ., _ and -, such as node-22."
     },
     "channel": {
+      "enum": [
+        "github-issue",
+        "cli"
+      ],
+      "description": "A channel: github-issue or cli."
+    },
+    "identity": {
       "type": "string",
-      "pattern": "^[a-z][a-z0-9-]*$",
-      "description": "A channel, such as github-issue or cli."
+      "pattern": "^github:[A-Za-z0-9][A-Za-z0-9-]{0,38}$",
+      "description": "A person: github:<login>. A forge is named before the colon."
     },
-    "outputFormat": {
+    "repository": {
       "type": "string",
-      "pattern": "^[a-z][a-z0-9_-]*$",
-      "description": "The name of an output format: exit-code, document, or a tool format such as junit."
+      "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$",
+      "description": "A repository, owner/name."
     },
-    "sharedKind": {
-      "allOf": [
-        {
-          "$ref": "#/$defs/sharedReference"
-        },
-        {
-          "not": {
-            "pattern": "^daggry/(input|measurement|verdict|approval|observation|run_lock)$"
-          }
-        }
-      ],
-      "description": "A kind that a step can consume or produce, and that is not the project's."
-    },
-    "person": {
+    "modelWorkflows": {
       "type": "object",
-      "additionalProperties": {
-        "oneOf": [
-          {
-            "type": "string",
-            "minLength": 1
-          },
-          {
-            "type": "integer",
-            "minimum": 1
-          }
-        ]
-      },
-      "propertyNames": {
-        "$ref": "#/$defs/name"
-      },
-      "minProperties": 1,
-      "description": "One person: their identity on each channel, keyed by the first segment of the channel's name, such as github or cli. At least one."
-    },
-    "runnerClass": {
-      "oneOf": [
-        {
-          "$ref": "#/$defs/agentRunner"
-        },
-        {
-          "$ref": "#/$defs/deterministicRunner"
-        }
-      ],
-      "description": "One runner class: uses names its module, and the other keys are that module's."
-    },
-    "agentRunner": {
-      "type": "object",
-      "required": [
-        "uses",
-        "network"
-      ],
       "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
       "properties": {
-        "uses": {
-          "const": "daggry/agent_runner"
-        },
-        "network": {
+        "author_approval": {
           "enum": [
-            "none",
-            "open"
+            "required",
+            "waived"
           ],
-          "description": "none: a runner of the class has no network. open: it can reach the network."
+          "description": "required: a run waits until a person says yes to the workflow. waived: it does not wait. Absent: required."
         },
-        "model_credential": {
-          "type": "boolean",
-          "description": "Whether a runner of the class holds an engine's credential. Absent: it uses the credential of its engine in agents.engines."
-        }
-      },
-      "description": "A class of runners for agent steps."
-    },
-    "deterministicRunner": {
-      "type": "object",
-      "required": [
-        "uses",
-        "network"
-      ],
-      "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
-      "properties": {
-        "uses": {
-          "const": "daggry/deterministic_runner"
-        },
-        "network": {
-          "enum": [
-            "none",
-            "open"
-          ],
-          "description": "none: a runner of the class has no network. open: it can reach the network."
-        }
-      },
-      "description": "A class of runners for commands and validators. It never holds an engine's credential."
-    },
-    "effect": {
-      "type": "object",
-      "required": [
-        "module",
-        "requires",
-        "subject",
-        "delivers",
-        "repeatable"
-      ],
-      "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
-      "properties": {
-        "module": {
-          "$ref": "#/$defs/text",
-          "description": "The code that delivers the effect. It runs in the control plane."
-        },
-        "requires": {
+        "change_needs_one_of": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/sharedKind"
+            "$ref": "#/$defs/reference"
+          },
+          "uniqueItems": true,
+          "description": "Validators. Every step that produces daggry/change lists at least one of them in approvals."
+        },
+        "effect_needs_group_of": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/name"
+          },
+          "uniqueItems": true,
+          "description": "Groups. Every effect step lists a person validator of one of them, or daggry/human when the default group is one of them."
+        },
+        "freeze_required": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/areaReference"
+          },
+          "uniqueItems": true,
+          "description": "Areas, as project/name. A step whose change touches one of them lists it in freeze."
+        },
+        "specialists": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/reference"
+          },
+          "uniqueItems": true,
+          "description": "The specialists the workflow can name. An empty list allows none."
+        },
+        "commands": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/reference"
+          },
+          "uniqueItems": true,
+          "description": "The commands the workflow can name. An empty list allows none."
+        },
+        "effects": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "daggry/open_pull_request",
+              "daggry/merge_pull_request"
+            ]
+          },
+          "uniqueItems": true,
+          "description": "The effects the workflow can name. An empty list allows none."
+        },
+        "max_steps": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The most steps the workflow can hold."
+        },
+        "max_total_attempts": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The most attempts the steps of the workflow can have, added together."
+        }
+      },
+      "description": "Limits on a workflow that a model writes. Absent: such a workflow is refused. It takes group names and references, project/ included."
+    },
+    "repositorySettings": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "triggers": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/trigger"
+          },
+          "propertyNames": {
+            "$ref": "#/$defs/name"
+          },
+          "description": "What starts a run, keyed by trigger name. An empty map: nothing starts a run."
+        },
+        "start": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/name"
+          },
+          "uniqueItems": true,
+          "description": "The groups whose members can start a run, and who must still be able to write to the repository. At least one group. Absent: everyone who can write to it.",
+          "minItems": 1
+        },
+        "workflows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/reference"
+          },
+          "uniqueItems": true,
+          "description": "More workflows that can run, as references: project/name for a file of the repository, an alias/name for an entry of a catalog. The workflows of the triggers are allowed already."
+        },
+        "require_approval": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "plan",
+              "effect"
+            ]
+          },
+          "uniqueItems": true,
+          "description": "The points where a person is always asked: plan, effect or both. An empty list: none. A value replaces the one in defaults."
+        },
+        "channels": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/channel"
           },
           "minItems": 1,
           "uniqueItems": true,
-          "description": "The kinds a step that uses the effect must consume."
+          "description": "The channels of a run's thread. The first is the place of record. Absent: github-issue, cli."
         },
-        "subject": {
-          "$ref": "#/$defs/sharedKind",
-          "description": "The one consumed kind that the step's validators decide on."
+        "network": {
+          "enum": [
+            "none",
+            "open"
+          ],
+          "description": "The network that commands and specialists can ask for with needs.network. Absent: none."
         },
-        "delivers": {
-          "$ref": "#/$defs/name",
-          "description": "The fact kind the effect delivers, as a name under the same alias. The step's produces is exactly this kind, written ops/name."
+        "image": {
+          "$ref": "#/$defs/text",
+          "description": "The runner image, by its name in images. Absent: the installation's runner image."
         },
-        "repeatable": {
+        "trust_project": {
           "type": "boolean",
-          "description": "False: after the effect has delivered, nothing can amend its subject in the run."
+          "description": "false: the project's own validators do not count as evidence, except its person validators. A named list counts when all its members do. Absent: true."
+        },
+        "model_workflows": {
+          "$ref": "#/$defs/modelWorkflows"
         }
       },
-      "description": "One registered effect: what a step that uses it must hold."
+      "description": "The nine repository settings. In defaults they hold for every repository; in a projects entry they hold for one and replace the value of defaults, whole."
     },
     "trigger": {
-      "type": "object",
-      "required": [
-        "on",
-        "workflow"
-      ],
-      "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
-      "properties": {
-        "on": {
-          "enum": [
-            "issue-labeled",
-            "issue-typed",
-            "pull-request-opened",
-            "schedule"
-          ],
-          "description": "What starts the run."
-        },
-        "label": {
-          "$ref": "#/$defs/text",
-          "description": "With issue-labeled: the label."
-        },
-        "issue_type": {
-          "$ref": "#/$defs/text",
-          "description": "With issue-typed: the issue type."
-        },
-        "cron": {
-          "$ref": "#/$defs/text",
-          "description": "With schedule: when to run, as a five-field cron expression in UTC."
-        },
-        "objective": {
-          "$ref": "#/$defs/text",
-          "description": "The standing objective of every run the trigger starts. Required with schedule. With an issue or a pull request, it comes before their text."
-        },
-        "workflow": {
-          "$ref": "#/$defs/reference",
-          "description": "The workflow that runs, as a reference: one of the workspace's workflows.allowed."
-        },
-        "conversation": {
+      "oneOf": [
+        {
           "type": "object",
+          "required": [
+            "uses",
+            "label",
+            "workflow"
+          ],
           "additionalProperties": false,
-          "patternProperties": {
-            "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-          },
           "properties": {
-            "via": {
+            "uses": {
+              "const": "daggry/issue_labeled"
+            },
+            "label": {
+              "$ref": "#/$defs/text",
+              "description": "The label."
+            },
+            "objective": {
+              "$ref": "#/$defs/text",
+              "description": "The standing objective of every run the trigger starts. With an issue or a pull request, it comes before their text."
+            },
+            "workflow": {
+              "$ref": "#/$defs/reference",
+              "description": "The workflow that runs, as a reference. It is allowed on the repository without a listing in workflows. A repository that lacks it ignores the trigger."
+            },
+            "channels": {
               "type": "array",
               "items": {
                 "$ref": "#/$defs/channel"
               },
               "minItems": 1,
               "uniqueItems": true,
-              "description": "The channels, from the tenant's conversation.allowed."
+              "description": "The channels of the runs the trigger starts, in place of the channels setting."
             }
           },
-          "description": "The channels of the runs the trigger starts, in place of the project's."
-        }
-      },
-      "allOf": [
-        {
-          "if": {
-            "required": [
-              "on"
-            ],
-            "properties": {
-              "on": {
-                "const": "issue-labeled"
-              }
-            }
-          },
-          "then": {
-            "required": [
-              "label"
-            ]
-          }
+          "description": "A trigger: an issue gets a label."
         },
         {
-          "if": {
-            "required": [
-              "on"
-            ],
-            "properties": {
-              "on": {
-                "const": "issue-typed"
-              }
+          "type": "object",
+          "required": [
+            "uses",
+            "issue_type",
+            "workflow"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "uses": {
+              "const": "daggry/issue_typed"
+            },
+            "issue_type": {
+              "$ref": "#/$defs/text",
+              "description": "The issue type."
+            },
+            "objective": {
+              "$ref": "#/$defs/text",
+              "description": "The standing objective of every run the trigger starts. With an issue or a pull request, it comes before their text."
+            },
+            "workflow": {
+              "$ref": "#/$defs/reference",
+              "description": "The workflow that runs, as a reference. It is allowed on the repository without a listing in workflows. A repository that lacks it ignores the trigger."
+            },
+            "channels": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/channel"
+              },
+              "minItems": 1,
+              "uniqueItems": true,
+              "description": "The channels of the runs the trigger starts, in place of the channels setting."
             }
           },
-          "then": {
-            "required": [
-              "issue_type"
-            ]
-          }
+          "description": "A trigger: an issue gets a type."
         },
         {
-          "if": {
-            "required": [
-              "on"
-            ],
-            "properties": {
-              "on": {
-                "const": "schedule"
-              }
+          "type": "object",
+          "required": [
+            "uses",
+            "workflow"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "uses": {
+              "const": "daggry/pull_request_opened"
+            },
+            "objective": {
+              "$ref": "#/$defs/text",
+              "description": "The standing objective of every run the trigger starts. With an issue or a pull request, it comes before their text."
+            },
+            "workflow": {
+              "$ref": "#/$defs/reference",
+              "description": "The workflow that runs, as a reference. It is allowed on the repository without a listing in workflows. A repository that lacks it ignores the trigger."
+            },
+            "channels": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/channel"
+              },
+              "minItems": 1,
+              "uniqueItems": true,
+              "description": "The channels of the runs the trigger starts, in place of the channels setting."
             }
           },
-          "then": {
-            "required": [
-              "cron",
-              "objective"
-            ]
-          }
+          "description": "A trigger: a pull request is opened."
+        },
+        {
+          "type": "object",
+          "required": [
+            "uses",
+            "cron",
+            "objective",
+            "workflow"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "uses": {
+              "const": "daggry/schedule"
+            },
+            "cron": {
+              "$ref": "#/$defs/text",
+              "description": "When to run, as a five-field cron expression in UTC."
+            },
+            "objective": {
+              "$ref": "#/$defs/text",
+              "description": "The standing objective of every run the trigger starts."
+            },
+            "workflow": {
+              "$ref": "#/$defs/reference",
+              "description": "The workflow that runs, as a reference. It is allowed on the repository without a listing in workflows. A repository that lacks it ignores the trigger."
+            },
+            "channels": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/channel"
+              },
+              "minItems": 1,
+              "uniqueItems": true,
+              "description": "The channels of the runs the trigger starts, in place of the channels setting."
+            }
+          },
+          "description": "A trigger: a schedule. It has no person, so start does not apply."
         }
       ],
-      "description": "One trigger."
+      "description": "One trigger: uses names its module, and the other keys are that module's."
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "anyOf": [
+          {
+            "required": [
+              "defaults"
+            ],
+            "properties": {
+              "defaults": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "require_approval"
+                    ],
+                    "properties": {
+                      "require_approval": {
+                        "minItems": 1
+                      }
+                    }
+                  },
+                  {
+                    "required": [
+                      "model_workflows"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "required": [
+              "projects"
+            ],
+            "properties": {
+              "projects": {
+                "type": "object",
+                "not": {
+                  "additionalProperties": {
+                    "not": {
+                      "anyOf": [
+                        {
+                          "required": [
+                            "require_approval"
+                          ],
+                          "properties": {
+                            "require_approval": {
+                              "minItems": 1
+                            }
+                          }
+                        },
+                        {
+                          "required": [
+                            "model_workflows"
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "then": {
+        "required": [
+          "default_group"
+        ]
+      }
+    }
+  ]
 }
 ```
 :::

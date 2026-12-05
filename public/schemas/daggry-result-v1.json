@@ -2,16 +2,13 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "daggry/result@1",
   "title": "daggry/result@1: the result document a validator writes",
-  "description": "What a command validator with output document writes: an outcome, and the findings and metrics behind it.",
+  "description": "What a command validator with report document writes: an outcome, and the findings and metrics behind it.",
   "type": "object",
   "required": [
     "format",
     "outcome"
   ],
   "additionalProperties": false,
-  "patternProperties": {
-    "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-  },
   "properties": {
     "format": {
       "const": "daggry/result@1",
@@ -61,9 +58,6 @@
         "message"
       ],
       "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
       "properties": {
         "id": {
           "type": "string",

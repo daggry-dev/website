@@ -9,9 +9,6 @@
     "workflow"
   ],
   "additionalProperties": false,
-  "patternProperties": {
-    "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-  },
   "properties": {
     "format": {
       "const": "daggry/workflow@1",
@@ -27,9 +24,6 @@
         "steps"
       ],
       "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
       "properties": {
         "name": {
           "type": "string",
@@ -82,11 +76,6 @@
       "type": "string",
       "pattern": "^[a-z][a-z0-9_]*/[a-z][a-z0-9_]*$",
       "description": "A reference, origin/name. The origin is daggry, project or an alias of the tenant config."
-    },
-    "sharedReference": {
-      "type": "string",
-      "pattern": "^(?!(project|catalog)/)[a-z][a-z0-9_]*/[a-z][a-z0-9_]*$",
-      "description": "A reference that is not the project's: daggry or an alias."
     },
     "areaReference": {
       "type": "string",
@@ -152,13 +141,10 @@
         "produces"
       ],
       "additionalProperties": false,
-      "patternProperties": {
-        "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$": true
-      },
       "properties": {
         "uses": {
-          "$ref": "#/$defs/sharedReference",
-          "description": "The module that does the step: daggry/agent, daggry/command, an effect of Daggry such as daggry/open_pull_request, or an effect of the tenant such as ops/tag_release."
+          "$ref": "#/$defs/module",
+          "description": "The module that does the step: daggry/agent, daggry/command, or an effect of Daggry such as daggry/open_pull_request."
         },
         "lead": {
           "$ref": "#/$defs/reference",
@@ -205,7 +191,7 @@
         "attempts": {
           "type": "integer",
           "minimum": 1,
-          "description": "With daggry/agent: the most tries the step gets, counting the first. Absent: the tenant's limits.attempts.default."
+          "description": "With daggry/agent: the most tries the step gets, counting the first. Absent: the tenant's limits.attempts."
         }
       },
       "allOf": [
@@ -259,7 +245,7 @@
               "uses": {
                 "allOf": [
                   {
-                    "$ref": "#/$defs/sharedReference"
+                    "$ref": "#/$defs/module"
                   },
                   {
                     "not": {
@@ -287,6 +273,11 @@
         }
       ],
       "description": "One step. The keys consumes, produces and approvals belong to every step. The others belong to the module in uses."
+    },
+    "module": {
+      "type": "string",
+      "pattern": "^daggry/[a-z][a-z0-9_]*$",
+      "description": "A module of Daggry: daggry/name."
     }
   }
 }

@@ -47,16 +47,16 @@ A limit with `else` that does not hold seals a `fail` verdict, and the person th
 
 ## Forced approvals
 
-A tenant can require a person at fixed points of every workflow, whatever the workflow lists. This is the tenant's last word: no workflow, project or limit entry can remove it.
+A tenant can require a person at fixed points of every workflow, whatever the workflow lists. This is the tenant's last word: no workflow and no project config can remove it.
 
 ```yaml
 # the tenant config (excerpt)
-approval:
-  require: [plan]
-  default_group: maintainers
+default_group: maintainers
+defaults:
+  require_approval: [plan]
 ```
 
-| In `require` | Applies to | The person decides on |
+| In `require_approval` | Applies to | The person decides on |
 |---|---|---|
 | `plan` | Every step that produces `daggry/plan`, or a kind that extends it. | The plan. |
 | `effect` | Every effect step. | The change the effect delivers from. |
@@ -65,11 +65,11 @@ A forced approval never refuses a workflow. Where a point applies, and the step 
 
 - **Named lists are expanded first.** A person validator inside a list counts as listed.
 - **A person that is named only in an `else` does not count.** The limit asks that person only when it does not hold.
-- **The kind must match.** With `require: [plan]`, a person validator whose `subjects` name only `daggry/spec` does not meet the point. Where the step already lists one that decides on the kind, nothing is added.
+- **The kind must match.** With `require_approval: [plan]`, a person validator whose `subjects` name only `daggry/spec` does not meet the point. Where the step already lists one that decides on the kind, nothing is added.
 
-In the example, `require: [plan]` leaves `fix_docs` with no person, because that workflow makes no plan. With `require: [plan, effect]`, the loader adds `daggry/human` to `open` and to `publish`. For the whole workflow, see [Send the team on a mission](/guide/how-to/autonomy).
+In the example, `require_approval: [plan]` leaves `fix_docs` with no person, because that workflow makes no plan. With `require_approval: [plan, effect]`, the loader adds `daggry/human` to `open` and to `publish`. For the whole workflow, see [Send the team on a mission](/guide/how-to/autonomy).
 
-A project entry of the tenant config can add points for one workspace, in `projects.<workspace>.approval.require`. It can only add. See [approval](/reference/tenant-config#approval).
+A project entry of the tenant config can set `require_approval` for one repository. The entry's list replaces the one in `defaults`. See [defaults](/reference/tenant-config#defaults).
 
 ## Next steps
 

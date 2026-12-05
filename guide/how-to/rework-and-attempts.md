@@ -55,7 +55,7 @@ After the merge the change is closed: a reply is input, and a change of mind nee
 attempts: 5
 ```
 
-Leave it out to get your tenant's default. Where the tenant sets none, the default is 3. Your tenant also sets the highest value you can ask for, and a file that asks for more is refused.
+Leave it out to get the tenant's `limits.attempts`. Where the tenant sets none, that is 10. It is also the highest value you can ask for: a file that asks for more is refused.
 
 Decide what happens at the limit before the run, because it is what stops an agent that is not getting there. What happens depends on one thing: whether a person is listed in the step's `approvals`.
 

@@ -52,7 +52,7 @@ workflow:
       attempts: 5
 ```
 
-**Needs in the project config:** the specialists `editor` and `technical_writer`, the person validator `document_owner`, the list `core` with `verification.canonical`, and the catalog validator `org/house_style`.
+**Needs in the project config:** the specialists `editor` and `technical_writer`, the person validator `document_owner`, the list `core` and the key `canonical`, and the catalog validator `org/house_style`.
 
 The plan turns the rules into criteria, and the document owner approves it. `revise` then works until the validators pass and every criterion is covered. Only then is the document owner asked: a person, not code, decides whether the document says the right thing, and approves the exact change that the validators measured.
 
@@ -133,7 +133,7 @@ workflow:
       produces: [daggry/pull_request]
 ```
 
-**Needs in the project config:** the specialists `researcher` and `technical_writer`, the kind `sources`, the validators `sources_resolve` (with `subjects: [project/sources]`) and `every_claim_cited` (with `reads: [project/sources]`), the person validator `report_editor`, and the list `core` with `verification.canonical`.
+**Needs in the project config:** the specialists `researcher` and `technical_writer`, the kind `sources`, the validators `sources_resolve` (with `subjects: [project/sources]`) and `every_claim_cited` (with `reads: [project/sources]`), the person validator `report_editor`, and the list `core` and the key `canonical`.
 
 `sources` is a kind this project defines. The researcher hands the list of sources in, and Daggry seals it in the trail. `subjects: [project/sources]` means that `sources_resolve` decides on the sources, not on a change. `reads: [project/sources]` gives `every_claim_cited` the sealed list while it measures the report.
 
@@ -208,13 +208,13 @@ workflow:
       produces: [daggry/pull_request]
 ```
 
-**Needs in the project config:** the command `list_config_files`, the kinds `file_list` and `migration_plan` (with `extends: daggry/plan`), the specialists `software_architect` and `developer`, the validator `parses_v2`, the person validator `maintainer`, and the list `core` with `verification.canonical`.
+**Needs in the project config:** the command `list_config_files`, the kinds `file_list` and `migration_plan` (with `extends: daggry/plan`), the specialists `software_architect` and `developer`, the validator `parses_v2`, the person validator `maintainer`, and the list `core` and the key `canonical`.
 
 The plan groups the files into batches, one criterion for each, and the maintainer approves it. `migrate` is one step: each try works on every batch that is still uncovered, up to 8 tries. This has a cost. Every try but the last is a non-pass in the trail, and nobody can approve one batch on its own. If you need a yes for each batch, start one run for each batch from a trigger instead.
 
 ### Verify a release
 
-**Use when** you prepare a release. Code builds and validates, a specialist writes the notes, and the release manager says yes to the notes and again before the tag.
+**Use when** you prepare a release. Code builds and validates, a specialist writes the notes, and the release manager says yes to the notes and again before the merge.
 
 **Objective:** the trigger's text or the text you give, such as "Prepare release 2.4: build, validate and write the release notes". The specialist reads the release from the objective.
 
@@ -224,9 +224,9 @@ The plan groups the files into batches, one criterion for each, and the maintain
 format: daggry/workflow@1
 workflow:
   name: "verify a release"
-  purpose: "Build and validate a release, write its notes and tag it after the release manager says yes."
+  purpose: "Build and validate a release, write its notes and merge it after the release manager says yes."
   inputs:  [daggry/work_item]
-  outputs: [ops/release_tag]
+  outputs: [daggry/merge_commit]
   steps:
     build:
       uses: daggry/command
@@ -247,16 +247,12 @@ workflow:
       uses: daggry/merge_pull_request
       consumes: [daggry/change, daggry/pull_request]
       produces: [daggry/merge_commit]
-    release:
-      uses: ops/tag_release
-      consumes: [daggry/change, daggry/merge_commit]
-      produces: [ops/release_tag]
       approvals: [project/release_manager]
 ```
 
-**Needs in the project config:** the command `build_release`, the specialist `technical_writer`, the validators `build_ok` and `changelog_format`, and the person validator `release_manager`. In the tenant config: the effect `ops/tag_release`, which your tenant registers.
+**Needs in the project config:** the command `build_release`, the specialist `technical_writer`, the validators `build_ok` and `changelog_format`, and the person validator `release_manager`.
 
-`notes` consumes and produces the change, so it amends what `build` made. The release manager is asked twice, because each listing of a person validator asks. A merge cannot be taken back: at `release`, a reply that is not a yes is sealed as input, and the run keeps waiting for a yes. A change of mind after the merge needs a new run.
+`notes` consumes and produces the change, so it amends what `build` made. The release manager is asked twice, because each listing of a person validator asks. A merge cannot be taken back: at `merge`, a reply that is not a yes is sealed as input, and the run keeps waiting for a yes. A change of mind after the merge needs a new run.
 
 ### Audit and report
 

@@ -29,7 +29,7 @@ Every command except help reads these two variables. Neither has a flag, a confi
 
 If a variable is missing or empty, the command prints `daggry: <NAME> is not set` to stderr and exits with 2.
 
-The command line is also a channel of a run, named `cli`. The tenant config holds a person's identity on it in `people.<name>.cli`. How the CLI identifies the caller is an [open point](/roadmap#open-points). See [People and groups](/reference/tenant-config#people-and-groups).
+The command line is also a channel of a run, named `cli`. The caller is a GitHub account, written `github:<login>` in a group, as on every channel. How the CLI proves the account is an [open point](/roadmap#open-points). See [groups](/reference/tenant-config#groups).
 
 ## Exit codes
 
@@ -67,7 +67,7 @@ daggry inspect <file>
 daggry inspect .daggry/workflows/feature_in_the_open.yaml
 ```
 
-When the file loads, the command prints the resolved view and exits with 0. For what it prints, with a sample, see [The resolved view](/reference/workflow-rules#the-resolved-view).
+When the file loads, the command prints the resolved view, with the module that each `uses` names and the release of Daggry that ships it, and exits with 0. For what it prints, with a sample, see [The resolved view](/reference/workflow-rules#the-resolved-view).
 
 When the file does not load, the command names the load error and the step or key at fault, and exits with 1. See [Load errors](/reference/workflow-rules#load-errors). The command seals nothing.
 
@@ -82,7 +82,7 @@ daggry run --workflow <reference> --workspace <workspace> [--item <item>] [--obj
 | Flag | Required | Meaning |
 |---|---|---|
 | `--workflow <reference>` | yes | The workflow, as a reference, not a path. `project/issue_to_pr` is the file `.daggry/workflows/issue_to_pr.yaml` of the workspace. `org/issue_to_pr` is an entry of the catalog `org`. See [Where a workflow comes from](/reference/workflow-rules#where-a-workflow-comes-from). |
-| `--workspace <workspace>` | yes | The workspace the run works on, named as the tenant config names it. |
+| `--workspace <workspace>` | yes | The workspace the run works on, written `owner/name`: a repository of the installation that holds `.daggry/project.yaml`. |
 | `--item <item>` | one of the two | The work item: what names the request where it comes from. For a software project it is the URL of an issue, and the objective is the issue's title and body. See [Workspaces and work items](/reference/project-config#workspaces-and-work-items). |
 | `--objective <text>` | one of the two | The objective, as text. With `--item` too, this text comes before the issue's. |
 
@@ -106,16 +106,16 @@ Daggry seals the run lock, and then the objective as the work item, before any s
 
 The control plane refuses the run with a 400 and a reason when:
 
-- the workspace is not one the tenant config lists;
-- you are not a member of a group in the workspace's `start` list;
-- the workflow is not in the workspace's `workflows.allowed`;
+- the workspace is not a project: it is not a repository of the installation, it holds no `.daggry/project.yaml`, or the tenant config lists it in `exclude`;
+- you cannot write to the workspace, or its `start` names groups and you are in none of them;
+- the workflow is not allowed: no trigger of the workspace names it and `workflows` does not list it;
 - the request has neither an item nor an objective;
 - the item is not in the form of a work item, or is not a work item of that workspace;
 - the workflow does not load, and the reason names the load error. See [Load errors](/reference/workflow-rules#load-errors). To check that a specialist folder is found, see [Add the team](/guide/how-to/set-up-a-project#add-the-team);
-- a name that depends on the workspace fails: an area the project config lacks, a tool the image lacks, a group the workspace cannot use or a runner class a catalog cannot use;
+- a name that depends on the workspace fails: an area the project config lacks, a tool the image lacks, a group the workspace cannot use, or a command that needs more network than the [permit](/reference/tenant-config#network) allows (`network-not-permitted`);
 - the workspace or the work item is not found where it is kept, such as the git host.
 
-For `start` and `workflows.allowed`, see [projects](/reference/tenant-config#projects).
+For `start` and `workflows`, see [defaults](/reference/tenant-config#defaults).
 
 ## `daggry status`
 
@@ -208,7 +208,7 @@ Both forms print nothing and exit with 0 on success. Without `--unfreeze`, what 
 | `stuck` | Grants a step that has used its attempts one more allowance. | An approval, bound to the digest of the version the step last failed on. |
 | `workflow` | Accepts a workflow file that a model wrote. | An approval, bound to the digest of the workflow file that the run lock holds. |
 
-The approval records the caller's identity as its author, such as `cli:anna`, with the channel `cli`. A yes counts only from a member of the group that is asked. Daggry checks that when it seals the yes, against the group as the run pinned it, and `daggry verify` checks it again. One member is enough. How the CLI identifies the caller is an [open point](/roadmap#open-points). After a yes, the job continues in a new runner.
+The approval records the caller's GitHub account as its author, `github:<id>`, with the channel `cli`. A yes counts only from a member of the group that is asked. Daggry checks that when it seals the yes, against the group as the run pinned it, and `daggry verify` checks it again. One member is enough. How the CLI proves the account is an [open point](/roadmap#open-points). After a yes, the job continues in a new runner.
 
 `daggry approve` covers these three cases only. A run that waits with `answer` or `input` needs a reply or a hand-in through the thread: no command for either is defined yet. See [Open points](/roadmap#open-points).
 

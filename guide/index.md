@@ -3,7 +3,7 @@
 An agent can do a night's work, but its own report is the only proof.
 Daggry runs the work as fixed steps, has code check each step, and signs every result into an evidence trail you can verify yourself.
 
-Daggry is a factory kit: modules you set up as your own factory, where agents do the work and validators decide whether it passes. Daggry is Danish for dawn. You start the work and go to sleep. At dawn the work is done and checked, or the run has stopped and says why.
+Daggry is a factory kit: you set it up as your own factory, where agents do the work and validators decide whether it passes. Daggry is Danish for dawn. You start the work and go to sleep. At dawn the work is done and checked, or the run has stopped and says why.
 
 ## One night with Daggry
 
@@ -32,11 +32,11 @@ Change one byte of a record, and `daggry verify` shows where. For the words dige
 
 ## A factory kit
 
-You are not buying one fixed machine: you set up the modules as your own factory.
+You are not buying one fixed machine: you set up the kit as your own factory.
 
 - **The work is a file.** A workflow is a file you can read and change. It lists the steps, what each step makes and what must pass on it: the plan you approve, the tests that fail first, the pull request.
 - **The rules are files too.** Who is on the team, how the work is validated, how many jobs run at a time and where a person must approve are settings you write. [Five places](/guide/configure) hold everything a run uses.
-- **You can replace a module.** Daggry is built from seven modules, each with one job. You can replace any of them, including the engine an agent runs on.
+- **You can replace a part.** Daggry is built from four parts, each with one job. You can replace any of them.
 
 Software is the first kind of work, not the only one. Daggry works for any work a script can check.
 

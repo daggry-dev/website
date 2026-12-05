@@ -30,7 +30,7 @@
       "type": "string",
       "minLength": 1,
       "x-fact-class": "derived",
-      "description": "Who said it, by their identity on the channel."
+      "description": "Who said it. A person is github:<id> on every channel, the command line included."
     },
     "tier": {
       "enum": [
@@ -78,9 +78,11 @@
   },
   "$defs": {
     "channel": {
-      "type": "string",
-      "pattern": "^[a-z][a-z0-9-]*$",
-      "description": "A channel, such as github-issue or cli."
+      "enum": [
+        "github-issue",
+        "cli"
+      ],
+      "description": "A channel: github-issue or cli."
     }
   }
 }

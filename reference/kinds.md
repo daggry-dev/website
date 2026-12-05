@@ -1,8 +1,8 @@
 # Artifact kinds
 
-Every record in the evidence trail has a kind. Look up the body fields, examples and sealer of each of the ten kinds Daggry defines, and the kinds that your project and an effect add. The envelope around every body is in [Evidence envelope](/reference/envelope).
+Every record in the evidence trail has a kind. Look up the body fields, examples and sealer of each of the ten kinds Daggry defines, and the kinds that your project and your catalogs add. The envelope around every body is in [Evidence envelope](/reference/envelope).
 
-A kind is a reference, such as `daggry/plan`. A kind of your project or of an alias, such as `project/review`, is defined as data: see [Extension kinds](#extension-kinds).
+A kind is a reference, such as `daggry/plan`. A kind of your project or of a catalog alias, such as `project/review`, is defined as data: see [Kinds of your own](#kinds-of-your-own).
 
 The example bodies on this page are illustrative. Each is valid under the schema and the policy rules that follow it. Digests shown as short strings such as `ab` pass the schemas, which require only a non-empty string. Real digests are 64 lowercase hex digits.
 
@@ -70,7 +70,7 @@ The control plane seals every kind.
 | `spec` | `spec-<n>` | The latest version of each kind its step consumes. Then the spec before it, if there is one. Then every input sealed since. For a spec a person hands in as a run input: the work item. |
 | `plan` | `plan-<n>` | The same, with the plan before it. |
 | `change` | `change-<n>` | The same. For a step that amends the change, the change before it is one of the versions it consumes. |
-| A body of an [extension kind](#extension-kinds) | `<kind>-<n>`, such as `review-1` | The same, with the version before it of its own kind. |
+| A body of a [kind of your own](#kinds-of-your-own) | `<kind>-<n>`, such as `review-1` | The same, with the version before it of its own kind. |
 | `measurement` | `<step>-head` for the canonical validator, `<step>-head-<name>` for any other validator, `<step>-base`, `<step>-red` | The version it measured. None for `base`. |
 | `verdict` | `verdict-<n>` | The version it decides on, first. Then the measurements it decided from, and the version of each kind its validator also reads: the plan for `daggry/coverage` and `daggry/fails_on_baseline`. |
 | `approval` | `approval-<n>` | The one version it approves. For a person's answer to a limit that did not hold: that version, then the limit's verdict. For a grant to a stuck step: the version the step last failed on. For an unfreeze grant: the latest change. For a yes to a workflow that a model wrote: the run lock. |
@@ -97,7 +97,7 @@ A workflow names kinds in `inputs`, `outputs`, `consumes` and `produces`. It wri
 | `daggry/spec` | `inputs`, `outputs`, `consumes`, `produces` |
 | `daggry/plan` | `inputs`, `outputs`, `consumes`, `produces` |
 | `daggry/change` | `inputs`, `outputs`, `consumes`, `produces` |
-| An [extension kind](#extension-kinds), such as `project/review` | `inputs`, `outputs`, `consumes`, `produces` |
+| A [kind of your own](#kinds-of-your-own), such as `project/review` | `inputs`, `outputs`, `consumes`, `produces` |
 | A [fact kind](#fact-kinds), such as `daggry/pull_request` | `outputs`, `consumes`, and the `produces` of its effect step |
 | `daggry/input` | Nowhere. Every step can read every input. |
 | `daggry/measurement`, `daggry/verdict`, `daggry/approval` | Nowhere. They are the result of a step's `approvals`. |
@@ -109,11 +109,11 @@ A person can hand in a spec as a run input. Whether a plan or a change can be ha
 
 `daggry/change` is the one kind that is a version of the workspace. Anything that is a file in the repository is part of a change. Only a step that produces `daggry/change` can write the workspace.
 
-## Extension kinds
+## Kinds of your own {#kinds-of-your-own}
 
-A step often hands on something that is not a spec, a plan or a change: a review, a list of sources, a formal model. An extension kind gives such a work product a name, so that steps can consume it and code can decide on it. You define one as data, in `kinds` of the project config or of a catalog. A workflow names it `project/review` or `org/audit_report`.
+A step often hands on something that is not a spec, a plan or a change: a review, a list of sources, a formal model. A kind of your own gives such a work product a name, so that steps can consume it and code can decide on it. You define one as data, in `kinds` of the project config or of a catalog. A workflow names it `project/review` or `org/audit_report`.
 
-Define extension kinds like these two in the example project.
+Define kinds of your own like these two in the example project.
 
 ```yaml
 # .daggry/project.yaml (excerpt)
@@ -128,7 +128,7 @@ Set these keys in a definition. For the section itself, see [kinds](/reference/p
 |---|---|---|
 | `media` | One of `media` and `schema` | A media type, such as `text/markdown`. The body is text of that type, sealed as the step handed it in. |
 | `schema` | One of `media` and `schema` | The path of a JSON Schema file. The body is JSON, and Daggry checks it against the schema before it seals it. |
-| `extends` | no | The kind this one adds fields to: `daggry/spec`, `daggry/plan` or another extension kind, as a reference. |
+| `extends` | no | The kind this one adds fields to: `daggry/spec`, `daggry/plan` or another kind of your own, as a reference. |
 
 This workflow, `verified_feature`, uses the kind `tla_spec`. The first step writes a formal model of the behaviour, and the second step builds what the model describes.
 
@@ -164,17 +164,17 @@ Follow the kind through the run.
 | `implement` consumes it | The developer gets the body from the trail. The change names `tla_spec-1` as a parent. |
 | `trace_conforms` reads it | The validator decides on the change and has `reads: [project/tla_spec]`, so it finds the model under `$DAGGRY_ARTIFACTS/tla_spec` too. |
 
-For `subjects` and `reads` on a validator, see [What a validator decides on](/reference/validators#what-a-validator-decides-on). Follow these rules for an extension kind.
+For `subjects` and `reads` on a validator, see [What a validator decides on](/reference/validators#what-a-validator-decides-on). Follow these rules for a kind of your own.
 
 | Rule | Detail |
 |---|---|
-| A work product only | An extension kind is something a step produces. It is never a decision, a fact kind or the work item. |
+| A work product only | A kind of your own is something a step produces. It is never a decision, a fact kind or the work item. |
 | A body, not a file | A body is sealed in the trail. It is not a file in the workspace, and it reaches the repository only when a step writes it there as part of a change. |
 | Size | Daggry refuses a body larger than the tenant's `limits.body_bytes`. See [Limits](/reference/tenant-config#limits). |
 | In the trail | A record of its own, with the id `<kind>-<n>`. Every field of the body is `claimed`: an agent wrote it. |
 | One lineage for each kind | Versions are counted for the exact reference. `consumes` and `produces` match a kind by its exact reference. A workflow that names two kinds with one name and two origins, such as `project/review` and `acme/review`, is refused (`ambiguous-read`), because ids and paths use the name alone. |
-| `extends` | The fields of the base kind stay as they are, and stay required. The extension only adds fields, described by its own `schema`. Every added field is `claimed`. |
-| `extends`, and what decides on it | A validator whose `subjects` or `reads` names the base kind also matches the extension. So `daggry/coverage` reads a `migration_plan` that extends `daggry/plan`, and a forced approval of the plan applies to it. |
+| `extends` | The fields of the base kind stay as they are, and stay required. The kind of your own only adds fields, described by its own `schema`. Every added field is `claimed`. |
+| `extends`, and what decides on it | A validator whose `subjects` or `reads` names the base kind also matches the kind of your own. So `daggry/coverage` reads a `migration_plan` that extends `daggry/plan`, and a forced approval of the plan applies to it. |
 | `extends`, refused | A kind that extends `daggry/change`, a decision, a fact kind or the work item is refused (`extends-not-allowed`). A step that holds both `daggry/plan` and a kind that extends it, with a validator that reads `daggry/plan`, is refused (`ambiguous-read`). |
 
 ## Fact kinds
@@ -185,13 +185,12 @@ An effect step delivers something outside the workspace, such as a pull request.
 |---|---|---|
 | `daggry/pull_request` | `daggry/open_pull_request` | The pull request. |
 | `daggry/merge_commit` | `daggry/merge_pull_request` | The commit of the merge. |
-| `ops/release_tag` | `ops/tag_release`, an effect that the example tenant registers | The tag. |
 
 Follow these rules for a fact kind.
 
 | Rule | Detail |
 |---|---|
-| Defined by its effect | The definition of an effect names the one kind it delivers. The two effects that ship with Daggry bring `daggry/pull_request` and `daggry/merge_commit`. An effect your tenant registers brings its own. See [Effects](/reference/platform#effects). |
+| Defined by its effect | The definition of an effect names the one kind it delivers. The two effects that ship with Daggry bring `daggry/pull_request` and `daggry/merge_commit`. See [Effects](/reference/platform#effects). |
 | Written only by Daggry | Daggry writes it from the result of the effect. No agent, no command and no person can produce a fact kind, and it cannot be a run input. |
 | In a workflow | In `outputs`, in `consumes`, and in the `produces` of its effect step. |
 | In the trail | An [`observation`](#daggry-observation) with the event `effect-delivered`. Its `kind` field holds the fact kind as a reference, and its `version` field counts from 1. |
@@ -345,9 +344,9 @@ Example:
 
 ## `daggry/measurement` {#daggry-measurement}
 
-The result of one validator on one version. A measurement names the validator that ran and its output format, and holds the exit code, an outcome, the findings and the metrics.
+The result of one validator on one version. A measurement names the validator that ran and its report format, and holds the exit code, an outcome, the findings and the metrics.
 
-Each command validator in a step's `approvals` seals one measurement of the version the step produced. A named list seals one for each command validator it holds. See [Validators](/reference/validators#how-daggry-reads-the-output).
+Each command validator in a step's `approvals` seals one measurement of the version the step produced. A named list seals one for each command validator it holds. See [Validators](/reference/validators#how-daggry-reads-the-report).
 
 | Field | Type | Req | Class | Constraints |
 |---|---|---|---|---|
@@ -355,7 +354,7 @@ Each command validator in a step's `approvals` seals one measurement of the vers
 | `label` | string | yes | derived | Non-empty. Policy: `base`, `head` or `red`. |
 | `revision` | string | yes | claimed | Non-empty. The version of the workspace that was measured. In a git workspace it is a commit, as 40 lowercase hex digits. |
 | `criterion` | string | no | derived | Non-empty when present. Policy: required for `red`, refused for `base` and `head`. |
-| `output` | string | no | derived | Non-empty. The output format of the validator: `exit-code`, `document` or the plain name of a tool format, such as `junit`. |
+| `report` | string | no | derived | Non-empty. The report format of the validator: `exit-code`, `document`, `junit`, `tap`, `sarif` or `cobertura`. |
 | `exit_code` | integer | yes | derived | Any integer. |
 | `outcome` | string | no | derived | `pass`, `fail` or `error`. See [Outcome](#outcome). |
 | `findings` | array of objects | no | derived | Can be empty. |
@@ -366,7 +365,7 @@ Each command validator in a step's `approvals` seals one measurement of the vers
 | `findings[].message` | string | yes | - | Any string, can be empty. |
 | `metrics` | map | no | derived | From a name to a number. A name starts with a lowercase letter and holds lowercase letters, digits and `_`. |
 
-The control plane fills `validator`, `output`, `outcome`, `findings` and `metrics` on every measurement it seals. The findings and the metrics come from the [result document](/reference/project-config#result-document) of the validator, unchanged.
+The control plane fills `validator`, `report`, `outcome`, `findings` and `metrics` on every measurement it seals. The findings and the metrics come from the [result document](/reference/project-config#result-document) of the validator, unchanged.
 
 Daggry applies these policy rules after the schema.
 
@@ -393,13 +392,13 @@ A measurement has one of three labels.
 
 | Outcome | When |
 |---|---|
-| `pass` | The exit code is 0, the result is readable in its output format and a result document, if there is one, says `pass`. |
+| `pass` | The exit code is 0, the result is readable in its report format and a result document, if there is one, says `pass`. |
 | `fail` | The exit code is not 0, a result document says `fail`, or the validator's command ran past its `timeout`. |
 | `error` | Daggry can read no result: its result document is missing or invalid, or the document says `error`. An `error` counts as a failed validator. |
 
 ### Examples
 
-The first measurement is of a canonical validator with `output: document`, in a project of documents. One finding failed:
+The first measurement is of a canonical validator with `report: document`, in a project of documents. One finding failed:
 
 ```json
 {
@@ -407,7 +406,7 @@ The first measurement is of a canonical validator with `output: document`, in a 
   "revision": "v-0042",
   "exit_code": 1,
   "validator": "project/page_rules",
-  "output": "document",
+  "report": "document",
   "outcome": "fail",
   "findings": [
     {"id": "ac_1_summary_present", "outcome": "pass", "locator": "handbook/leave.md", "path": "handbook/leave.md", "message": ""},
@@ -417,7 +416,7 @@ The first measurement is of a canonical validator with `output: document`, in a 
 }
 ```
 
-The second is of a software project's tests, read through the `libtest` format. One test is skipped. The command passes, and a limit on `findings.skip` can still refuse the skip:
+The second is of a software project's tests, read through the `junit` format. One test is skipped. The command passes, and a limit on `findings.skip` can still refuse the skip:
 
 ```json
 {
@@ -425,7 +424,7 @@ The second is of a software project's tests, read through the `libtest` format. 
   "revision": "2f6c1e0b9a7d4c3e8f5a1b2c3d4e5f6a7b8c9d0e",
   "exit_code": 0,
   "validator": "project/test",
-  "output": "libtest",
+  "report": "junit",
   "outcome": "pass",
   "findings": [
     {"id": "cart::tests::ac_1_rejects_empty", "outcome": "pass", "message": ""},
@@ -442,7 +441,7 @@ The third is of a validator that a catalog holds:
   "revision": "2f6c1e0b9a7d4c3e8f5a1b2c3d4e5f6a7b8c9d0e",
   "exit_code": 0,
   "validator": "org/licence_terms",
-  "output": "document",
+  "report": "document",
   "outcome": "pass",
   "findings": []
 }
@@ -488,10 +487,10 @@ The third is of a validator that a catalog holds:
       "x-fact-class": "derived",
       "description": "With the label red: the id of the criterion the measurement proves."
     },
-    "output": {
-      "$ref": "#/$defs/outputFormat",
+    "report": {
+      "$ref": "#/$defs/reportFormat",
       "x-fact-class": "derived",
-      "description": "The output format the validator names."
+      "description": "The report format the validator names."
     },
     "exit_code": {
       "type": "integer",
@@ -534,10 +533,16 @@ The third is of a validator that a catalog holds:
       "pattern": "^[a-z][a-z0-9_]*/[a-z][a-z0-9_]*$",
       "description": "A reference, origin/name. The origin is daggry, project or an alias of the tenant config."
     },
-    "outputFormat": {
-      "type": "string",
-      "pattern": "^[a-z][a-z0-9_-]*$",
-      "description": "The name of an output format: exit-code, document, or a tool format such as junit."
+    "reportFormat": {
+      "enum": [
+        "exit-code",
+        "document",
+        "junit",
+        "tap",
+        "sarif",
+        "cobertura"
+      ],
+      "description": "How Daggry reads what a command reported: exit-code, document, junit, tap, sarif or cobertura."
     },
     "outcome": {
       "enum": [
@@ -794,7 +799,7 @@ A person's yes, bound to the digest of one artifact. An approval stays in the tr
 | `group` | string or null | yes | derived | The group the validator names, as the run lock pinned it. `null` when `validator` is `null`. |
 | `step` | string or null | yes | derived | The step that a grant to a stuck step gives one more allowance. `null` for any other approval. |
 | `path` | string or null | yes | derived | The frozen path that an unfreeze grant opens. Explicit `null` for any other approval. |
-| `author` | string | yes | derived | Non-empty. The person who said yes, by their identity on the channel the yes came through: `github:4411` from the thread, `cli:anna` from the command line. The run lock maps the identity to the person. |
+| `author` | string | yes | derived | Non-empty. The person who said yes, as `github:<id>` on every channel, the command line included: `github:4411`. The run lock holds the same ids for each member of a group. |
 | `channel` | string | yes | derived | Non-empty. The channel the yes came through, such as `github-issue` or `cli`. |
 | `source_ref` | string or null | yes | derived | Policy: `null`, or a non-empty string of ASCII decimal digits. |
 | `cited_phrase` | string or null | yes | derived | Explicit `null` when none. |
@@ -860,7 +865,7 @@ Examples: a yes to a plan in words on the issue, a grant to the stuck step `pm`,
   "source_ref": null,
   "cited_phrase": null,
   "intent_read": null,
-  "author": "cli:anna",
+  "author": "github:4411",
   "validator": null,
   "group": null,
   "channel": "cli",
@@ -951,7 +956,7 @@ Examples: a yes to a plan in words on the issue, a grant to the stuck step `pm`,
       "type": "string",
       "minLength": 1,
       "x-fact-class": "derived",
-      "description": "The person who said yes, by their identity on the channel, such as github:4411."
+      "description": "The person who said yes, by their GitHub id, such as github:4411. The same on every channel, the command line included."
     },
     "channel": {
       "$ref": "#/$defs/channel",
@@ -995,9 +1000,11 @@ Examples: a yes to a plan in words on the issue, a grant to the stuck step `pm`,
       "description": "A reference, origin/name. The origin is daggry, project or an alias of the tenant config."
     },
     "channel": {
-      "type": "string",
-      "pattern": "^[a-z][a-z0-9-]*$",
-      "description": "A channel, such as github-issue or cli."
+      "enum": [
+        "github-issue",
+        "cli"
+      ],
+      "description": "A channel: github-issue or cli."
     }
   }
 }
@@ -1008,7 +1015,7 @@ Examples: a yes to a plan in words on the issue, a grant to the stuck step `pm`,
 
 Something said in the thread of a run: a comment on the issue, a review comment on the pull request, a post by an agent, or the reason a merge failed. Daggry seals it when it arrives, at any time in the run, and the specialist that works next reads it. An input never approves anything. For who is heard, see [Who Daggry listens to](/reference/conversation#who-daggry-listens-to).
 
-For what an agent's post seals, see [A reply is a yes or it is input](/reference/conversation#a-reply-is-a-yes-or-it-is-input). A review that later steps use is not an input: the reviewing step produces it as an [extension kind](#extension-kinds), such as `project/review`.
+For what an agent's post seals, see [A reply is a yes or it is input](/reference/conversation#a-reply-is-a-yes-or-it-is-input). A review that later steps use is not an input: the reviewing step produces it as a [kind of your own](#kinds-of-your-own), such as `project/review`.
 
 | Field | Type | Req | Class | Constraints |
 |---|---|---|---|---|
@@ -1066,7 +1073,7 @@ Examples: a reply on the issue from a product owner, and a review comment from a
       "type": "string",
       "minLength": 1,
       "x-fact-class": "derived",
-      "description": "Who said it, by their identity on the channel."
+      "description": "Who said it. A person is github:<id> on every channel, the command line included."
     },
     "tier": {
       "enum": [
@@ -1114,9 +1121,11 @@ Examples: a reply on the issue from a product owner, and a review comment from a
   },
   "$defs": {
     "channel": {
-      "type": "string",
-      "pattern": "^[a-z][a-z0-9-]*$",
-      "description": "A channel, such as github-issue or cli."
+      "enum": [
+        "github-issue",
+        "cli"
+      ],
+      "description": "A channel: github-issue or cli."
     }
   }
 }
@@ -1513,7 +1522,7 @@ Examples, one for each event:
 
 ## `daggry/run_lock` {#daggry-run-lock}
 
-What a run pins at start: the workflow and the order of its steps, every reference it resolved, the validators, the specialists, the named lists, the groups with their members, the boundary rules and the image. It is the first record of a run, so the trail shows which rules and which instructions the run worked under, and who could approve.
+What a run pins at start: the workflow and the order of its steps, every reference it resolved, the validators, the specialists, the named lists, the groups with their members, how the run was started, the boundary rules and the image. It is the first record of a run, so the trail shows which rules and which instructions the run worked under, who could approve and who started it.
 
 | Field | Type | Req | Class | Constraints |
 |---|---|---|---|---|
@@ -1525,7 +1534,8 @@ What a run pins at start: the workflow and the order of its steps, every referen
 | `specialists[].digest` | string | yes | - | Non-empty. The digest of the specialist's whole folder: `AGENT.md`, with its engine and its settings, and every skill. Every record an agent step seals carries the same value in `daggry/specialist_digest`. |
 | `groups` | array of objects | yes | derived | The groups the run can ask, with their members when the run started. Only a member can say yes in this run, and a later change to a group applies to new runs only. |
 | `groups[].group` | string | yes | - | Non-empty. The name of the group in the tenant config. |
-| `groups[].members` | array of objects | yes | - | Each a `person` (the person's name in the tenant config) and `identities` (a map from the first segment of a channel's name, such as `github`, to the person's identity there, a string or an integer). |
+| `groups[].members` | array of strings | yes | - | Each member as one identity, `github:<id>`, such as `github:4411`. The login is not sealed: it can change, and the id cannot. |
+| `start` | object | yes | derived | How the run was started: `by`, `rule` and, with `group`, `groups`. See [How a run was started](#how-a-run-was-started). |
 | `lists` | array of objects | yes | derived | Each named list a step names and each list inside it: a `list` (its reference) and `members` (at least one reference, in order). A member that a catalog writes as `catalog/x` is recorded with the alias, such as `org/x`. |
 | `references` | array of objects | yes | derived | Every reference the workflow uses, resolved. |
 | `references[].reference` | string | yes | - | Non-empty. The reference, as the workflow writes it. |
@@ -1536,13 +1546,24 @@ What a run pins at start: the workflow and the order of its steps, every referen
 | `image_digest` | string | yes | derived | Non-empty. The digest of the job image. |
 | `workflow_digest` | string | yes | derived | Non-empty. SHA-256 hex of the exact bytes of the workflow file. |
 
-`boundary_rules` holds one string for each rule, in three groups.
+`boundary_rules` holds one string for each rule, in two groups.
 
 | String | One for each | Meaning |
 |---|---|---|
 | `always <glob>` | Protected glob | No step can write a path that matches. |
 | `writes <step>: project/<area>` | Area that a step that produces `daggry/change` can write, in the derived order of the steps | The `writes` of the step's specialist or command. A step with no such string can write nothing. |
-| `areas: project/<area>` | Area the tenant allows for the workspace | The tenant's areas for the workspace. |
+
+### How a run was started {#how-a-run-was-started}
+
+`start` records who started the run and by which rule, so a verifier can check the start as it checks an approval.
+
+| `rule` | `by` | `groups` | Meaning |
+|---|---|---|---|
+| `write-access` | `github:<id>` | Absent | The starter can write to the repository, and the `start` setting names no group. |
+| `group` | `github:<id>` | The groups of the `start` setting | The starter is a member of one of these groups, as the lock pinned them in `groups`. |
+| `schedule` | `null` | Absent | A schedule started the run. No person is involved. |
+
+`daggry verify` checks a start by `group` against the pinned groups. A start by `write-access` is a fact that the control plane read from GitHub and sealed, and a verifier cannot check it offline.
 
 The control plane reads the rules back when it rechecks a step. See [What a step can write](/reference/protected-paths#what-a-step-can-write).
 
@@ -1570,9 +1591,10 @@ Example: the run lock of a run of `issue_to_pr`, the workflow in [A worked examp
     {"specialist": "project/code_reviewer", "digest": "a5"}
   ],
   "groups": [
-    {"group": "product_owners", "members": [{"person": "anna", "identities": {"github": 4411, "cli": "anna"}}]},
-    {"group": "maintainers", "members": [{"person": "anna", "identities": {"github": 4411, "cli": "anna"}}, {"person": "ben", "identities": {"github": 5207}}]}
+    {"group": "product_owners", "members": ["github:4411"]},
+    {"group": "maintainers", "members": ["github:4411", "github:5207"]}
   ],
+  "start": {"by": "github:4411", "rule": "group", "groups": ["maintainers", "product_owners"]},
   "lists": [
     {"list": "org/devgate", "members": ["project/core", "org/licence_terms", "daggry/no_regression"]},
     {"list": "project/core", "members": ["project/test", "project/no_skips"]}
@@ -1589,8 +1611,7 @@ Example: the run lock of a run of `issue_to_pr`, the workflow in [A worked examp
   "boundary_rules": [
     "always .daggry/**", "always **/AGENTS.md", "always .agents/**", "always **/SKILL.md",
     "always **/.mcp.json",
-    "writes test_writer: project/tests", "writes dev: project/app", "writes dev: project/tests",
-    "areas: project/app", "areas: project/tests", "areas: project/docs", "areas: project/exports", "areas: project/migrations"
+    "writes test_writer: project/tests", "writes dev: project/app", "writes dev: project/tests"
   ],
   "image_digest": "sha256:0f3c9a1d5e7b2468ace02468ace13579bdf02468ace13579bdf0246813579bdf",
   "workflow_digest": "c8618c0481c6ebedaee10fc75c0cc758a62cab3ddc8d62971ae9680fa73b3b55"
@@ -1616,6 +1637,7 @@ In the example, `org` is the alias the tenant config gives the organisation's ca
     "lists",
     "specialists",
     "groups",
+    "start",
     "boundary_rules"
   ],
   "additionalProperties": false,
@@ -1780,38 +1802,110 @@ In the example, `org` is the alias the tenant config gives the organisation's ca
           "members": {
             "type": "array",
             "items": {
-              "type": "object",
-              "required": [
-                "person",
-                "identities"
-              ],
-              "additionalProperties": false,
-              "properties": {
-                "person": {
-                  "$ref": "#/$defs/name",
-                  "description": "The person, by their name in the tenant config."
-                },
-                "identities": {
-                  "type": "object",
-                  "additionalProperties": {
-                    "type": [
-                      "string",
-                      "integer"
-                    ]
-                  },
-                  "propertyNames": {
-                    "$ref": "#/$defs/name"
-                  },
-                  "description": "The person's identity on each channel, as the tenant config holds it."
-                }
-              }
+              "type": "string",
+              "pattern": "^github:[1-9][0-9]*$",
+              "description": "A member by GitHub id, github:<id>. The login is not sealed: it can change, and the id cannot."
             },
-            "description": "The members when the run started."
+            "description": "The members when the run started, one identity string each.",
+            "uniqueItems": true
           }
         }
       },
       "x-fact-class": "derived",
-      "description": "The groups the run can ask. Only a member can say yes in this run."
+      "description": "The groups the run can ask, and the groups of the start list. Only a member can say yes in this run."
+    },
+    "start": {
+      "type": "object",
+      "required": [
+        "by",
+        "rule"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "by": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^github:[1-9][0-9]*$"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Who started the run, github:<id>. null for a schedule, which has no person."
+        },
+        "rule": {
+          "enum": [
+            "write-access",
+            "group",
+            "schedule"
+          ],
+          "description": "write-access: the starter can write to the repository. group: the starter is a member of a group of the start list. schedule: a schedule started the run."
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/name"
+          },
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "With group only: the groups of the start list. Their members are in groups."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "rule": {
+                "const": "schedule"
+              }
+            },
+            "required": [
+              "rule"
+            ]
+          },
+          "then": {
+            "properties": {
+              "by": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "by": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "rule": {
+                "const": "group"
+              }
+            },
+            "required": [
+              "rule"
+            ]
+          },
+          "then": {
+            "required": [
+              "groups"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "groups"
+              ]
+            }
+          }
+        }
+      ],
+      "x-fact-class": "derived",
+      "description": "How the run was started. The control plane read a start by write-access from GitHub and sealed it: a verifier cannot check it offline. A start by group is checked against groups."
     },
     "boundary_rules": {
       "type": "array",
@@ -1820,7 +1914,7 @@ In the example, `org` is the alias the tenant config gives the organisation's ca
         "minLength": 1
       },
       "x-fact-class": "derived",
-      "description": "The write limits of the run, one string for each rule: always <glob> for a protected path, writes <step>: project/<name> for what a step can write, areas: project/<name> for the tenant's areas for the workspace."
+      "description": "The write limits of the run, one string for each rule: always <glob> for a protected path, writes <step>: project/<name> for what a step can write."
     }
   },
   "$defs": {
@@ -2051,7 +2145,7 @@ Every field has one class or none, and a pass rests on `derived` fields and on a
 |---|---|---|
 | `daggry/spec` | `summary`, `criteria` | claimed |
 | `daggry/plan` | `criteria` | claimed |
-| `daggry/measurement` | `validator`, `label`, `criterion`, `output`, `exit_code`, `outcome`, `findings`, `metrics` | derived |
+| `daggry/measurement` | `validator`, `label`, `criterion`, `report`, `exit_code`, `outcome`, `findings`, `metrics` | derived |
 | | `revision` | claimed |
 | `daggry/verdict` | `outcome`, and every fact name | derived, or assessed for a model validator's fact |
 | | `validator`, `version`, `findings` | none |
@@ -2061,10 +2155,10 @@ Every field has one class or none, and a pass rests on `derived` fields and on a
 | `daggry/change` | `frozen` | derived |
 | | `revision`, `paths` | claimed |
 | `daggry/observation` | `event`, `path`, `reason`, `step`, `attempt`, `effect`, `ref`, `kind`, `version` | derived |
-| `daggry/run_lock` | `validators`, `specialists`, `groups`, `lists`, `references`, `order`, `workflow_author`, `boundary_rules`, `image_digest`, `workflow_digest` | derived |
+| `daggry/run_lock` | `validators`, `specialists`, `groups`, `start`, `lists`, `references`, `order`, `workflow_author`, `boundary_rules`, `image_digest`, `workflow_digest` | derived |
 | `daggry/work_item` | `objective`, `workspace`, `request`, `repository`, `issue` | claimed |
 | | `origin`, `trigger`, `event` | derived |
-| A body of an extension kind | Every field | claimed |
+| A body of a kind of your own | Every field | claimed |
 
 No body holds whether a version is approved or has passed. Code computes that from the records, for one digest at a time. See [What passed means](/reference/evidence-trail#what-passed-means). The facts of a change that a limit reads are computed the same way. See [The facts of a change](/reference/evidence-trail#the-facts-of-a-change).
 
@@ -2072,4 +2166,4 @@ Every `meta` value is `derived`, because code stamps it. A field a schema does n
 
 ## Next steps
 
-Next, check what a tool of your own must do with these kinds in [Conformance and module contracts](/reference/conformance).
+Next, check what a tool of your own must do with these kinds in [Conformance and part contracts](/reference/conformance).

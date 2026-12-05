@@ -10,7 +10,7 @@ A trail holds ten kinds of record. Code seals every one of them: no agent and no
 
 | Caused by | Kind | What it is | Sealed when |
 |---|---|---|---|
-| The start of a run | `daggry/run_lock` | What the run pinned: the workflow, the order of its steps, every reference it resolved, and the groups with their members. | The run starts. Always the first record. |
+| The start of a run | `daggry/run_lock` | What the run pinned: the workflow, the order of its steps, every reference it resolved, the groups with their members, and who started the run and by which rule. | The run starts. Always the first record. |
 | | `daggry/work_item` | The objective: what was asked, and who or what asked. | The run starts. Always the second record. |
 | A step's work | `daggry/spec` | What the work must achieve. | An agent step that produces `daggry/spec` hands one in, or a person hands one in as a run input. |
 | | `daggry/plan` | How the work is built and proved: the criteria. | An agent step that produces `daggry/plan` hands one in. |
@@ -23,7 +23,7 @@ A trail holds ten kinds of record. Code seals every one of them: no agent and no
 
 Two more things are in a trail, and neither is an eleventh kind of Daggry's own.
 
-- **A body of an extension kind.** A step that produces a kind your project or a catalog defines, such as `project/review`, hands in a body. Daggry seals it as a record of that kind. See [Extension kinds](/reference/kinds#extension-kinds).
+- **A body of a kind of your own.** A step that produces a kind your project or a catalog defines, such as `project/review`, hands in a body. Daggry seals it as a record of that kind. See [Kinds of your own](/reference/kinds#kinds-of-your-own).
 - **A version of a fact kind.** What an effect delivers, such as a pull request, is a kind too: `daggry/pull_request`. Its version in the trail is the `observation` that the effect step seals. See [Fact kinds](/reference/kinds#fact-kinds).
 
 Which records a run holds follows from its workflow. For the exact records of each step, with counts and conditions, see [What each step seals](/reference/workflow-schema#what-each-step-seals). For the fields of each kind, see [Artifact kinds](/reference/kinds).
@@ -50,7 +50,7 @@ Lineage lets you walk backwards from any record to its causes: from a merge to t
 | Kind | Its parents |
 |---|---|
 | `daggry/run_lock`, `daggry/work_item` | None. They start the run. |
-| `daggry/spec`, `daggry/plan`, a body of an extension kind | The latest version of each kind its step consumes. Then the version before it of its own kind, if there is one. Then every input sealed since. |
+| `daggry/spec`, `daggry/plan`, a body of a kind of your own | The latest version of each kind its step consumes. Then the version before it of its own kind, if there is one. Then every input sealed since. |
 | `daggry/change` | The same. For a step that amends the change, the change before it is one of the versions it consumes. |
 | A run input, such as a `daggry/spec` a person hands in | The work item. |
 | `daggry/input` | The version it answers. For a reply from the group that is asked, that is the version it was asked about. For any other input, it is the latest sealed spec, plan or change when it arrived, or the work item before the first. |
@@ -167,7 +167,7 @@ The objective and every input are text that people wrote, and every specialist r
 2. **Walk the chain.** For each record, in order, it recomputes the link from `prev`, the digest from the content, and checks the signature. It stops at the first mismatch.
 3. **Check the stored files.** It hashes each stored file that a record points at, such as the workflow of a run.
 4. **Walk the lineage.** It checks that every digest in `parents` names a record sealed earlier in the trail.
-5. **Check who approved.** For each approval, it checks that the author is a member of the group the approval names, as the run lock of the same run pinned it. For an approval that names no group, such as an unfreeze grant, it checks that the author is a member of a group the run pinned.
+5. **Check who approved.** For each approval, it checks that the author is a member of the group the approval names, as the run lock of the same run pinned it. For an approval that names no group, such as an unfreeze grant, it checks that the author is a member of a group the run pinned. For a run that a group started, it checks in the same way that `start.by` is a member of one of the groups in `start.groups`. A start by write access is a fact that the control plane read from GitHub and sealed: `daggry verify` cannot check it offline.
 
 The command does not run a validator again and does not decide a verdict again. It proves that the records are the ones Daggry sealed, in that order, and that every approval came from someone who could approve when the run started. For the task and the messages, see [Verify a run](/guide/how-to/verify-a-run) and [Verification errors](/reference/envelope#verification-errors).
 

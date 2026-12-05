@@ -74,7 +74,7 @@ Each body has these fields.
 
 A client accepts a status report with `waiting_for` missing as `null`.
 
-The run request names a workflow and never carries its text. The control plane reads the file from the baseline of the workspace, or from a catalog at its pinned digest, and the caller must be a member of a group in the workspace's `start` list. See [Where a workflow comes from](/reference/workflow-rules#where-a-workflow-comes-from). `daggry inspect` has no route in the table: it reads a file on your machine, and how it reaches the loader is an [open point](/roadmap#open-points).
+The run request names a workflow and never carries its text. The control plane reads the file from the baseline of the workspace, or from a catalog at its pinned digest, and the caller must be able to write to the workspace and, where the workspace's `start` names groups, be a member of one. A workspace that is not a project is refused: the reason is `unknown-repository` when the installation lacks the repository, and the other causes are listed under [`daggry run`](/reference/cli#daggry-run). See [Where a workflow comes from](/reference/workflow-rules#where-a-workflow-comes-from). `daggry inspect` has no route in the table: it reads a file on your machine, and how it reaches the loader is an [open point](/roadmap#open-points).
 
 ## States and reasons
 
@@ -98,7 +98,7 @@ A waiting run reports one of five values in `waiting_for`.
 
 | `waiting_for` | The run waits because | What continues it |
 |---|---|---|
-| `approval` | A step has reached a person validator in its `approvals`. | A yes from a member of the group that is asked. Any other reply from that group sends the work back. See [A person validator](/reference/validators#a-person-validator). |
+| `approval` | A step has reached a person validator in its `approvals`. | A yes from a member of the group that is asked: the validator's `group`, or the `default_group` for a forced approval. Any other reply from that group sends the work back. See [A person validator](/reference/validators#a-person-validator). |
 | `answer` | An agent asked a question. | A reply from a member of a group the run pinned. See [Questions from an agent](/reference/conversation#questions-from-an-agent). |
 | `stuck` | A step has used its attempts, or an agent its turns, and the step's `approvals` name a person. | A grant of one more allowance. See [Bounds](/reference/workflow-rules#bounds). |
 | `input` | The workflow starts with a run input, such as a spec, that nobody has handed in yet. | A member of a group the run pinned hands it in, through the thread. No command for it is defined yet: see [Open points](/roadmap#open-points) and [File shape](/reference/workflow-schema#file-shape). |
