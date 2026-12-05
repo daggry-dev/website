@@ -2,6 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "daggry/observation@1",
   "title": "daggry/observation@1: something that happened in a run, selected by event",
+  "description": "The body of an observation. Daggry seals one for each thing that happens in a run. The event selects the other fields.",
   "type": "object",
   "required": [
     "event"
@@ -13,100 +14,70 @@
         "protected-restored",
         "step-failed",
         "effect-delivered",
-        "threshold-held",
-        "threshold-missed",
         "attempts-exhausted",
         "step-stale",
         "wait-expired"
       ],
-      "x-fact-class": "derived"
-    },
-    "path": {
-      "type": "string",
-      "minLength": 1,
-      "x-fact-class": "derived"
-    },
-    "reason": {
-      "type": "string",
-      "minLength": 1,
-      "x-fact-class": "derived"
+      "x-fact-class": "derived",
+      "description": "What happened."
     },
     "step": {
-      "type": "string",
-      "minLength": 1,
-      "x-fact-class": "derived"
+      "$ref": "#/$defs/name",
+      "x-fact-class": "derived",
+      "description": "The step it happened in."
     },
     "attempt": {
       "type": "integer",
       "minimum": 1,
-      "x-fact-class": "derived"
+      "x-fact-class": "derived",
+      "description": "With step-failed: which try of the job failed."
     },
-    "effect": {
-      "type": "string",
-      "pattern": "^(?!(evidence|daggry)/)([a-z][a-z0-9_]*/)?[a-z][a-z0-9_]*@[1-9][0-9]*$",
-      "description": "The effect, as the workflow names it, such as open_pull_request@1.",
-      "x-fact-class": "derived"
-    },
-    "ref": {
+    "reason": {
       "type": "string",
       "minLength": 1,
-      "x-fact-class": "derived"
+      "x-fact-class": "derived",
+      "description": "Why it happened. With attempts-exhausted: stuck or failed."
+    },
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "x-fact-class": "derived",
+      "description": "With protected-restored: the path that was put back."
+    },
+    "effect": {
+      "$ref": "#/$defs/reference",
+      "x-fact-class": "derived",
+      "description": "With effect-delivered: the effect, as the workflow names it, such as daggry/open_pull_request."
     },
     "kind": {
-      "type": "string",
-      "pattern": "^(?!(evidence|daggry)/)([a-z][a-z0-9_]*/)?[a-z][a-z0-9_]*@[1-9][0-9]*$",
-      "description": "The fact kind the effect delivered, such as pull_request@1.",
-      "x-fact-class": "derived"
+      "$ref": "#/$defs/reference",
+      "x-fact-class": "derived",
+      "description": "With effect-delivered: the fact kind the effect delivered, such as daggry/pull_request."
     },
     "version": {
       "type": "integer",
       "minimum": 1,
-      "description": "The version of the fact kind. An effect applied again after rework seals the next one.",
-      "x-fact-class": "derived"
-    },
-    "threshold": {
-      "type": "string",
-      "pattern": "^(?!(evidence|daggry)/)(([a-z][a-z0-9_]*/)?[a-z][a-z0-9_]*@[1-9][0-9]*|[a-z][a-z0-9_]*)$",
-      "description": "The name of the threshold: a bare name or a published name.",
-      "x-fact-class": "derived"
-    },
-    "facts": {
       "x-fact-class": "derived",
-      "type": "array",
-      "items": {
-        "type": "object",
-        "required": [
-          "name",
-          "value"
-        ],
-        "additionalProperties": false,
-        "properties": {
-          "name": {
-            "type": "string",
-            "minLength": 1
-          },
-          "value": {
-            "type": [
-              "boolean",
-              "integer",
-              "string"
-            ]
-          }
-        }
-      }
+      "description": "With effect-delivered: the version of the fact kind. An effect applied again after rework seals the next one."
+    },
+    "ref": {
+      "type": "string",
+      "minLength": 1,
+      "x-fact-class": "derived",
+      "description": "With effect-delivered: what names the delivered result, such as the URL of a pull request."
     }
   },
   "allOf": [
     {
       "if": {
+        "required": [
+          "event"
+        ],
         "properties": {
           "event": {
             "const": "protected-restored"
           }
-        },
-        "required": [
-          "event"
-        ]
+        }
       },
       "then": {
         "required": [
@@ -119,22 +90,20 @@
           "effect": false,
           "ref": false,
           "kind": false,
-          "version": false,
-          "threshold": false,
-          "facts": false
+          "version": false
         }
       }
     },
     {
       "if": {
+        "required": [
+          "event"
+        ],
         "properties": {
           "event": {
             "const": "step-failed"
           }
-        },
-        "required": [
-          "event"
-        ]
+        }
       },
       "then": {
         "required": [
@@ -147,22 +116,20 @@
           "effect": false,
           "ref": false,
           "kind": false,
-          "version": false,
-          "threshold": false,
-          "facts": false
+          "version": false
         }
       }
     },
     {
       "if": {
+        "required": [
+          "event"
+        ],
         "properties": {
           "event": {
             "const": "effect-delivered"
           }
-        },
-        "required": [
-          "event"
-        ]
+        }
       },
       "then": {
         "required": [
@@ -175,78 +142,20 @@
         "properties": {
           "path": false,
           "reason": false,
-          "attempt": false,
-          "threshold": false,
-          "facts": false
+          "attempt": false
         }
       }
     },
     {
       "if": {
-        "properties": {
-          "event": {
-            "const": "threshold-held"
-          }
-        },
         "required": [
           "event"
-        ]
-      },
-      "then": {
-        "required": [
-          "step",
-          "threshold",
-          "facts"
         ],
-        "properties": {
-          "path": false,
-          "reason": false,
-          "attempt": false,
-          "effect": false,
-          "ref": false,
-          "kind": false,
-          "version": false
-        }
-      }
-    },
-    {
-      "if": {
-        "properties": {
-          "event": {
-            "const": "threshold-missed"
-          }
-        },
-        "required": [
-          "event"
-        ]
-      },
-      "then": {
-        "required": [
-          "step",
-          "threshold",
-          "facts"
-        ],
-        "properties": {
-          "path": false,
-          "reason": false,
-          "attempt": false,
-          "effect": false,
-          "ref": false,
-          "kind": false,
-          "version": false
-        }
-      }
-    },
-    {
-      "if": {
         "properties": {
           "event": {
             "const": "attempts-exhausted"
           }
-        },
-        "required": [
-          "event"
-        ]
+        }
       },
       "then": {
         "required": [
@@ -265,22 +174,20 @@
           "effect": false,
           "ref": false,
           "kind": false,
-          "version": false,
-          "threshold": false,
-          "facts": false
+          "version": false
         }
       }
     },
     {
       "if": {
+        "required": [
+          "event"
+        ],
         "properties": {
           "event": {
             "const": "step-stale"
           }
-        },
-        "required": [
-          "event"
-        ]
+        }
       },
       "then": {
         "required": [
@@ -293,22 +200,20 @@
           "effect": false,
           "ref": false,
           "kind": false,
-          "version": false,
-          "threshold": false,
-          "facts": false
+          "version": false
         }
       }
     },
     {
       "if": {
+        "required": [
+          "event"
+        ],
         "properties": {
           "event": {
             "const": "wait-expired"
           }
-        },
-        "required": [
-          "event"
-        ]
+        }
       },
       "then": {
         "required": [
@@ -321,11 +226,21 @@
           "effect": false,
           "ref": false,
           "kind": false,
-          "version": false,
-          "threshold": false,
-          "facts": false
+          "version": false
         }
       }
     }
-  ]
+  ],
+  "$defs": {
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "description": "A name: a lowercase letter, then lowercase letters, digits and _."
+    },
+    "reference": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*/[a-z][a-z0-9_]*$",
+      "description": "A reference, origin/name. The origin is daggry, project or an alias of the tenant config."
+    }
+  }
 }

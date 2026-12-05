@@ -32,7 +32,7 @@ const rows = [
   },
   {
     "t": "Its approvals",
-    "d": "Validators measure, judges decide, a person approves.",
+    "d": "Validators decide, and a person approves.",
     "tone": "rose",
     "chips": [
       {
@@ -42,16 +42,13 @@ const rows = [
         "t": "verdict"
       },
       {
-        "t": "observation"
-      },
-      {
         "t": "approval"
       },
       {
         "t": "input"
       }
     ],
-    "note": "One measurement for each validator, one verdict for each judge and for each list of validators that stand next to each other, one observation for each threshold, and an approval or an input for each reply. Each is bound to the version it judges."
+    "note": "One measurement for each command validator, one verdict for each limit, model or shipped validator, and an approval or an input for each reply from a person. Each is bound to the version it decides on."
   },
   {
     "t": "An effect step",
@@ -65,7 +62,7 @@ const rows = [
     "note": "After its approvals: what was delivered, such as the pull request."
   },
   {
-    "t": "A step at its bound",
+    "t": "A step at its limit",
     "d": "The step has used its attempts.",
     "tone": "warm",
     "chips": [
@@ -96,6 +93,6 @@ const rows = [
 
 <template>
   <DgRows :rows="rows" left="in a run" right="records sealed">
-    What each part of a run adds to the evidence trail. The start of a run seals a run lock and the work item, which holds the objective, and one record for each run input. An agent or command step seals each kind it produces, such as a spec, a plan or a change, one version for each try; an agent step's records carry the specialist and the digest of its folder, and with freeze the step also seals the frozen files and a measurement for each criterion. Its approvals seal one measurement for each validator, one verdict for each judge and for each list of validators that stand next to each other, one observation for each threshold and an approval or an input for each reply. An effect step seals an observation of what it delivered. A step that has used its attempts seals an observation, and a person's grant of one more allowance is sealed as an approval. At any time, a comment is sealed as an input, and a path put back, a stale step, an expired wait or a failed step as an observation.
+    What each part of a run adds to the evidence trail. The start of a run seals a run lock and the work item, which holds the objective, and one record for each run input. An agent or command step seals each kind it produces, such as a spec, a plan or a change, one version for each try; an agent step's records carry the specialist and the digest of its folder, and with freeze the step also seals the frozen files and a measurement for each criterion. Its approvals seal one measurement for each command validator, one verdict for each limit, model or shipped validator, and an approval or an input for each reply from a person. An effect step seals an observation of what it delivered. A step that has used its attempts seals an observation, and a person's grant of one more allowance is sealed as an approval. At any time, a comment is sealed as an input, and a path put back, a stale step, an expired wait or a failed step as an observation.
   </DgRows>
 </template>

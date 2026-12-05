@@ -4,7 +4,7 @@ import DgIcon from './DgIcon.vue'
 
 // The three steps of the example workflow build_from_spec, shortened: each step keeps `uses`, `produces` and
 // `approvals`, and loses `lead` and `consumes`. The label and the caption say that the file is shortened.
-const file = ['architect:', '  uses: "agent@1"', '  produces: ["plan@1"]', '  approvals: ["product_owner"]', 'build:', '  uses: "agent@1"', '  produces: ["change@1"]', '  approvals: ["project", "coverage@1"]', 'open:', '  uses: "open_pull_request@1"']
+const file = ['architect:', '  uses: daggry/agent', '  produces: [daggry/plan]', '  approvals: [project/product_owner]', 'build:', '  uses: daggry/agent', '  produces: [daggry/change]', '  approvals: [project/core, daggry/coverage]', 'open:', '  uses: daggry/open_pull_request']
 // The two agent steps each run in a runner of their own: the wait for a person after the architect step gives the runner back.
 const pods = ['architect', 'build']
 // What the run of this workflow seals, newest first.
@@ -47,14 +47,14 @@ const recs = ['every criterion covered', 'validators pass', 'plan approved']
               </div>
               <span class="seal">sealed</span>
             </div>
-            <h3><span class="n">3</span>Check and record</h3>
-            <p>What an agent says it did is only a claim. Validators measure it as code. A judge decides from the evidence trail and Daggry signs the verdict. Work that does not pass goes back to the step that made it.</p>
+            <h3><span class="n">3</span>Validate and record</h3>
+            <p>What an agent says it did is only a claim. Validators decide whether it passes, and Daggry signs what each one decided. Work that does not pass goes back to the step that made it.</p>
           </div>
         </li>
       </ol>
     </div>
     <figcaption class="cap">
-      Three stages. You describe the work once, as steps that each name what they make and what must pass. The file in the picture is shortened to three steps of an example workflow. Agents work in throwaway runners. Nothing moves on until everything the step lists has passed: validators measure the work, a judge returns a verdict, and Daggry signs it into the evidence trail.
+      Three stages. You describe the work once, as steps that each name what they make and what must pass. The file in the picture is shortened to three steps of an example workflow. Agents work in throwaway runners. Nothing moves on until everything the step lists has passed: validators decide whether the work passes, and Daggry signs each decision into the evidence trail.
     </figcaption>
   </figure>
 </template>

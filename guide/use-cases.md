@@ -1,8 +1,7 @@
 # What you can use it for
 
 You have work an agent could do, but you cannot tell from its report whether the work is right.
-If a script can check the result, Daggry can run the work, and this page lists nine examples you can copy.
-Read it to decide whether your work fits. Skip it if you already have a workflow in mind.
+If a script can check the result, Daggry can run the work. Check that your work fits, then copy one of nine examples.
 
 ## Work that fits
 
@@ -30,4 +29,4 @@ Daggry checks what a script can check. It does not fit these cases:
 - **The work does not live in files.** A run works on a project's files and delivers its result from them.
 - **The validator is weak.** The evidence trail of a run that passes proves that your script passed. If the script checks little, the pass means little.
 
-Next: [Why use it](/guide/why)
+Next, see [why to use it](/guide/why).

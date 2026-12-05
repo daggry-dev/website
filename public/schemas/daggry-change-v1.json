@@ -2,6 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "daggry/change@1",
   "title": "daggry/change@1: a version of the workspace, the paths it changed and the frozen set",
+  "description": "The body of a change. A step hands in the revision and the paths, and Daggry adds the frozen set.",
   "type": "object",
   "required": [
     "revision",
@@ -13,7 +14,8 @@
     "revision": {
       "type": "string",
       "minLength": 1,
-      "x-fact-class": "claimed"
+      "x-fact-class": "claimed",
+      "description": "The version of the workspace. In a git workspace, a commit."
     },
     "paths": {
       "type": "array",
@@ -21,10 +23,10 @@
         "type": "string",
         "minLength": 1
       },
-      "x-fact-class": "claimed"
+      "x-fact-class": "claimed",
+      "description": "The paths the step changed against the last sealed version."
     },
     "frozen": {
-      "x-fact-class": "derived",
       "type": "array",
       "items": {
         "type": "object",
@@ -36,14 +38,18 @@
         "properties": {
           "path": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "description": "The frozen file."
           },
           "digest": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "description": "The digest of the file's content, as the workspace store names it."
           }
         }
-      }
+      },
+      "x-fact-class": "derived",
+      "description": "The frozen set: every frozen file and its digest. It can be empty."
     }
   }
 }

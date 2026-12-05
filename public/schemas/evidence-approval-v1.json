@@ -1,96 +1,131 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "evidence/approval@1",
-  "title": "evidence/approval@1: a human grant bound to one digest",
+  "$id": "daggry/approval@1",
+  "title": "daggry/approval@1: a human grant bound to one digest",
+  "description": "The body of an approval. Daggry seals one for each yes of a person. Every field is present, and null where it does not apply.",
   "type": "object",
   "required": [
-    "subject",
-    "path",
+    "run",
     "digest",
+    "validator",
+    "group",
+    "step",
+    "path",
+    "author",
+    "channel",
     "source_ref",
     "cited_phrase",
-    "intent_read",
-    "author",
-    "approver",
-    "group",
-    "channel",
-    "step"
+    "intent_read"
   ],
   "additionalProperties": false,
   "properties": {
-    "subject": {
+    "run": {
       "type": "string",
       "minLength": 1,
-      "x-fact-class": "derived"
+      "x-fact-class": "derived",
+      "description": "The run id."
+    },
+    "digest": {
+      "type": "string",
+      "minLength": 1,
+      "x-fact-class": "derived",
+      "description": "The digest the yes is bound to."
+    },
+    "validator": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/reference"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "x-fact-class": "derived",
+      "description": "The person validator that was asked, as the workflow names it, such as project/maintainer or daggry/human. null for an unfreeze grant."
+    },
+    "group": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/name"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "x-fact-class": "derived",
+      "description": "The group that was asked, as the run lock pinned it. null when validator is null."
+    },
+    "step": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/name"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "x-fact-class": "derived",
+      "description": "The step that a grant to a stuck step gives one more allowance. null for any other approval."
     },
     "path": {
       "type": [
         "string",
         "null"
       ],
-      "x-fact-class": "derived"
+      "x-fact-class": "derived",
+      "description": "The frozen path that an unfreeze grant opens. null for any other approval."
     },
-    "digest": {
+    "author": {
       "type": "string",
       "minLength": 1,
-      "x-fact-class": "derived"
+      "x-fact-class": "derived",
+      "description": "The person who said yes, by their identity on the channel, such as github:4411."
+    },
+    "channel": {
+      "$ref": "#/$defs/channel",
+      "x-fact-class": "derived",
+      "description": "The channel the yes came through."
     },
     "source_ref": {
       "type": [
         "string",
         "null"
       ],
-      "x-fact-class": "derived"
+      "x-fact-class": "derived",
+      "description": "The id of the comment, the reaction or the review that holds the yes, as decimal digits. null from the command line."
     },
     "cited_phrase": {
       "type": [
         "string",
         "null"
       ],
-      "x-fact-class": "derived"
+      "x-fact-class": "derived",
+      "description": "The phrase that was read as the yes. null when the person wrote no words."
     },
     "intent_read": {
       "type": [
         "string",
         "null"
       ],
-      "x-fact-class": "derived"
-    },
-    "author": {
+      "x-fact-class": "derived",
+      "description": "How the phrase was read. null when there is none."
+    }
+  },
+  "$defs": {
+    "name": {
       "type": "string",
-      "minLength": 1,
-      "x-fact-class": "derived",
-      "description": "The identity of the person who said yes, on the channel the yes came through, such as github:4411."
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "description": "A name: a lowercase letter, then lowercase letters, digits and _."
     },
-    "approver": {
-      "type": [
-        "string",
-        "null"
-      ],
-      "x-fact-class": "derived",
-      "description": "The approver that was asked, as the workflow names it, such as maintainer or human@3. null for an unfreeze grant."
-    },
-    "group": {
-      "type": [
-        "string",
-        "null"
-      ],
-      "x-fact-class": "derived",
-      "description": "The group the approver names, as the run lock pinned it. null when approver is null."
+    "reference": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*/[a-z][a-z0-9_]*$",
+      "description": "A reference, origin/name. The origin is daggry, project or an alias of the tenant config."
     },
     "channel": {
       "type": "string",
-      "minLength": 1,
-      "x-fact-class": "derived",
-      "description": "The channel the yes came through, such as github-issue or cli."
-    },
-    "step": {
-      "type": [
-        "string",
-        "null"
-      ],
-      "x-fact-class": "derived",
-      "description": "The step a stuck grant gives one more allowance. null for any other approval."
+      "pattern": "^[a-z][a-z0-9-]*$",
+      "description": "A channel, such as github-issue or cli."
     }
   }
 }

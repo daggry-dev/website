@@ -32,7 +32,7 @@
       <text x="480" y="308" text-anchor="middle" class="sm">Change any byte in entry 0 and every later link and signature stops matching.</text>
     </svg>
     </ScrollFrame>
-    <figcaption class="cap">The two entries of the test chain on the Evidence envelope page, shortened. For the status of the signed head kept outside the cluster, see the <a :href="withBase('/roadmap')">roadmap</a>.</figcaption>
+    <figcaption class="cap">Compare these two entries, shortened, with the test chain on the Evidence envelope page. For the status of the signed head kept outside the cluster, see the <a :href="withBase('/roadmap')">roadmap</a>.</figcaption>
   </figure>
 </template>
 <script setup lang="ts">

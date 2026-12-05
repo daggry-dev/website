@@ -15,10 +15,10 @@
 
       <!-- the two records that open a run -->
       <rect x="20" y="40" width="150" height="56" rx="12" class="box"/>
-      <text x="95" y="64" text-anchor="middle" class="md mono">run-lock</text>
+      <text x="95" y="64" text-anchor="middle" class="md mono">run_lock</text>
       <text x="95" y="82" text-anchor="middle" class="sm">pins the rules</text>
       <rect x="20" y="186" width="150" height="56" rx="12" class="box"/>
-      <text x="95" y="210" text-anchor="middle" class="md mono">work-item</text>
+      <text x="95" y="210" text-anchor="middle" class="md mono">work_item</text>
       <text x="95" y="228" text-anchor="middle" class="sm">the objective</text>
 
       <!-- the work: spec, plan, change -->
@@ -32,7 +32,7 @@
       <path d="M236 214H173" class="edge" marker-end="url(#lin-ah)"/>
       <path d="M400 214H379" class="edge" marker-end="url(#lin-ah)"/>
       <path d="M564 214H543" class="edge" marker-end="url(#lin-ah)"/>
-      <text x="236" y="264" class="sm">A version names what its step consumed. A body, such as review, does the same.</text>
+      <text x="236" y="264" class="sm">A version names what its step consumed. A body, such as project/review, does the same.</text>
 
       <!-- input -->
       <rect x="400" y="40" width="140" height="56" rx="12" class="warm"/>
@@ -58,18 +58,18 @@
       <text x="626" y="310" text-anchor="end" class="sm">the version it measured</text>
       <rect x="780" y="330" width="150" height="56" rx="12" class="rose"/>
       <text x="855" y="354" text-anchor="middle" class="md mono">verdict</text>
-      <text x="855" y="372" text-anchor="middle" class="sm">a judge's decision</text>
+      <text x="855" y="372" text-anchor="middle" class="sm">a validator's decision</text>
       <path d="M780 358H707" class="edge" marker-end="url(#lin-ah)"/>
       <path d="M855 330V262H723" class="edge" marker-end="url(#lin-ah)"/>
       <text x="863" y="300" class="sm">the version</text>
-      <text x="863" y="314" class="sm">it judges</text>
+      <text x="863" y="314" class="sm">it decides on</text>
 
       <!-- observation -->
       <rect x="780" y="186" width="150" height="56" rx="12" class="box"/>
       <text x="855" y="210" text-anchor="middle" class="md mono">observation</text>
       <text x="855" y="228" text-anchor="middle" class="sm">a delivery, a stale step</text>
       <text x="855" y="160" text-anchor="middle" class="sm">For an effect, it is the version</text>
-      <text x="855" y="174" text-anchor="middle" class="sm">of a fact kind: pull_request@1</text>
+      <text x="855" y="174" text-anchor="middle" class="sm">of a fact kind: daggry/pull_request</text>
       <path d="M780 214H707" class="edge" marker-end="url(#lin-ah)"/>
       <text x="750" y="204" text-anchor="middle" class="sm">consumed</text>
 
@@ -80,14 +80,14 @@
     </svg>
     </ScrollFrame>
     <figcaption class="cap">
-      What points at what. An arrow runs from a record to a record it names in <code>parents</code>. The run lock and the
+      Follow an arrow from a record to a record it names in <code>parents</code>. The run lock and the
       work item name nothing. A spec, a plan and a change each name the versions their step consumed: a spec the work
-      item, a plan the spec, a change the plan. A body of a kind your project defines, such as <code>review</code>,
+      item, a plan the spec, a change the plan. A body of a kind your project defines, such as <code>project/review</code>,
       does the same. Each new version also names the version before it and every input sealed since. An input names
       the version it answers. An approval is bound to one version. A measurement names the version it measured, and a
-      verdict names the version it judges and the measurements it decided from. An observation names what it concerns.
+      verdict names the version it decides on and the measurements it decided from. An observation names what it concerns.
       The observation of an effect names the versions the effect step consumed, and it is itself the version of the
-      fact kind the effect delivers, such as <code>pull_request@1</code>. Apart from this lineage, every record links
+      fact kind the effect delivers, such as <code>daggry/pull_request</code>. Apart from this lineage, every record links
       to the one sealed just before it.
     </figcaption>
   </figure>
@@ -101,7 +101,7 @@ const work = [
   { x: 564, t: 'change', d: 'the work itself' },
 ]
 const label =
-  'Lineage of the kinds of record. The run lock and the work item name no parent. A spec, a plan and a change each name the versions their step consumed: a spec names the work item, a plan names the spec and a change names the plan. A body of a kind your project defines, such as review, does the same. Each new version also names the version before it and every input sealed since. An input names the version it answers. An approval is bound to one version. A measurement names the version it measured. A verdict names the version it judges and the measurements. An observation names what it concerns. The observation of an effect names the versions its step consumed, and it is the version of the fact kind the effect delivers, such as pull_request@1. Separately, every record links to the record sealed just before it.'
+  'Lineage of the kinds of record. The run lock and the work item name no parent. A spec, a plan and a change each name the versions their step consumed: a spec names the work item, a plan names the spec and a change names the plan. A body of a kind your project defines, such as project/review, does the same. Each new version also names the version before it and every input sealed since. An input names the version it answers. An approval is bound to one version. A measurement names the version it measured. A verdict names the version it decides on and the measurements. An observation names what it concerns. The observation of an effect names the versions its step consumed, and it is the version of the fact kind the effect delivers, such as daggry/pull_request. Separately, every record links to the record sealed just before it.'
 </script>
 <style scoped>
 .chain { stroke: var(--dg-edge); stroke-width: 1.4; fill: none; }

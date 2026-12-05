@@ -9,7 +9,7 @@ const editable = [
 const protectedItems = [
   { t: 'What instructs it', d: "its specialist's folder and the files that tell agents what to do" },
   { t: 'What constrains it', d: 'the workflow, the areas it can write and the protected paths' },
-  { t: 'What judges it', d: 'the validators, the judges and the files they run, and a test frozen earlier in the run' },
+  { t: 'What validates it', d: 'the validators and the files they run, and a test frozen earlier in the run' },
 ]
 </script>
 
@@ -44,9 +44,9 @@ const protectedItems = [
       <p class="outside">Never in the runner: the signing key and the forge key. The runner's token works for this one workspace only.</p>
     </div>
     <figcaption class="cap">
-      What an agent can change. Inside its runner it can edit files in the areas its specialist can write,
+      Inside its runner an agent can edit files in the areas its specialist can write,
       and only in a step that produces a change. What instructs it, what
-      constrains it and what judges it are protected: an edit there is put back and recorded, and the step
+      constrains it and what validates it are protected: an edit there is put back and recorded, and the step
       fails only if the control plane's recheck still finds a violation. Code enforces the rule.
     </figcaption>
   </figure>

@@ -19,7 +19,7 @@ const rows = [
         "tone": "no"
       }
     ],
-    "note": "A validator's run names it."
+    "note": "A command's run names it."
   },
   {
     "code": "style/guide.md",
@@ -29,7 +29,7 @@ const rows = [
         "tone": "no"
       }
     ],
-    "note": "The project lists it in protect.paths."
+    "note": "The project lists it in protect.paths or protect.areas."
   },
   {
     "code": "tests/leave-policy.sh",
@@ -39,7 +39,7 @@ const rows = [
         "tone": "no"
       }
     ],
-    "note": "An earlier step with freeze: [\"tests\"] wrote it. Only a person's unfreeze grant opens it, for the next attempt."
+    "note": "An earlier step with freeze: [project/tests] wrote it. Only a person's unfreeze grant opens it, for the next attempt."
   },
   {
     "code": "README.md",
@@ -67,6 +67,6 @@ const rows = [
 
 <template>
   <DgRows :rows="rows" left="a path in the workspace" right="can the step write it?">
-    Six paths in a workspace and whether a step can write each. The step produces a change, and its specialist has <code>writes: [handbook, tests]</code>. The project config, a validator's script and a path in <code>protect.paths</code> are protected and never writable. A file that an earlier step froze in the area <code>tests</code> is writable only after a person's unfreeze grant, although the specialist can write that area. A path in no area the specialist can write is put back and recorded. A path in the area <code>handbook</code> is writable, because the specialist can write the area and the tenant allows it for the workspace.
+    Take six paths in a workspace. The step produces a change, and its specialist has <code>writes: [project/handbook, project/tests]</code>. The project config, the script of a command and a path in <code>protect.paths</code> or in a <code>protect.areas</code> area are protected and never writable. A file that an earlier step froze in the area <code>tests</code> is writable only after a person's unfreeze grant, although the specialist can write that area. A path in no area the specialist can write is put back and recorded. A path in the area <code>handbook</code> is writable, because the specialist can write the area and the tenant allows it for the workspace.
   </DgRows>
 </template>

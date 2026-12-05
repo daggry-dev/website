@@ -1,57 +1,65 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "evidence/input@1",
-  "title": "evidence/input@1: something said in the thread of a run, bound to one digest",
+  "$id": "daggry/input@1",
+  "title": "daggry/input@1: something said in the thread of a run, bound to one digest",
+  "description": "The body of an input. Daggry seals one for each thing said in the thread of a run that is not a yes.",
   "type": "object",
   "required": [
-    "subject",
+    "run",
     "digest",
-    "source_ref",
     "author",
     "tier",
+    "source_ref",
     "text"
   ],
   "additionalProperties": false,
   "properties": {
-    "subject": {
+    "run": {
       "type": "string",
       "minLength": 1,
-      "x-fact-class": "derived"
+      "x-fact-class": "derived",
+      "description": "The run id."
     },
     "digest": {
       "type": "string",
       "minLength": 1,
-      "x-fact-class": "derived"
+      "x-fact-class": "derived",
+      "description": "The digest of the version the input answers."
+    },
+    "author": {
+      "type": "string",
+      "minLength": 1,
+      "x-fact-class": "derived",
+      "description": "Who said it, by their identity on the channel."
+    },
+    "tier": {
+      "enum": [
+        "member",
+        "writer",
+        "specialist",
+        "code"
+      ],
+      "x-fact-class": "derived",
+      "description": "Who said it. member: a member of a group the run pinned. writer: any other person who can write. specialist: an agent. code: Daggry."
+    },
+    "channel": {
+      "$ref": "#/$defs/channel",
+      "x-fact-class": "derived",
+      "description": "The channel it came through."
     },
     "source_ref": {
       "type": [
         "string",
         "null"
       ],
-      "x-fact-class": "derived"
-    },
-    "author": {
-      "type": "string",
-      "minLength": 1,
-      "x-fact-class": "derived"
-    },
-    "text": {
-      "type": "string",
-      "x-fact-class": "claimed"
-    },
-    "tier": {
-      "enum": [
-        "approver",
-        "writer",
-        "specialist",
-        "code"
-      ],
-      "x-fact-class": "derived"
+      "x-fact-class": "derived",
+      "description": "The id of the comment, as decimal digits. null for an input from code."
     },
     "locator": {
       "type": "string",
       "minLength": 1,
-      "x-fact-class": "derived"
+      "x-fact-class": "derived",
+      "description": "For a review comment: the file and line, as <path>:<line>."
     },
     "review_state": {
       "enum": [
@@ -59,13 +67,20 @@
         "request-changes",
         "comment"
       ],
-      "x-fact-class": "derived"
+      "x-fact-class": "derived",
+      "description": "For a pull request review: its state."
     },
+    "text": {
+      "type": "string",
+      "x-fact-class": "claimed",
+      "description": "What was said, as written. No pass rests on it."
+    }
+  },
+  "$defs": {
     "channel": {
       "type": "string",
-      "minLength": 1,
-      "x-fact-class": "derived",
-      "description": "The channel the reply came through, such as github-issue or cli."
+      "pattern": "^[a-z][a-z0-9-]*$",
+      "description": "A channel, such as github-issue or cli."
     }
   }
 }

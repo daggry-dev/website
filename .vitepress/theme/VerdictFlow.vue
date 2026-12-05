@@ -11,14 +11,14 @@ import DgIcon from './DgIcon.vue'
           <div class="dg-node warm">
             <span class="dg-who">reads</span>
             <b>Sealed records</b>
-            <span>Results code already checked and signed.</span>
+            <span>Results that code checked and signed.</span>
           </div>
           <DgArrow hot />
         </li>
         <li>
-          <div class="dg-node cool check">
-            <span class="dg-who">a judge decides</span>
-            <b>A judge</b>
+          <div class="dg-node cool decides">
+            <span class="dg-who">a validator decides</span>
+            <b>A validator</b>
             <span>For example: a passing test covers every criterion of the plan.</span>
           </div>
           <DgArrow hot />
@@ -26,8 +26,8 @@ import DgIcon from './DgIcon.vue'
         <li>
           <div class="dg-node">
             <span class="dg-who">Daggry seals</span>
-            <b>A verdict: pass, fail or error</b>
-            <span>Same trail, same result, for a judge that is a command.</span>
+            <b>A record: pass, fail or error</b>
+            <span>Same trail, same result, for a limit or a shipped validator.</span>
             <span class="dg-chip ok v"><DgIcon name="tick" />pass</span>
           </div>
           <DgArrow hot />
@@ -53,13 +53,13 @@ import DgIcon from './DgIcon.vue'
         </div>
         <div class="bounce">
           <DgIcon name="back" class="bi" />
-          <span><b>Bounced.</b> No sealed record backs it, so no judge sees it. A claim on its own passes nothing.</span>
+          <span><b>Bounced.</b> No sealed record backs it, so no validator sees it. A claim on its own passes nothing.</span>
         </div>
       </div>
     </div>
     <figcaption class="cap">
-      A judge is given the evidence trail and returns a verdict of pass, fail or error, which Daggry seals. Agents work, code decides, people approve. On a pass, later steps can use the work. On a non-pass the work goes back to the step that made it.
-      What the agent says about its own work is not a record, so no judge reads it and it cannot make a step pass.
+      A validator decides on the sealed work and answers pass, fail or error, and Daggry seals the answer as a record. Agents work, validators decide: code, a model under an approved rubric, or a person. On a pass, later steps can use the work. On a non-pass the work goes back to the step that made it.
+      What the agent says about its own work is not a record, so no validator reads it and it cannot make a step pass.
     </figcaption>
   </figure>
 </template>
@@ -68,7 +68,7 @@ import DgIcon from './DgIcon.vue'
 .v { align-self: flex-start; margin-top: 6px; }
 .ends { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 .ends .dg-node { flex: 1 1 auto; }
-.check { box-shadow: 0 0 0 3px var(--dg-cool-fill); }
+.decides { box-shadow: 0 0 0 3px var(--dg-cool-fill); }
 
 .claim { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 18px; padding-top: 18px; border-top: 1px dashed var(--dg-surface-stroke); }
 .bubble { min-width: 0; padding: 10px 16px; border-radius: 16px 16px 16px 4px; background: var(--dg-bubble); display: flex; flex-direction: column; gap: 2px; }

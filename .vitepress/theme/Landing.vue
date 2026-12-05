@@ -4,26 +4,26 @@ import { SIGNUP_OPEN } from './features'
 
 const proof = [
   { t: 'A changed record shows', d: 'Every result is signed and linked to the one before. Change one byte, and daggry verify shows where.', l: '/guide/concepts/trust' },
-  { t: 'Validators are code', d: 'The same work always gets the same result. An agent cannot talk its way to a pass.', l: '/guide/how-to/add-a-validator' },
-  { t: 'Formats are public', d: 'Read and check the trail with your own tools.', l: '/reference/open-formats' },
+  { t: 'Validators decide', d: 'A validator decides what passes, and an agent cannot persuade it. It is code, a model under a rubric a person approved, or a person.', l: '/guide/how-to/add-a-validator' },
+  { t: 'Formats are public', d: 'Read and verify the trail with your own tools.', l: '/reference/open-formats' },
 ]
 // The five open formats: four kinds of file you write, and the evidence trail Daggry writes.
 const formats = [
   { t: 'Workflow', d: 'The steps of a piece of work: what each one makes and what must pass on it.', l: '/guide/how-to/write-a-workflow' },
   { t: 'Project config', d: 'What the names mean in one project: its team, its validators and what to protect.', l: '/guide/how-to/set-up-a-project' },
-  { t: 'Catalog', d: 'What several projects share, each entry with a version.', l: '/guide/how-to/use-a-catalog' },
+  { t: 'Catalog', d: 'What several projects share, such as a team or a set of validators.', l: '/guide/how-to/use-a-catalog' },
   { t: 'Tenant config', d: 'Who the people are, what starts a run and where a person must approve.', l: '/guide/how-to/set-up-a-tenant' },
   { t: 'Evidence trail', d: 'Every result, signed and linked. Daggry writes it.', l: '/guide/concepts/trust' },
 ]
-// Each chip links to its example's heading on the examples page (VitePress heading slugs).
-const kinds = [
+// Each chip links to its example's heading on the examples page (VitePress heading slugs), or to `h` when the example has a page of its own.
+const kinds: { t: string; a: string; h?: string }[] = [
   { t: 'Review a document', a: 'review-a-document' },
   { t: 'Refresh and publish data', a: 'refresh-and-publish-data' },
-  { t: 'Ship a change from an issue', a: 'ship-a-change-from-an-issue' },
+  { t: 'Ship a change from an issue', a: 'ship-a-change-from-an-issue', h: '/guide/how-to/issue-to-pr' },
   { t: 'Write a sourced report', a: 'write-a-sourced-report' },
   { t: 'Process a list of items', a: 'process-a-list-of-items' },
   { t: 'Migrate files in batches', a: 'migrate-files-in-batches' },
-  { t: 'Update documentation', a: 'update-documentation' },
+  { t: 'Update documentation', a: 'update-documentation', h: '/guide/how-to/autonomy' },
   { t: 'Verify a release', a: 'verify-a-release' },
   { t: 'Audit and report', a: 'audit-and-report' },
 ]
@@ -31,24 +31,24 @@ const kinds = [
 // The example workflow nightly_export, whole: one command step and the validator that must pass on what it wrote.
 // Valid against public/schemas/workflow.json. Split into key/value pieces for colouring.
 const snippet: { k?: string; v?: string; p?: string }[][] = [
-  [{ k: 'format' }, { p: ': ' }, { v: '"daggry/workflow@1"' }],
+  [{ k: 'format' }, { p: ': ' }, { v: 'daggry/workflow@1' }],
   [{ k: 'workflow' }, { p: ':' }],
   [{ p: '  ' }, { k: 'name' }, { p: ': ' }, { v: '"nightly export"' }],
   [{ p: '  ' }, { k: 'purpose' }, { p: ': ' }, { v: '"Produce the nightly export and verify it."' }],
   [{ p: '  ' }, { k: 'inputs' }, { p: ':  []' }],
-  [{ p: '  ' }, { k: 'outputs' }, { p: ': [' }, { v: '"change@1"' }, { p: ']' }],
+  [{ p: '  ' }, { k: 'outputs' }, { p: ': [' }, { v: 'daggry/change' }, { p: ']' }],
   [{ p: '  ' }, { k: 'steps' }, { p: ':' }],
   [{ p: '    ' }, { k: 'run_export' }, { p: ':' }],
-  [{ p: '      ' }, { k: 'uses' }, { p: ': ' }, { v: '"command@1"' }],
-  [{ p: '      ' }, { k: 'runs' }, { p: ': ' }, { v: '"export_data"' }],
-  [{ p: '      ' }, { k: 'produces' }, { p: ': [' }, { v: '"change@1"' }, { p: ']' }],
-  [{ p: '      ' }, { k: 'approvals' }, { p: ': [' }, { v: '"export_matches"' }, { p: ']' }],
+  [{ p: '      ' }, { k: 'uses' }, { p: ': ' }, { v: 'daggry/command' }],
+  [{ p: '      ' }, { k: 'runs' }, { p: ': ' }, { v: 'project/export_data' }],
+  [{ p: '      ' }, { k: 'produces' }, { p: ': [' }, { v: 'daggry/change' }, { p: ']' }],
+  [{ p: '      ' }, { k: 'approvals' }, { p: ': [' }, { v: 'project/export_matches' }, { p: ']' }],
 ]
 
 const doors = [
   { t: 'Understand it', time: '10 minutes', d: 'Read the story of one night, then what you can use Daggry for.', l: '/guide/' },
-  { t: 'See a first run', time: 'Hands on', d: 'A small workflow, your approval and a verified trail. The page shows the design: the built binary reads an earlier shape of the file, and the roadmap says which.', l: '/guide/getting-started' },
-  { t: 'See the build status', time: '2 minutes', d: 'The roadmap is the one page that states what is built.', l: '/roadmap' },
+  { t: 'See a first run', time: 'Hands on', d: 'A small workflow, your approval and a verified trail.', l: '/guide/getting-started' },
+  { t: 'See the roadmap', time: '2 minutes', d: 'The three waves, and the points the design leaves open.', l: '/roadmap' },
 ]
 </script>
 
@@ -58,13 +58,13 @@ const doors = [
       <div class="glow" aria-hidden="true" />
       <img class="mark" :src="withBase('/logo.svg')" alt="" />
       <p class="eyebrow">Daggry · Danish for dawn</p>
-      <h1>Agents do the work.<br /><em>Code checks it.</em></h1>
+      <h1>Agents do the work.<br /><em>Code decides.</em></h1>
       <p class="lede">
-        Agents can work all night, and talk with you on the issue while they do. Daggry makes that safe: code checks
-        every step an agent finishes and signs the result into a trail you can verify yourself.
+        Agents can work all night, and talk with you on the issue while they do. Daggry has validators
+        decide whether each finished step passes, and signs the result into a trail you can verify yourself.
       </p>
       <p class="lede">
-        Daggry is a factory kit. You set up its modules as your own factory, for any work a script can check.
+        Daggry is a factory kit. You set up its modules as your own factory, for any work where a script can tell pass from fail.
       </p>
       <div class="cta">
         <a class="btn primary" :href="withBase('/guide/')">See one night</a>
@@ -90,7 +90,7 @@ const doors = [
       <p class="sub">
         A software example: you label an issue, and it becomes a pull request. You agree the plan with the team in
         plain replies on the issue. One agent writes a test for every criterion, and Daggry shows that each test fails.
-        Another works until they pass, and Daggry runs them again on a clean copy. If a machine dies at 3 a.m., a new
+        Another works until they pass, and Daggry runs them again on a clean copy. If a machine dies at 03:00, a new
         runner starts from the last sealed change. You review the pull request, and your reply is part of the trail.
       </p>
       <Overnight />
@@ -98,7 +98,7 @@ const doors = [
 
     <section class="wide">
       <p class="eyebrow">How it works</p>
-      <h2>Describe it once. <em>Check every step.</em></h2>
+      <h2>Describe it once. <em>Validate every step.</em></h2>
       <p class="sub">
         A workflow is a short file: the steps, what must pass on each one, and the moments a person decides.
         Daggry runs on your own cluster.
@@ -137,7 +137,7 @@ const doors = [
       <p class="eyebrow">Proof, not promises</p>
       <h2>Trust the <em>trail</em>, not the agent.</h2>
       <p class="sub">
-        This is what you read over coffee: every step, what code checked, and a link to the record before.
+        This is what you read in the morning: every step, what passed and who decided, and a link to the record before.
       </p>
       <MorningTrail />
       <div class="proof">
@@ -147,7 +147,7 @@ const doors = [
         </a>
       </div>
       <p class="honest">
-        A seal proves that code checked the result and that the record is unchanged. It does not prove that you chose
+        A seal proves that a validator decided on the result and that the record is unchanged. It does not prove that you chose
         the right validators.
         <a :href="withBase('/guide/concepts/trust')">Read the limits</a>
       </p>
@@ -155,14 +155,14 @@ const doors = [
 
     <section class="wide">
       <p class="eyebrow">What you can use it for</p>
-      <h2>If a script can check it, <em>Daggry can run it</em>.</h2>
+      <h2>If a script can tell pass from fail, <em>Daggry can run it</em>.</h2>
       <p class="sub">
         Software, a document review, a data refresh, an audit. This example needs no agent: it runs a script, and a
         validator must pass on what the script wrote.
       </p>
       <div class="work">
         <ul class="chips">
-          <li v-for="k in kinds" :key="k.a"><a :href="withBase(`/guide/how-to/workflow-patterns#${k.a}`)">{{ k.t }}</a></li>
+          <li v-for="k in kinds" :key="k.a"><a :href="withBase(k.h ?? `/guide/how-to/workflow-patterns#${k.a}`)">{{ k.t }}</a></li>
         </ul>
         <figure class="code">
           <pre tabindex="0" aria-label="Example workflow file"><code><template v-for="(line, i) in snippet" :key="i"><span v-for="(s, j) in line" :key="j" :class="s.k ? 'k' : s.v ? 'v' : 'p'">{{ s.k ?? s.v ?? s.p }}</span>{{ '\n' }}</template></code></pre>

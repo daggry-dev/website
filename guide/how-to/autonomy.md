@@ -2,17 +2,17 @@
 
 A team that can only do one thing is a script. You want your agents to build what an issue asks today, fix a page of documentation tomorrow and refresh an export every night.
 With Daggry a mission is three things: a trigger that says when work starts, an objective that says what is wanted, and a workflow that says how much a person decides.
-Read this page when one workflow runs on your issues and you want to start other work, or to be asked less often.
+To start other work, or to be asked less often, give each kind of work its own mission.
 
 The files on this page are from the example project `example/shop-web`, and they are illustrative.
 
 <Missions />
 
-The diagram shows four missions on one project. Each has its own trigger, objective and workflow, and every run ends in the same kind of evidence trail.
+One project can run four missions. Each has its own trigger, objective and workflow, and every run ends in the same kind of evidence trail.
 
 ## A trigger, an objective and a workflow
 
-A workflow holds no task of its own, so one workflow can serve many missions. The trigger brings the objective and names the workflow. The table shows four missions.
+A workflow holds no task of its own, so one workflow can serve many missions. The trigger brings the objective and names the workflow. Four missions on one project:
 
 | Mission | What starts it | The objective | The workflow | Who decides |
 |---|---|---|---|---|
@@ -28,13 +28,13 @@ The first three are triggers. Triggers live in the tenant config and never in th
 projects:
   example/shop-web:
     triggers:
-      factory_label: { on: issue-labeled, label: factory, workflow: issue_to_pr }
-      docs_label:    { on: issue-labeled, label: docs, workflow: fix_docs }
+      factory_label: { on: issue-labeled, label: factory, workflow: project/issue_to_pr }
+      docs_label:    { on: issue-labeled, label: docs, workflow: project/fix_docs }
       nightly:
         on: schedule
         cron: "0 2 * * *"
         objective: Refresh the export.
-        workflow: nightly_export
+        workflow: project/nightly_export
         conversation: { via: [cli] }
 ```
 
@@ -43,7 +43,7 @@ A trigger names a workflow that the tenant allows for the workspace. A schedule 
 The fourth mission is one command. You must be in a group that can start runs on the workspace.
 
 ```sh
-daggry run --workflow fix_docs --workspace example/shop-web --objective "Correct the install steps in docs/setup.md."
+daggry run --workflow project/fix_docs --workspace example/shop-web --objective "Correct the install steps in docs/setup.md."
 ```
 
 A standing objective is often vague, and a workflow with agents can take it: in `issue_to_pr` the product manager and the software architect turn the objective into a spec and a plan with criteria that code can decide on, as they do for an issue you wrote.
@@ -52,96 +52,113 @@ A standing objective is often vague, and a workflow with agents can take it: in 
 
 ## Choose how much you decide
 
-Approving everything by hand does not scale, and approving nothing is how a bad change reaches `main`. Pick a level for each mission.
+Approving everything by hand takes too much time. Approving nothing lets a bad change reach `main`. Pick a level for each mission.
 
 <AutonomyLevels />
 
-The diagram shows three levels: a person approves the plan and the merge, a person is asked only when a threshold is missed, or no person is asked.
+A level is what a workflow lists in `approvals`. To be asked less, list fewer person validators and more code. See [Approvals](/reference/approvals).
 
-A level is what a workflow lists in `approvals`. `approvals` lists everything that must pass: code first, people last. Code seals a verdict; only a person seals an approval. To be asked less, list fewer approvers and more code.
-
-**Level 1: a person on the plan and the merge.** List an approver on the step that makes the plan and on the step that merges. These are two steps of `issue_to_pr`.
+**Level 1: a person on the plan and the merge.** List a person validator on the step that makes the plan and on the step that merges. These are two steps of `issue_to_pr`.
 
 ```yaml
 architect:
-  uses: "agent@1"
-  lead: "software_architect"
-  consumes: ["spec@1"]
-  produces: ["plan@1"]
-  approvals: ["product_owner"]
+  uses: daggry/agent
+  lead: project/software_architect
+  consumes: [daggry/spec]
+  produces: [daggry/plan]
+  approvals: [project/product_owner]
 merge:
-  uses: "merge_pull_request@1"
-  consumes: ["change@1", "pull_request@1", "review"]
-  produces: ["merge_commit@1"]
-  approvals: ["maintainer"]
+  uses: daggry/merge_pull_request
+  consumes: [daggry/change, daggry/pull_request, project/review]
+  produces: [daggry/merge_commit]
+  approvals: [project/maintainer]
 ```
 
-**Level 2: a person only when a threshold is missed.** A threshold is a named limit on a change that code decides on. Its key `else` names the approver to ask when the limit does not hold.
+**Level 2: a person only when a limit does not hold.** A limit is a validator that decides on a number. Its key `else` names the person validator to ask when the limit does not hold.
 
 ```yaml
 # .daggry/project.yaml (excerpt)
-thresholds:
-  no_migrations: { outside: [migrations], else: dba }
+areas:
+  migrations: { paths: ["db/migrations/**"], role: source }
+validators:
+  no_migrations: { uses: daggry/limit, fact: files, in: [project/migrations], max: 0, else: project/dba }
+  dba:           { uses: daggry/human, group: database_admins }
 ```
 
-While the change stays outside the area `migrations`, `no_migrations` holds and asks nobody. When the change touches `migrations`, the database administrators are asked, and their answer decides. The `merge` step of the workflow [`feature_in_the_open`](/reference/workflow-rules#order) lists it:
+While the change stays outside the area `migrations`, `no_migrations` holds and asks nobody. When the change touches `migrations`, the database administrators are asked, and their yes answers the limit. The `merge` step of the workflow [`feature_in_the_open`](/reference/workflow-rules#order) lists it:
 
 ```yaml
 merge:
-  uses: "merge_pull_request@1"
-  consumes: ["change@1", "pull_request@1"]
-  produces: ["merge_commit@1"]
-  approvals: ["no_migrations", "human@3"]
+  uses: daggry/merge_pull_request
+  consumes: [daggry/change, daggry/pull_request]
+  produces: [daggry/merge_commit]
+  approvals: [project/no_migrations, daggry/human]
 ```
 
-That step also lists `human@3`, so the tenant's default group is asked about every merge, and the database administrators only when they are needed. Leave the second entry out, and a person is asked only when the threshold is missed.
+That step also lists `daggry/human`, so the tenant's default group is asked about every merge, and the database administrators only when they are needed. Leave the second entry out, and a person is asked only when the limit does not hold.
 
 **Level 3: no person.** List only code. This is the first step of `fix_docs`.
 
 ```yaml
 write:
-  uses: "agent@1"
-  lead: "technical_writer"
-  consumes: ["work_item@1"]
-  produces: ["change@1"]
-  approvals: ["docs_ok", "small_docs"]
+  uses: daggry/agent
+  lead: project/technical_writer
+  consumes: [daggry/work_item]
+  produces: [daggry/change]
+  approvals: [project/docs_ok]
   attempts: 3
 ```
 
-`docs_ok` is a check: its validators must pass. `small_docs` is a threshold with no `else`: it holds when the change stays inside the area `docs` and within 200 lines, and Daggry had to put back no protected or frozen path. A change that misses it does not pass, and the technical writer gets the facts and makes the change smaller. The two steps that deliver list no `approvals`, so the fix is merged with no person.
+`project/docs_ok` is a named list of validators, defined in the project config.
 
-**In the trail:** each time a threshold decides, Daggry seals an observation with the event `threshold-held` or `threshold-missed` and the facts it read. You can always see why a change merged without a person. See [Thresholds](/reference/approvals#thresholds).
+```yaml
+# .daggry/project.yaml (excerpt)
+areas:
+  docs: { paths: ["docs/**"], role: docs }
+commands:
+  scan_links: { run: [sh, scripts/links.sh] }
+validators:
+  links:            { uses: daggry/command, runs: project/scan_links, output: document }
+  docs_only:        { uses: daggry/limit, fact: files, not_in: [project/docs], max: 0 }
+  small_change:     { uses: daggry/limit, fact: lines, max: 200 }
+  nothing_restored: { uses: daggry/limit, fact: restored, max: 0 }
+  docs_ok:          [project/links, project/docs_only, project/small_change, project/nothing_restored]
+```
+
+The links must resolve. The change must stay inside the area `docs` and within 200 lines, and Daggry must have put back no protected or frozen path. None of the limits has an `else`, so no person is asked. A change that misses one does not pass, and the technical writer gets the facts and makes the change smaller. The two steps that deliver list no `approvals`, so the fix is merged with no person.
+
+**In the trail:** each limit seals a verdict with one finding, such as `lines is 38, max is 200`. You can always see why a change merged without a person. See [A limit](/reference/validators#a-limit).
 
 ::: details The whole workflow for the documentation mission
 This is `fix_docs`, the file `.daggry/workflows/fix_docs.yaml` of the example project. The steps run in this order: `write`, `open`, `publish`.
 
 ```yaml
-format: "daggry/workflow@1"
+format: daggry/workflow@1
 workflow:
   name: "fix documentation"
   purpose: "Correct a reported documentation issue."
-  inputs:  ["work_item@1"]
-  outputs: ["merge_commit@1"]
+  inputs:  [daggry/work_item]
+  outputs: [daggry/merge_commit]
   steps:
     write:
-      uses: "agent@1"
-      lead: "technical_writer"
-      consumes: ["work_item@1"]
-      produces: ["change@1"]
-      approvals: ["docs_ok", "small_docs"]
+      uses: daggry/agent
+      lead: project/technical_writer
+      consumes: [daggry/work_item]
+      produces: [daggry/change]
+      approvals: [project/docs_ok]
       attempts: 3
     open:
-      uses: "open_pull_request@1"
-      consumes: ["change@1"]
-      produces: ["pull_request@1"]
+      uses: daggry/open_pull_request
+      consumes: [daggry/change]
+      produces: [daggry/pull_request]
     publish:
-      uses: "merge_pull_request@1"
-      consumes: ["change@1", "pull_request@1"]
-      produces: ["merge_commit@1"]
+      uses: daggry/merge_pull_request
+      consumes: [daggry/change, daggry/pull_request]
+      produces: [daggry/merge_commit]
 ```
 :::
 
-## The tenant has the last word
+## The tenant can require approval
 
 A workflow can ask for less of you. It cannot overrule your organisation. The tenant config can require a person at fixed points of every workflow, whatever the workflow lists.
 
@@ -152,21 +169,16 @@ approval:
   default_group: maintainers
 ```
 
-With `plan`, a person approves every plan. `fix_docs` makes no plan, so it still runs with no person. With `effect` in the list too, a person approves before every effect: Daggry adds `human@3` to `open` and to `publish` of `fix_docs`, and `daggry check` prints it. No workflow, project or threshold can remove a forced approval. See [Forced approvals](/reference/approvals#forced-approvals).
+With `plan`, a person approves every plan. `fix_docs` makes no plan, so it still runs with no person. With `effect` in the list too, a person approves before every effect, also in `fix_docs`. See [Forced approvals](/reference/approvals#forced-approvals).
 
-## Know the limits
+## Know what code does not decide
 
-Fewer approvals shift the weight to code, so know what code does and does not decide.
+Fewer approvals shift the weight to code.
 
 - **An unattended run never waits.** When a step that lists no person has used its tries, the run fails at once. `write` gets 3 tries, and after the third non-pass the run of `fix_docs` ends `failed`.
-- **A threshold reads the size and the place of a change.** It reads nothing about what the change says.
+- **A limit reads the size and the place of a change, or a number that a command reported.** It reads nothing about what the change says.
 - **A pass means your validators passed.** It does not mean the change is right. A level is only as good as the validators behind it.
 
-Start with a person on the plan and the merge, read a few trails, and remove an approver when the validators have earned it.
+Start with a person on the plan and the merge, read a few trails, and remove a person validator from the list when the other validators have earned it.
 
-Related:
-
-- [From a labelled issue to a merged pull request](/guide/how-to/issue-to-pr)
-- [Ask a person to approve](/guide/how-to/add-an-approver)
-- [Approvals](/reference/approvals)
-- [Why you can trust a run](/guide/concepts/trust)
+Next, [verify a run](/guide/how-to/verify-a-run) that no person watched.

@@ -1,7 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "evidence/measurement@1",
-  "title": "evidence/measurement@1: what a validator reported on one version of the workspace",
+  "$id": "daggry/measurement@1",
+  "title": "daggry/measurement@1: what a validator reported on one version of the workspace",
+  "description": "The body of a measurement. Daggry seals one for each run of a command validator.",
   "type": "object",
   "required": [
     "label",
@@ -10,35 +11,79 @@
   ],
   "additionalProperties": false,
   "properties": {
+    "validator": {
+      "$ref": "#/$defs/reference",
+      "x-fact-class": "derived",
+      "description": "The command validator that ran. Never a named list."
+    },
     "label": {
       "type": "string",
       "minLength": 1,
-      "x-fact-class": "derived"
+      "x-fact-class": "derived",
+      "description": "Which version was measured: base, head or red."
     },
     "revision": {
       "type": "string",
       "minLength": 1,
-      "x-fact-class": "claimed"
+      "x-fact-class": "claimed",
+      "description": "The version of the workspace that was measured. In a git workspace, a commit."
     },
     "criterion": {
       "type": "string",
       "minLength": 1,
-      "x-fact-class": "derived"
+      "x-fact-class": "derived",
+      "description": "With the label red: the id of the criterion the measurement proves."
+    },
+    "output": {
+      "$ref": "#/$defs/outputFormat",
+      "x-fact-class": "derived",
+      "description": "The output format the validator names."
     },
     "exit_code": {
       "type": "integer",
-      "x-fact-class": "derived"
-    },
-    "validator": {
-      "type": "string",
-      "pattern": "^(?!project$)(?!(evidence|daggry)/)(([a-z][a-z0-9_]*/)?[a-z][a-z0-9_]*@[1-9][0-9]*|[a-z][a-z0-9_]*)$",
       "x-fact-class": "derived",
-      "description": "The validator that measured: a bare name (a lowercase letter, then lowercase letters, digits and _) or a published name such as licence_terms@1. A catalog prefix goes with a published name only. Never project: a measurement names the validator that ran."
+      "description": "The exit code of the command."
     },
-    "output": {
+    "outcome": {
+      "$ref": "#/$defs/outcome",
+      "x-fact-class": "derived",
+      "description": "What the validator reported: pass, fail or error."
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/finding"
+      },
+      "x-fact-class": "derived",
+      "description": "The findings. It can be empty."
+    },
+    "metrics": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "number"
+      },
+      "propertyNames": {
+        "$ref": "#/$defs/name"
+      },
+      "x-fact-class": "derived",
+      "description": "Numbers the validator reported, keyed by metric name."
+    }
+  },
+  "$defs": {
+    "name": {
       "type": "string",
-      "minLength": 1,
-      "x-fact-class": "derived"
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "description": "A name: a lowercase letter, then lowercase letters, digits and _."
+    },
+    "reference": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*/[a-z][a-z0-9_]*$",
+      "description": "A reference, origin/name. The origin is daggry, project or an alias of the tenant config."
+    },
+    "outputFormat": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]*$",
+      "description": "The name of an output format: exit-code, document, or a tool format such as junit."
     },
     "outcome": {
       "enum": [
@@ -46,55 +91,47 @@
         "fail",
         "error"
       ],
-      "x-fact-class": "derived"
+      "description": "pass, fail or error."
     },
-    "findings": {
-      "x-fact-class": "derived",
-      "type": "array",
-      "items": {
-        "type": "object",
-        "required": [
-          "id",
-          "outcome",
-          "message"
-        ],
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string",
-            "minLength": 1
-          },
-          "outcome": {
-            "enum": [
-              "pass",
-              "fail",
-              "error",
-              "skip"
-            ]
-          },
-          "locator": {
-            "type": "string",
-            "minLength": 1
-          },
-          "path": {
-            "type": "string",
-            "minLength": 1
-          },
-          "message": {
-            "type": "string"
-          }
-        }
-      }
-    },
-    "metrics": {
+    "finding": {
       "type": "object",
-      "propertyNames": {
-        "pattern": "^[a-z][a-z0-9_]*$"
+      "required": [
+        "id",
+        "outcome",
+        "message"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What the finding is about, such as the name of a test."
+        },
+        "outcome": {
+          "enum": [
+            "pass",
+            "fail",
+            "error",
+            "skip"
+          ],
+          "description": "pass, fail, error or skip."
+        },
+        "locator": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Where the finding is, as the validator gave it."
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The path part of the locator, when the locator names a file of the workspace."
+        },
+        "message": {
+          "type": "string",
+          "description": "What the validator said. It can be empty."
+        }
       },
-      "additionalProperties": {
-        "type": "number"
-      },
-      "x-fact-class": "derived"
+      "description": "One finding."
     }
   }
 }

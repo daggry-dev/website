@@ -18,7 +18,7 @@ import Compare from './Compare.vue'
 import MorningTrail from './MorningTrail.vue'
 import HowItWorks from './HowItWorks.vue'
 import SealFlow from './SealFlow.vue'
-import CheckFlow from './CheckFlow.vue'
+import VerdictFlow from './VerdictFlow.vue'
 import ValidatorFlow from './ValidatorFlow.vue'
 import Boundary from './Boundary.vue'
 import Notice from './Notice.vue'
@@ -46,7 +46,7 @@ import RunStates from './RunStates.vue'
 import CliFlow from './CliFlow.vue'
 import PathMap from './PathMap.vue'
 import FactClasses from './FactClasses.vue'
-import JudgeKinds from './JudgeKinds.vue'
+import WhoValidates from './WhoValidates.vue'
 import KindMap from './KindMap.vue'
 import ProjectConfigMap from './ProjectConfigMap.vue'
 import TenantConfigMap from './TenantConfigMap.vue'
@@ -67,7 +67,7 @@ export default {
     app.component('MorningTrail', MorningTrail)
     app.component('HowItWorks', HowItWorks)
     app.component('SealFlow', SealFlow)
-    app.component('CheckFlow', CheckFlow)
+    app.component('VerdictFlow', VerdictFlow)
     app.component('ValidatorFlow', ValidatorFlow)
     app.component('Boundary', Boundary)
     app.component('Signup', Signup)
@@ -94,7 +94,7 @@ export default {
     app.component('CliFlow', CliFlow)
     app.component('PathMap', PathMap)
     app.component('FactClasses', FactClasses)
-    app.component('JudgeKinds', JudgeKinds)
+    app.component('WhoValidates', WhoValidates)
     app.component('KindMap', KindMap)
     app.component('ProjectConfigMap', ProjectConfigMap)
     app.component('TenantConfigMap', TenantConfigMap)

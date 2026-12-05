@@ -2,19 +2,19 @@
 import DgRows from './DgRows.vue'
 const rows = [
   {
-    "code": "daggry check",
+    "code": "daggry inspect",
     "chips": [],
-    "note": "Prints what Daggry made of a workflow file: the order of the steps and every name. Seals nothing."
+    "note": "Prints what Daggry made of a workflow file: the order of the steps and every reference. Seals nothing."
   },
   {
     "code": "daggry run",
     "tone": "cool",
     "chips": [
       {
-        "t": "run-lock"
+        "t": "run_lock"
       },
       {
-        "t": "work-item"
+        "t": "work_item"
       }
     ],
     "note": "A run starts. The work item holds the objective. Each step then seals its own records."
@@ -50,6 +50,6 @@ const rows = [
 
 <template>
   <DgRows :rows="rows" left="you run" right="in the trail">
-    The six commands and what each does to the evidence trail. <code>daggry check</code> reads a workflow file and starts nothing. <code>daggry run</code> starts a run, which seals a run lock and the work item. <code>daggry status</code> and <code>daggry logs</code> read. <code>daggry approve</code> seals an approval bound to a digest. <code>daggry verify</code> recomputes the trail on your machine.
+    The six commands and what each does to the evidence trail. <code>daggry inspect</code> reads a workflow file and starts nothing. <code>daggry run</code> starts a run, which seals a run lock and the work item. <code>daggry status</code> and <code>daggry logs</code> read. <code>daggry approve</code> seals an approval bound to a digest. <code>daggry verify</code> recomputes the trail on your machine.
   </DgRows>
 </template>

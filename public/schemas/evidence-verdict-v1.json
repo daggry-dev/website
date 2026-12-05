@@ -1,10 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "evidence/verdict@1",
-  "title": "evidence/verdict@1: what a judge decided from the evidence trail",
+  "$id": "daggry/verdict@1",
+  "title": "daggry/verdict@1: what a validator decided",
+  "description": "The body of a verdict. Daggry seals one for each limit, model validator and shipped validator that decides.",
   "type": "object",
   "required": [
-    "judge",
+    "validator",
     "version",
     "outcome",
     "findings",
@@ -12,63 +13,28 @@
   ],
   "additionalProperties": false,
   "properties": {
-    "judge": {
-      "type": "string",
-      "pattern": "^(?!(evidence|daggry)/)(([a-z][a-z0-9_]*/)?[a-z][a-z0-9_]*@[1-9][0-9]*|[a-z][a-z0-9_]*)$",
-      "description": "The judge that returned this verdict: default, coverage@1, no_regression@1, fails_on_baseline@1 or a judge you declare, by its bare name or its published name."
+    "validator": {
+      "$ref": "#/$defs/reference",
+      "description": "The validator that decided: a limit, a model validator or a shipped validator such as daggry/coverage."
     },
     "version": {
       "type": "string",
       "minLength": 1,
-      "description": "The version of the judge."
+      "description": "The version of the validator."
     },
     "outcome": {
-      "enum": [
-        "pass",
-        "fail",
-        "error"
-      ],
-      "x-fact-class": "derived"
+      "$ref": "#/$defs/outcome",
+      "x-fact-class": "derived",
+      "description": "What the validator decided: pass, fail or error."
     },
     "findings": {
       "type": "array",
       "items": {
-        "type": "object",
-        "required": [
-          "id",
-          "outcome",
-          "message"
-        ],
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string",
-            "minLength": 1
-          },
-          "outcome": {
-            "enum": [
-              "pass",
-              "fail",
-              "error",
-              "skip"
-            ]
-          },
-          "locator": {
-            "type": "string",
-            "minLength": 1
-          },
-          "path": {
-            "type": "string",
-            "minLength": 1
-          },
-          "message": {
-            "type": "string"
-          }
-        }
-      }
+        "$ref": "#/$defs/finding"
+      },
+      "description": "The findings. It can be empty."
     },
     "facts": {
-      "x-fact-class": "derived",
       "type": "array",
       "items": {
         "type": "object",
@@ -81,24 +47,83 @@
         "properties": {
           "name": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "description": "The name of the fact, such as change_lines."
           },
           "class": {
             "enum": [
               "derived",
-              "judged"
+              "assessed"
             ],
-            "description": "derived: computed by code. judged: a rubric judge's answer under a rubric a person approved."
+            "description": "derived: computed by code. assessed: a model validator's answer under a rubric a person approved."
           },
           "value": {
             "type": [
               "boolean",
               "integer",
               "string"
-            ]
+            ],
+            "description": "The value. Never a fraction."
           }
         }
-      }
+      },
+      "x-fact-class": "derived",
+      "description": "The facts the verdict rests on."
+    }
+  },
+  "$defs": {
+    "reference": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*/[a-z][a-z0-9_]*$",
+      "description": "A reference, origin/name. The origin is daggry, project or an alias of the tenant config."
+    },
+    "outcome": {
+      "enum": [
+        "pass",
+        "fail",
+        "error"
+      ],
+      "description": "pass, fail or error."
+    },
+    "finding": {
+      "type": "object",
+      "required": [
+        "id",
+        "outcome",
+        "message"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What the finding is about, such as the name of a test."
+        },
+        "outcome": {
+          "enum": [
+            "pass",
+            "fail",
+            "error",
+            "skip"
+          ],
+          "description": "pass, fail, error or skip."
+        },
+        "locator": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Where the finding is, as the validator gave it."
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The path part of the locator, when the locator names a file of the workspace."
+        },
+        "message": {
+          "type": "string",
+          "description": "What the validator said. It can be empty."
+        }
+      },
+      "description": "One finding."
     }
   }
 }

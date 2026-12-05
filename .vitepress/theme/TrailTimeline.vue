@@ -5,8 +5,8 @@ const lanes = ['A person', 'A specialist', 'Code']
 type Row = { stage?: string; gap?: string; lane?: number; kind?: string; id?: string; d?: string; p?: string[] }
 const rows: Row[] = [
   { stage: 'The run starts' },
-  { lane: 2, kind: 'run-lock', id: 'run-lock', d: 'Pins the workflow, the order of its steps, the five specialists, the validators, the judges and the groups with their members.', p: [] },
-  { lane: 2, kind: 'work-item', id: 'work-item', d: 'The objective: the issue Anna labelled.', p: [] },
+  { lane: 2, kind: 'run_lock', id: 'run-lock', d: 'Pins the workflow, the order of its steps, the five specialists, the validators, each named list a step names and each list inside it, and the groups with their members.', p: [] },
+  { lane: 2, kind: 'work_item', id: 'work-item', d: 'The objective: the issue Anna labelled.', p: [] },
   { stage: 'pm' },
   { lane: 1, kind: 'spec', id: 'spec-1', d: 'product_manager: four acceptance criteria.', p: ['work-item'] },
   { lane: 0, kind: 'input', id: 'input-1', d: 'Anna, product owner: "Add status filtering, leave out PII."', p: ['spec-1'] },
@@ -21,20 +21,19 @@ const rows: Row[] = [
   { stage: 'test_writer' },
   { lane: 1, kind: 'change', id: 'change-1', d: 'test_engineer: one test for each criterion. The files it wrote in the area tests are frozen.', p: ['plan-2'] },
   { lane: 2, kind: 'measurement', id: 'test_writer-red', d: 'One for each criterion: the frozen test fails on the baseline.', p: ['change-1'] },
-  { lane: 2, kind: 'verdict', id: 'verdict-1', d: 'fails_on_baseline@1: pass.', p: ['change-1', 'test_writer-red', 'plan-2'] },
+  { lane: 2, kind: 'verdict', id: 'verdict-1', d: 'daggry/fails_on_baseline: pass.', p: ['change-1', 'test_writer-red', 'plan-2'] },
   { stage: 'dev, attempt 1' },
   { lane: 1, kind: 'change', id: 'change-2', d: 'developer: the first try at the work.', p: ['plan-2', 'change-1'] },
-  { lane: 2, kind: 'measurement', id: 'dev-head, dev-head-licence_terms@1', d: 'On a clean copy: two tests fail. The licence terms hold.', p: ['change-2'] },
-  { lane: 2, kind: 'verdict', id: 'verdict-2', d: 'default: fail. The two judges listed after it do not run on this version.', p: ['change-2', 'dev-head', 'dev-head-licence_terms@1'] },
-  { gap: 'Attempt 2: change-3 names plan-2 and change-2, and gets its own measurements and verdict-3. One test still fails.' },
+  { lane: 2, kind: 'measurement', id: 'dev-head, dev-head-licence_terms', d: 'On a clean copy: two tests fail. The licence terms hold.', p: ['change-2'] },
+  { lane: 2, kind: 'measurement', id: 'dev-base', d: 'The tests on the baseline, for daggry/no_regression. Taken once in the run.', p: [] },
+  { lane: 2, kind: 'verdict', id: 'verdict-2 to verdict-4', d: 'project/no_skips: pass. daggry/no_regression: pass. daggry/coverage: fail, two criteria are not covered. All three run although a test failed, so the developer gets every finding.', p: ['change-2', 'dev-head', 'dev-head-licence_terms', 'dev-base', 'plan-2'] },
+  { gap: 'Attempt 2: change-3 names plan-2 and change-2, and gets its own measurements and verdict-5 to verdict-7. One test still fails.' },
   { stage: 'dev, attempt 3' },
   { lane: 1, kind: 'change', id: 'change-4', d: 'developer: the third try.', p: ['plan-2', 'change-3'] },
-  { lane: 2, kind: 'measurement', id: 'dev-head, dev-head-licence_terms@1', d: 'On a clean copy: every test passes.', p: ['change-4'] },
-  { lane: 2, kind: 'verdict', id: 'verdict-4', d: 'default: pass.', p: ['change-4', 'dev-head', 'dev-head-licence_terms@1'] },
-  { lane: 2, kind: 'measurement', id: 'dev-base', d: 'The tests on the baseline, for no_regression@1.', p: [] },
-  { lane: 2, kind: 'verdict', id: 'verdict-5, verdict-6', d: 'no_regression@1: pass. coverage@1: pass, every criterion is covered.', p: ['change-4', 'dev-head', 'dev-base', 'plan-2'] },
+  { lane: 2, kind: 'measurement', id: 'dev-head, dev-head-licence_terms', d: 'On a clean copy: every test passes.', p: ['change-4'] },
+  { lane: 2, kind: 'verdict', id: 'verdict-8 to verdict-10', d: 'project/no_skips: pass. daggry/no_regression: pass. daggry/coverage: pass, every criterion is covered.', p: ['change-4', 'dev-head', 'dev-head-licence_terms', 'dev-base', 'plan-2'] },
   { stage: 'open' },
-  { lane: 2, kind: 'observation', id: 'open-delivered-1', d: 'effect-delivered: the draft pull request is open. Version 1 of pull_request@1.', p: ['change-4'] },
+  { lane: 2, kind: 'observation', id: 'open-delivered-1', d: 'effect-delivered: the draft pull request is open. Version 1 of daggry/pull_request.', p: ['change-4'] },
   { lane: 0, kind: 'input', id: 'input-4', d: 'Marcus, writer: a comment on one line.', p: ['change-4'] },
   { stage: 'code_review' },
   { lane: 1, kind: 'review', id: 'review-1', d: 'code_reviewer: the review.', p: ['spec-2', 'plan-2', 'change-4', 'input-4'] },
@@ -42,14 +41,14 @@ const rows: Row[] = [
   { lane: 0, kind: 'input', id: 'input-5', d: 'Ben, maintainer: "Stream the export. A large order list times out." Not a yes.', p: ['change-4'] },
   { lane: 1, kind: 'change', id: 'change-5', d: 'developer: the fix, attempt 4.', p: ['plan-2', 'change-4', 'input-4', 'input-5'] },
   { lane: 2, kind: 'observation', id: 'observation-1, observation-2', d: 'step-stale: open and code_review used change-4, so they will run again.', p: ['change-5'] },
-  { lane: 2, kind: 'measurement', id: 'dev-head, dev-head-licence_terms@1', d: 'On a clean copy: every test passes.', p: ['change-5'] },
-  { lane: 2, kind: 'verdict', id: 'verdict-7 to verdict-9', d: 'default, no_regression@1 and coverage@1: pass.', p: ['change-5', 'dev-head', 'dev-head-licence_terms@1', 'dev-base', 'plan-2'] },
+  { lane: 2, kind: 'measurement', id: 'dev-head, dev-head-licence_terms', d: 'On a clean copy: every test passes.', p: ['change-5'] },
+  { lane: 2, kind: 'verdict', id: 'verdict-11 to verdict-13', d: 'project/no_skips, daggry/no_regression and daggry/coverage: pass.', p: ['change-5', 'dev-head', 'dev-head-licence_terms', 'dev-base', 'plan-2'] },
   { stage: 'open and code_review run again' },
-  { lane: 2, kind: 'observation', id: 'open-delivered-2', d: 'effect-delivered: the pull request is updated. Version 2 of pull_request@1.', p: ['change-5'] },
+  { lane: 2, kind: 'observation', id: 'open-delivered-2', d: 'effect-delivered: the pull request is updated. Version 2 of daggry/pull_request.', p: ['change-5'] },
   { lane: 1, kind: 'review', id: 'review-2', d: 'code_reviewer: the review of the new change.', p: ['spec-2', 'plan-2', 'change-5', 'review-1', 'input-5'] },
   { stage: 'merge' },
   { lane: 0, kind: 'approval', id: 'approval-3', d: 'Ben: an approving review.', p: ['change-5'] },
-  { lane: 2, kind: 'observation', id: 'merge-delivered-1', d: 'effect-delivered: merged as one commit. Version 1 of merge_commit@1.', p: ['change-5', 'open-delivered-2', 'review-2'] },
+  { lane: 2, kind: 'observation', id: 'merge-delivered-1', d: 'effect-delivered: merged as one commit. Version 1 of daggry/merge_commit.', p: ['change-5', 'open-delivered-2', 'review-2'] },
 ]
 const tone = ['warm', 'cool', 'rose']
 </script>
@@ -77,9 +76,9 @@ const tone = ['warm', 'cool', 'rose']
       </template>
     </div>
     <figcaption class="cap">
-      One run of <code>issue_to_pr</code>, record by record, from top to bottom in the order of the trail. The column
-      says who caused each record: a person, a specialist or code. Code seals all of them. The last column lists the
-      record's parents. The run lock and the work item open the run. Spec 2 names the work item, spec 1 and Anna's
+      Read the run of <code>issue_to_pr</code> from top to bottom, in the order of the trail. The column
+      says who caused each record: a person, a specialist or code. Code seals all of them. Follow the last column to
+      the record's parents. The run lock and the work item open the run. Spec 2 names the work item, spec 1 and Anna's
       reply, and her approval is bound to spec 2. The plan goes the same way. The test engineer's change 1 holds the
       frozen tests, and a verdict confirms that each test fails on the baseline. The developer's changes 2 to 4 each
       get measurements and verdicts, and each names the plan and the change before it. Change 4 passes. The draft pull

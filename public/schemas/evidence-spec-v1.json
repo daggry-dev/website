@@ -1,7 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "evidence/spec@1",
-  "title": "evidence/spec@1: what the work must achieve, as acceptance criteria",
+  "$id": "daggry/spec@1",
+  "title": "daggry/spec@1: what the work must achieve, as acceptance criteria",
+  "description": "The body of a spec. A step hands it in, or a person does as a run input.",
   "type": "object",
   "required": [
     "summary",
@@ -12,30 +13,40 @@
     "summary": {
       "type": "string",
       "minLength": 1,
-      "x-fact-class": "claimed"
+      "x-fact-class": "claimed",
+      "description": "What is wanted and why, in a few sentences."
     },
     "criteria": {
-      "x-fact-class": "claimed",
       "type": "array",
-      "minItems": 1,
       "items": {
-        "type": "object",
-        "required": [
-          "id",
-          "text"
-        ],
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string",
-            "minLength": 1
-          },
-          "text": {
-            "type": "string",
-            "minLength": 1
-          }
+        "$ref": "#/$defs/criterion"
+      },
+      "minItems": 1,
+      "x-fact-class": "claimed",
+      "description": "The acceptance criteria. Each id is unique within the spec."
+    }
+  },
+  "$defs": {
+    "criterion": {
+      "type": "object",
+      "required": [
+        "id",
+        "text"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The criterion id, such as AC-1."
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What must be true."
         }
-      }
+      },
+      "description": "One acceptance criterion."
     }
   }
 }

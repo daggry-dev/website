@@ -34,6 +34,6 @@ const cols = [
 
 <template>
   <DgGrid :cols="cols">
-    The seven states of a run, in three groups. A run is queued, then running. It pauses as waiting when a person is needed, or as parked when a limit is reached, and continues from there. It ends as succeeded, failed or stopped.
+    A run is queued, then running. It pauses as waiting when a person is needed, or as parked when a limit is reached, and continues from there. It ends as succeeded, failed or stopped.
   </DgGrid>
 </template>

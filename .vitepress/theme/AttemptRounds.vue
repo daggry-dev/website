@@ -95,13 +95,13 @@ const rows = [
         "tone": "ok"
       }
     ],
-    "note": "Every entry passes, coverage@1 last. The step passes, inside its 5 attempts."
+    "note": "Every entry passes, daggry/coverage last. The step passes, inside its 5 attempts."
   }
 ]
 </script>
 
 <template>
-  <DgRows :rows="rows" left="dev works" right="the sealed measurement, then the first entry that does not pass decides">
-    Three attempts of the step dev. In the first, the developer works on the whole plan, and the sealed measurement shows four criteria passing and two failing. The first entry of approvals that does not pass decides, so the two findings go back and the developer tries again. After the second attempt one criterion still fails. After the third all six pass, every entry passes, coverage@1 last, and the step passes. Had the step used its 5 attempts first, the run would fail at once, because dev lists no person.
+  <DgRows :rows="rows" left="dev works" right="the sealed measurement, then what goes back">
+    Three attempts of the step dev. In the first, the developer works on the whole plan, and the sealed measurement shows four criteria passing and two failing. Every entry of approvals that does not pass sends its findings back, so the two findings go back and the developer tries again. After the second attempt one criterion still fails. After the third all six pass, every entry passes, daggry/coverage last, and the step passes. Had the step used its 5 attempts first, the run would fail at once, because dev lists no person.
   </DgRows>
 </template>

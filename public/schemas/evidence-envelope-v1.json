@@ -2,8 +2,8 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "evidence/envelope@1",
   "title": "evidence/envelope@1: the sealed artifact envelope",
+  "description": "The envelope of every record of the evidence trail: a kind, a body, its parents, and the digest and signature that seal them.",
   "type": "object",
-  "additionalProperties": false,
   "required": [
     "format",
     "kind",
@@ -16,38 +16,46 @@
     "digest",
     "signature"
   ],
+  "additionalProperties": false,
   "properties": {
     "format": {
-      "const": "evidence/envelope@1"
+      "const": "evidence/envelope@1",
+      "description": "Always evidence/envelope@1."
     },
     "kind": {
       "type": "string",
-      "pattern": "^[^/@]+/[^/@]+@[0-9]+$"
+      "pattern": "^[a-z][a-z0-9_]*/[a-z][a-z0-9_]*$",
+      "description": "The kind of the body, as a reference, such as daggry/verdict."
     },
     "id": {
-      "type": "string"
+      "type": "string",
+      "description": "The id of the record, such as change-2."
     },
-    "body": {},
+    "body": {
+      "description": "The record. It is valid against the schema of its kind."
+    },
     "parents": {
       "type": "array",
       "items": {
         "$ref": "#/$defs/digest"
-      }
+      },
+      "description": "The digests of the records this one follows from. It can be empty."
     },
     "producer": {
-      "type": "string"
+      "type": "string",
+      "description": "Who or what produced the record."
     },
     "time": {
       "type": "integer",
-      "minimum": 0
+      "minimum": 0,
+      "description": "When the record was sealed, in Unix milliseconds."
     },
     "key_id": {
-      "type": "string"
+      "type": "string",
+      "description": "The public key that checks the signature."
     },
     "meta": {
-      "description": "Stamped by code at seal time; part of the digest. Absent when empty. Its canonical JSON is at most 4096 bytes. A value is a string, an integer or a boolean.",
       "type": "object",
-      "minProperties": 1,
       "additionalProperties": {
         "type": [
           "string",
@@ -57,20 +65,25 @@
       },
       "propertyNames": {
         "pattern": "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$"
-      }
+      },
+      "minProperties": 1,
+      "description": "Keys that code stamps at seal time, each <namespace>/<key>. They are part of the digest. Absent when empty. Its canonical JSON is at most 4096 bytes."
     },
     "digest": {
-      "$ref": "#/$defs/digest"
+      "$ref": "#/$defs/digest",
+      "description": "The digest of the record."
     },
     "signature": {
       "type": "string",
-      "pattern": "^[0-9a-f]{128}$"
+      "pattern": "^[0-9a-f]{128}$",
+      "description": "The Ed25519 signature over the 32 raw bytes of the link, as 128 lowercase hex digits."
     }
   },
   "$defs": {
     "digest": {
       "type": "string",
-      "pattern": "^[0-9a-f]{64}$"
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "A SHA-256 digest, as 64 lowercase hex digits."
     }
   }
 }

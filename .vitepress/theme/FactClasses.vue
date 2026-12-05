@@ -17,14 +17,14 @@ const cols = [
     "tone": "ok",
     "items": [
       "the findings of a validator",
-      "the lines a change touched",
+      "the lines the run has added and removed against the baseline",
       "the paths Daggry put back"
     ],
     "chip": "a pass rests on it"
   },
   {
-    "who": "judged",
-    "t": "A rubric judge answered",
+    "who": "assessed",
+    "t": "A model validator answered",
     "tone": "warm",
     "items": [
       "the answer to a rubric"
@@ -36,6 +36,6 @@ const cols = [
 
 <template>
   <DgGrid :cols="cols">
-    What a pass can rest on. A claimed fact is something an agent or a person wrote, such as an agent's statement that the tests pass, and a pass never rests on it. A derived fact is something code computed from sealed records, and a pass rests on it. A judged fact is a rubric judge's answer, and a pass rests on it only once a person approves the rubric.
+    A claimed fact is something an agent or a person wrote, such as an agent's statement that the tests pass, and a pass never rests on it. A derived fact is something code computed from sealed records, and a pass rests on it. An assessed fact is a model validator's answer, and a pass rests on it only once a person approves the rubric.
   </DgGrid>
 </template>

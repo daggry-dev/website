@@ -1,7 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "daggry/work-item@1",
-  "title": "daggry/work-item@1: the objective of a run, and the workspace and request it is for",
+  "$id": "daggry/work_item@1",
+  "title": "daggry/work_item@1: the objective of a run, and the workspace and request it is for",
+  "description": "The body of a work item. Daggry seals it when a run starts. It has the general form, with workspace and request, or the software form, with repository and issue.",
   "type": "object",
   "additionalProperties": false,
   "properties": {
@@ -9,7 +10,7 @@
       "type": "string",
       "minLength": 1,
       "x-fact-class": "claimed",
-      "description": "What the run is asked to do, as text. For an issue, its title and body when the run starts."
+      "description": "What the run is asked to do. For an issue, its title and body when the run starts."
     },
     "origin": {
       "enum": [
@@ -22,13 +23,11 @@
       "description": "Where the objective came from."
     },
     "trigger": {
-      "type": "string",
-      "minLength": 1,
+      "$ref": "#/$defs/name",
       "x-fact-class": "derived",
-      "description": "The name of the trigger that started the run."
+      "description": "The trigger that started the run, by its name in the tenant config."
     },
     "event": {
-      "x-fact-class": "derived",
       "type": "object",
       "additionalProperties": {
         "type": [
@@ -37,15 +36,16 @@
           "boolean"
         ]
       },
-      "description": "Fields of the event that started the run, such as a label or a schedule time."
+      "x-fact-class": "derived",
+      "description": "Fields of the event that started the run, such as a label or the time of a schedule."
     },
     "workspace": {
       "type": "string",
       "minLength": 1,
-      "x-fact-class": "claimed"
+      "x-fact-class": "claimed",
+      "description": "General form: the workspace, as the tenant config names it."
     },
     "request": {
-      "x-fact-class": "claimed",
       "type": "object",
       "required": [
         "ref",
@@ -56,23 +56,28 @@
       "properties": {
         "ref": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "description": "What names the request where it comes from, such as a URL or an id."
         },
         "title": {
-          "type": "string"
+          "type": "string",
+          "description": "The title of the request."
         },
         "body": {
-          "type": "string"
+          "type": "string",
+          "description": "The text of the request."
         }
-      }
+      },
+      "x-fact-class": "claimed",
+      "description": "General form: the request the run is for."
     },
     "repository": {
       "type": "string",
       "pattern": "^[^/\\s]+/[^/\\s]+$",
-      "x-fact-class": "claimed"
+      "x-fact-class": "claimed",
+      "description": "Software form: the repository, as owner/name."
     },
     "issue": {
-      "x-fact-class": "claimed",
       "type": "object",
       "required": [
         "url",
@@ -84,19 +89,25 @@
       "properties": {
         "url": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "description": "The URL of the issue."
         },
         "number": {
           "type": "integer",
-          "minimum": 1
+          "minimum": 1,
+          "description": "The number of the issue."
         },
         "title": {
-          "type": "string"
+          "type": "string",
+          "description": "The title of the issue."
         },
         "body": {
-          "type": "string"
+          "type": "string",
+          "description": "The text of the issue."
         }
-      }
+      },
+      "x-fact-class": "claimed",
+      "description": "Software form: the issue the run is for."
     }
   },
   "oneOf": [
@@ -124,5 +135,12 @@
         "request": false
       }
     }
-  ]
+  ],
+  "$defs": {
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "description": "A name: a lowercase letter, then lowercase letters, digits and _."
+    }
+  }
 }

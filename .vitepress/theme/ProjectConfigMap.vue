@@ -5,55 +5,47 @@ const rows = [
     "code": "areas:\n  tests:\n    paths: [\"tests/**\"]",
     "tone": "cool",
     "chips": [],
-    "note": "A name for a part of the project. A step can freeze it: freeze: [\"tests\"]."
+    "note": "A name for a part of the project. A step can freeze it: freeze: [project/tests]."
   },
   {
-    "code": "commands:\n  export_data:\n    run: [sh, scripts/export.sh]\n    writes: [exports]",
+    "code": "commands:\n  run_tests:\n    run: [sh, scripts/test.sh]\n    timeout: 600",
     "tone": "cool",
     "chips": [],
-    "note": "What a command step runs, and what it can write."
+    "note": "A program, defined once. A command step and a command validator name it in runs."
   },
   {
-    "code": "validators:\n  test:\n    run: [sh, scripts/test.sh]\nverification:\n  canonical: test",
+    "code": "validators:\n  test:\n    uses: daggry/command\n    runs: project/run_tests\n  no_skips:\n    uses: daggry/limit\n    of: project/test\n    fact: findings.skip\n    max: 0\n  maintainer:\n    uses: daggry/human\n    group: maintainers\n  core: [project/test, project/no_skips]",
     "tone": "rose",
     "chips": [
       {
         "t": "measurement"
-      }
-    ],
-    "note": "Runs on a clean copy. Daggry seals what it reports. The name project stands for the validators of verification."
-  },
-  {
-    "code": "checks:\n  docs_ok: [links]\nthresholds:\n  small_docs: { within: [docs], ... }",
-    "tone": "rose",
-    "chips": [
+      },
       {
-        "t": "observation"
-      }
-    ],
-    "note": "A name for a list of validators, and a limit on the size and place of a change."
-  },
-  {
-    "code": "approvers:\n  maintainer:\n    group: maintainers",
-    "tone": "warm",
-    "chips": [
+        "t": "verdict"
+      },
       {
         "t": "approval"
       }
     ],
-    "note": "A name a workflow can list. The tenant says who is in the group."
+    "note": "Code, a model or a person decides, and Daggry seals the record. A list of validators has a name too. The tenant says who is in a group."
+  },
+  {
+    "code": "verification:\n  canonical: project/test",
+    "tone": "rose",
+    "chips": [],
+    "note": "The command validator that daggry/coverage and the other shipped validators read."
   },
   {
     "code": ".daggry/specialists/\n  developer/AGENT.md",
     "tone": "cool",
     "chips": [],
-    "note": "Who does the work of an agent step: lead: \"developer\"."
+    "note": "Who does the work of an agent step: lead: project/developer."
   }
 ]
 </script>
 
 <template>
   <DgRows :rows="rows" left=".daggry/project.yaml" right="what it gives a run">
-    The main sections of a project config and what each gives a run. Areas name parts of the project, and a step can freeze one. Commands say what a command step runs and what it can write. Validators run on a clean copy, Daggry seals what they report as measurements, and verification says what the name <code>project</code> stands for. A check is a name for a list of validators, and a threshold is a limit on the size and place of a change. An approver is a name a workflow can list, bound to a group of the tenant. A specialists folder holds who does the work of an agent step.
+    The main sections of a project config and what each gives a run. Areas name parts of the project, and a step can freeze one. Commands define each program once, and a command step or a command validator runs one by its reference. A validator is code, a model or a person: Daggry seals a measurement, a verdict or an approval. A list of validators has a name too, and the list named <code>core</code> holds the validators your project runs wherever a step lists <code>project/core</code>. Verification names the command validator that the shipped validators read. A specialists folder holds who does the work of an agent step.
   </DgRows>
 </template>

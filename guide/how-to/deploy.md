@@ -1,25 +1,25 @@
 # Install Daggry
 
 No run can start until Daggry is on a cluster.
-This page takes you from an empty namespace to a working `daggry` command on your own Kubernetes cluster.
-It is for the cluster admin. If someone else installs Daggry for you, go to [Run your first workflow](/guide/getting-started).
+Install Daggry on your own Kubernetes cluster, from an empty namespace to a working `daggry` command.
+If someone else installs Daggry for you, go to [Run your first workflow](/guide/getting-started).
 
 ::: warning
-Daggry is not publicly released. Installation is from source, for early users: you build the images, the chart and the `daggry` binary yourself, so this page names no download and gives no chart address. See [What you can do today](/roadmap#what-you-can-do-today).
+Daggry is not publicly released, so there is no public download or chart address yet.
 :::
 
 The install puts the signing key and the evidence trail in the control plane, on your cluster. No runner ever holds the key, so only the control plane can seal a record.
 
-The page installs Daggry for software work, where the forge is GitHub. The commands and outputs are illustrative. Placeholders in angle brackets, such as `<namespace>`, stand for values you choose.
+The install is for software work, with GitHub as the code host. The commands and outputs are illustrative. Placeholders in angle brackets, such as `<namespace>`, stand for values you choose.
 
 ## Before you start
 
-Check these before you start. Each missing item stops the install.
+Each missing item stops the install.
 
 - A Kubernetes cluster with a default storage class.
 - `kubectl` and `helm` on the machine you work from.
 - A container registry your cluster can pull from.
-- A GitHub account or organization where you can create a GitHub App.
+- A GitHub account or organisation where you can create a GitHub App.
 - A credential for the engine, if your workflows have agent steps.
 - A scratch repository with one open issue, to try a first run.
 
@@ -27,7 +27,7 @@ Check these before you start. Each missing item stops the install.
 
 Nine steps take you from an empty namespace to a working CLI.
 
-1. **Build the images.** Build the control plane image, the runner image and each job image the tenant config offers, from the source. Push them to your registry. Reference each one by digest.
+1. **Get the images.** Get the control plane image, the runner image and each job image the tenant config offers. Push them to your registry. Reference each one by digest.
 
 2. **Create a namespace for the release.**
 
@@ -51,7 +51,7 @@ Nine steps take you from an empty namespace to a working CLI.
 
    Without the Secret, the control plane starts but cannot fetch issues, and `daggry run` fails.
 
-   The table lists the permissions and what Daggry uses each for.
+   Grant the app these permissions.
 
    | Permission | Access | What Daggry uses it for |
    |---|---|---|
@@ -75,7 +75,7 @@ Nine steps take you from an empty namespace to a working CLI.
 
 5. **Write the tenant config.** It says who the people are, what starts a run, what each repository can use and where a person must approve. [Set up a tenant](/guide/how-to/set-up-a-tenant) shows the file. How the file is loaded into the control plane is not defined yet. See [Open points](/roadmap#open-points).
 
-6. **Install the Daggry chart with your values.** The chart is in the source. Set only the values you need to change. For every value, see [Helm chart values](/reference/helm-chart).
+6. **Install the Daggry chart with your values.** Set only the values you need to change. For every value, see [Helm chart values](/reference/helm-chart).
 
 7. **Wait for the control plane.**
 
@@ -109,7 +109,7 @@ Nine steps take you from an empty namespace to a working CLI.
      --output jsonpath='{.data.token}' | base64 --decode)
    ```
 
-9. **Install the CLI.** Build the `daggry` binary from the source, put it on your path and check that it runs.
+9. **Install the CLI.** Put the `daggry` binary on your path and check that it runs.
 
    ```sh
    daggry --help
@@ -129,7 +129,7 @@ Every connection goes out from the pod. Nothing dials into a pod. If a runner st
 :::
 
 ::: details Do I need to install validators?
-No. A project defines its validators in `.daggry/project.yaml`, and a catalog publishes the ones that several projects share. The default judge and the three shipped judges, `coverage@1`, `no_regression@1` and `fails_on_baseline@1`, need no setup. See [Add a validator](/guide/how-to/add-a-validator).
+No. A project defines its validators in `.daggry/project.yaml`, and a catalog holds the ones that several projects share. The three validators that Daggry ships, `daggry/coverage`, `daggry/no_regression` and `daggry/fails_on_baseline`, need no setup. See [Add a validator](/guide/how-to/add-a-validator).
 :::
 
 ## Upgrade
@@ -142,8 +142,4 @@ Upgrade when you have new images. Runs that are in progress keep their old ones.
 
 The chart keeps the generated tokens across upgrades, so the CLI variables stay valid. The control plane has one replica and is recreated on upgrade, because the data volume attaches to one pod at a time. The evidence trail survives on the volume.
 
-Related:
-
-- [Set up a tenant](/guide/how-to/set-up-a-tenant)
-- [Run your first workflow](/guide/getting-started)
-- [Helm chart values](/reference/helm-chart)
+Next, [set up a tenant](/guide/how-to/set-up-a-tenant) to say who your people are.

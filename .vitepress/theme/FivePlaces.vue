@@ -4,7 +4,7 @@ import DgIcon from './DgIcon.vue'
 
 // The five places, from the top down: who owns each and where it lives.
 const places = [
-  { t: 'Platform', who: 'A release of Daggry', where: 'What ships with Daggry', icon: 'stack' },
+  { t: 'What Daggry ships', who: 'A release of Daggry', where: 'What ships with Daggry', icon: 'stack' },
   { t: 'Tenant config', who: 'The tenant admin', where: 'One YAML document in the control plane', icon: 'doc' },
   { t: 'Catalog', who: 'A publisher: your organisation or a third party', where: 'A workspace at a pinned digest', icon: 'doc' },
   { t: 'Project config', who: 'The project owner', where: '.daggry/project.yaml in the repository', icon: 'doc' },
@@ -34,13 +34,12 @@ const label =
           <b>A run</b>
           <span>A run uses all five places.</span>
           <span class="rule">A lower place can only narrow what a higher place allows.</span>
-          <span>Only a person widens a rule, and the act is sealed.</span>
           <span class="dg-chip"><DgIcon name="lock" />no agent can change them</span>
         </div>
       </div>
     </div>
     <figcaption class="cap">
-      The five places, from the top down. A release of Daggry owns the platform. The tenant admin owns the
+      From the top down, a release of Daggry owns what Daggry ships. The tenant admin owns the
       tenant config, one YAML document in the control plane. A publisher owns a catalog, a workspace at a pinned
       digest. The project owner owns the project config, <code>.daggry/project.yaml</code> in the repository. The
       workflow's author owns the workflow file. A run uses all five. A lower place can only narrow what a higher

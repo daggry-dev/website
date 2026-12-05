@@ -5,10 +5,10 @@ import DgIcon from './DgIcon.vue'
 const features = [
   { i: 'flow', t: 'Workflows', p: 'An agent that chooses its own process can skip the part you care about.' },
   { i: 'person', t: 'Specialists', p: 'Instructions scattered over workflow files drift, and nobody knows which version did the work.' },
-  { i: 'tick', t: 'Validators and checks', p: 'An agent that reports on its own work can report a pass that did not happen.' },
+  { i: 'tick', t: 'Validators', p: 'An agent that reports on its own work can report a pass that did not happen.' },
   { i: 'stop', t: 'Approvals', p: 'Some decisions are yours, and a wrong guess can waste a night.' },
-  { i: 'lock', t: 'Protected paths', p: 'The easiest way to pass a test is to change the test.' },
-  { i: 'box', t: 'Catalogs', p: 'Rules copied from project to project drift apart, and nobody knows which copy judged the work.' },
+  { i: 'lock', t: 'Protected paths', p: 'An agent can pass a test by changing the test.' },
+  { i: 'box', t: 'Catalogs', p: 'Rules copied from project to project drift apart, and nobody knows which copy decided on the work.' },
   { i: 'link', t: 'Evidence trail', p: 'A record that someone can edit later proves nothing.' },
 ] as const
 
@@ -28,8 +28,8 @@ const label = 'The seven features and the problem each one removes. ' + features
       </div>
     </div>
     <figcaption class="cap">
-      The seven features, each with the problem it removes: workflows, specialists, validators and checks, approvals, protected
-      paths, catalogs and the evidence trail. The sections on this page say how each one removes its problem.
+      The seven features, each with the problem it removes: workflows, specialists, validators, approvals, protected
+      paths, catalogs and the evidence trail.
     </figcaption>
   </figure>
 </template>

@@ -18,28 +18,19 @@ import DgIcon from './DgIcon.vue'
         </li>
         <li>
           <div class="dg-node cool">
-            <span class="dg-who">a validator runs</span>
+            <span class="dg-who">a command validator runs</span>
             <b>Your command</b>
             <span class="dg-mono sample">exit 1</span>
-            <span>It measures and never produces a verdict. The exit code always counts. Findings and metrics come with <code>output: document</code> or a tool format.</span>
+            <span>The exit code always counts. Findings and metrics come with <code>output: document</code> or a tool format.</span>
           </div>
           <DgArrow hot />
         </li>
         <li>
           <div class="dg-node rose">
-            <span class="dg-who">sealed as a measurement</span>
+            <span class="dg-who">Daggry seals a measurement</span>
             <b>What the validator reported</b>
-            <span class="dg-mono sample">exit_code: 1<br>findings: 2 fail<br>metrics: links 41</span>
-            <span>Signed and added to the trail.</span>
-          </div>
-          <DgArrow hot />
-        </li>
-        <li>
-          <div class="dg-node rose">
-            <span class="dg-who">the default judge decides</span>
-            <b>Sealed as a verdict</b>
-            <span class="dg-mono sample">outcome: fail<br>findings_fail: 2</span>
-            <span>The evidence trail goes in: every sealed record so far. Daggry seals the verdict. The validator never writes it.</span>
+            <span class="dg-mono sample">outcome: fail<br>exit_code: 1<br>findings: 2 fail</span>
+            <span>Signed and added to the trail. Daggry seals no verdict over it.</span>
           </div>
           <DgArrow hot />
         </li>
@@ -47,10 +38,10 @@ import DgIcon from './DgIcon.vue'
           <div class="last">
             <div class="dg-node ok">
               <span class="dg-who">the step</span>
-              <b>Passes, or the work goes back</b>
-              <span class="dg-mono sample">approvals: ["docs_ok", "small_docs"]</span>
-              <span>On a pass the next entry runs. On anything else the agent tries again.</span>
-              <span class="dg-chip ok"><DgIcon name="tick" />passes only on a pass</span>
+              <b>Passes on a pass, or the work goes back</b>
+              <span class="dg-mono sample">approvals: [project/docs_ok, project/maintainer]</span>
+              <span>The entry passes when the outcome of its measurement is <code>pass</code>. The other entries that are not a person still run, and the work goes back with every failing finding.</span>
+              <span class="dg-chip ok"><DgIcon name="tick" />passes only on <code>pass</code></span>
             </div>
           </div>
         </li>
@@ -62,16 +53,14 @@ import DgIcon from './DgIcon.vue'
           <li class="dg-chip">the change</li>
           <li class="arr" aria-hidden="true">←</li>
           <li class="dg-chip">measurement of <code>links</code></li>
-          <li class="arr" aria-hidden="true">←</li>
-          <li class="dg-chip">verdict of the default judge</li>
         </ol>
-        <p>Each record names the one it builds on as its <code>parents</code>, so you can walk from a verdict back to the change.</p>
+        <p>Each record names the one it builds on as its <code>parents</code>, so you can walk from a measurement back to the change.</p>
       </div>
 
       <div class="notes">
         <div class="note">
           <DgIcon name="stack" class="ni" />
-          <span><b>Four sorts of judge.</b> <b>Default:</b> for validators listed next to each other in <code>approvals</code>. <b>Shipped:</b> <code>coverage@1</code>, <code>no_regression@1</code> or <code>fails_on_baseline@1</code>. <b>Custom:</b> your command. <b>Rubric:</b> a bounded model under a rubric a person approved. All four are given the same evidence trail.</span>
+          <span><b>One concept, three ways.</b> A command validator is the way shown here. A limit, a shipped validator and a model validator seal a verdict. A person validator seals an approval. All of them pass on the same rule: the outcome is <code>pass</code>, or a person said yes.</span>
         </div>
         <div class="note">
           <DgIcon name="doc" class="ni" />
@@ -84,8 +73,8 @@ import DgIcon from './DgIcon.vue'
       </div>
     </div>
     <figcaption class="cap">
-      Validators measure, judges judge, and only an approver approves. A validator takes a clean copy of the workspace and reports an exit code and, optionally, findings.
-      Daggry seals the report as a measurement. The default judge is given the evidence trail and decides, and Daggry seals the verdict. On a pass the next entry of the step's approvals runs. On anything else the work goes back to the step that produced it.
+      A command validator takes a clean copy of the workspace and reports an exit code and, optionally, findings and metrics.
+      Daggry seals the report as a measurement. When its outcome is pass, the entry passes. The other entries that are not a person still run, and the work goes back with every failing finding.
     </figcaption>
   </figure>
 </template>

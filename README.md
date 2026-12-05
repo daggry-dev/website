@@ -18,10 +18,10 @@
 
 An agent can do a night's work, but its own report is the only proof. Daggry changes that.
 
-It runs the work as fixed steps, has code check every one, and seals the result in a signed evidence trail you can verify yourself. You never have to take an agent's word for it.
+It runs the work as fixed steps, has a validator decide on every one, and seals the result in a signed evidence trail you can verify yourself. You never have to take an agent's word for it.
 
 - **Wake up to finished work.** Write an issue, approve the plan, and go to bed. In the morning there is a pull request, with a record of everything that was checked.
-- **Trust the result, not the agent.** Tests must fail before they pass, and code checks the work on a clean copy.
+- **Trust the result, not the agent.** Tests must fail before they pass, and a validator checks the work on a clean copy.
 - **Build your own factory.** Workflows and rules are files you can read and change, for software or any work a script can check.
 
 *Daggry is Danish for dawn.*

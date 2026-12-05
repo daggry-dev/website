@@ -1,16 +1,15 @@
 # Add a validator
 
-An agent can say the work is done.
-A validator is a command that Daggry runs to measure it, and a judge decides the verdict, so a step passes only when your rule holds.
-Read this page if you write workflows or own a project.
+A validator decides whether a step's work passes. The only difference between validators is who decides: code, a model under a rubric that a person approved, or a person.
+Add one when an agent's word is not enough. A step passes only when everything in its `approvals` passes.
 
-Daggry seals what your validator reports as a measurement, then the verdict, and both land in the evidence trail. The agent's own report is never sealed.
+Daggry seals what each validator decides into the evidence trail. The agent's own report is never sealed.
 
-The examples on this page are illustrative.
+The examples on this page are illustrative. `<engine>` stands for the name of a coding-agent engine your installation provides.
 
-## Add a validator in three steps
+## Add a command validator
 
-A validator is a command that you define in `.daggry/project.yaml`. Daggry only uses what that file names. The command exits with 0 when the work passes. The definition needs one key, `run`, and the rest has defaults.
+A command validator runs a script of yours. The script exits with 0 when the work passes.
 
 1. Write the script `scripts/summaries.sh`. It starts in the root of the workspace.
 
@@ -22,78 +21,246 @@ A validator is a command that you define in `.daggry/project.yaml`. Daggry only 
    done
    ```
 
-2. Define it in `validators` of `.daggry/project.yaml`, and commit both files.
+2. Define the command and the validator in `.daggry/project.yaml`, and commit both files.
 
    ```yaml
    # .daggry/project.yaml (excerpt)
+   commands:
+     scan_summaries: { run: [sh, scripts/summaries.sh] }
    validators:
-     summaries:
-       run: [sh, scripts/summaries.sh]
+     summaries: { uses: daggry/command, runs: project/scan_summaries }
    ```
 
-3. Add it to the `approvals` of the step that produces the change.
+   `commands` says what runs, once. `uses: daggry/command` makes the validator a command validator, and `runs` names the command. To set a timeout, add `timeout: 120` to the command.
+
+3. List the validator in the `approvals` of the step that produces the change.
 
    ```yaml
-   approvals: ["project", "summaries", "house_style@1"]
+   approvals: [project/core, project/summaries, org/house_style]
    ```
 
-`approvals` lists everything that must pass on what the step produced. This list names three validators, and the step passes when all three pass. The table says where each comes from.
+`approvals` lists everything that must pass on what the step produced. The step passes when all three entries pass.
 
-| Name | What it is |
+| Reference | What it is |
 |---|---|
-| `"project"` | The project's own set of validators: the main validator, and any other that `verification` of your project config names. |
-| `"summaries"` | The script you wrote. A bare name is defined in your project. |
-| `"house_style@1"` | A validator that a catalog publishes for every project of your organisation. A name with `@1` is published. |
+| `project/core` | The list `core` in your project config: the validators your project runs wherever a step lists it. |
+| `project/summaries` | The validator you wrote. The origin `project` is your project config. |
+| `org/house_style` | A validator that the catalog `org` holds for every project of your organisation. |
 
-Your name never hides a published one: `"summaries"` is always yours.
+Daggry runs the command on a clean copy of the workspace, after the agent has finished, and seals what it reports as a measurement. The validator passes when the outcome of the measurement is `pass`.
 
-To set an option such as a timeout, add it to the definition.
-
-```yaml
-validators:
-  summaries:
-    run: [sh, scripts/summaries.sh]
-    timeout: 120
-```
-
-To make it the project's main validator, see [Set up a project](/guide/how-to/set-up-a-project).
-
-## Your validator measures, a judge decides
-
-You need this to trust a result. Your script reports, and a judge decides the verdict. Validators listed next to each other share one verdict of the default judge, so the list in step 3 needs nothing more. See [Judges](/reference/judges).
-
-- Daggry runs the script on a clean copy of the workspace, after the agent has finished.
-- A run takes your validators from the version of the repository it started from. The files a validator's `run` names are protected paths, so an agent cannot pass by weakening its validator.
+- A run takes your validators from the version of the repository it started from. The files that the `run` of a command names are protected paths, so an agent cannot pass by weakening its validator.
 - Your validators count as evidence with no setup.
+- When a validator does not pass, the work goes back to the agent with the findings, and the step tries again. See [When work does not pass](/guide/how-to/rework-and-attempts).
 
-When the verdict is not a pass, the work goes back to the agent with the findings, and the step tries again. See [When work does not pass](/guide/how-to/rework-and-attempts). For why the result holds, see [Why you can trust a run](/guide/concepts/trust).
+To make a validator the canonical validator of the project, see [Set up a project](/guide/how-to/set-up-a-project).
 
 ::: details How does a script report more than pass or fail?
-By default Daggry reads the exit code alone. A script can also write a result file: an outcome and a list of findings, each with an id and its own outcome. Set `output: document` in the definition.
+By default Daggry reads the exit code alone. A script can also write a result file: an outcome and a list of findings, each with an id and its own outcome. Set `output: document` on the validator.
 
 ```yaml
+# .daggry/project.yaml (excerpt)
 validators:
-  summaries:
-    run: [sh, scripts/summaries.sh]
-    output: document
-    output_file: reports/summaries.json
+  summaries: { uses: daggry/command, runs: project/scan_summaries, output: document, output_file: reports/summaries.json }
 ```
 
 `output` can also name the format of a tool you already run, such as `junit` or `sarif`. For the result file's fields, see [Result document](/reference/project-config#result-document).
 :::
 
-## Go further: coverage, checks and sharing
+### Set a limit on a number
 
-Most steps need only validators and the default judge. Three additions cover the rest.
+To stop work that is too large, or that skips tests, use a limit. A limit is a validator with no script: it decides on a number. It holds when the number is within `min` and `max`.
 
-- **Require that every criterion is covered.** Add the judge `"coverage@1"` after `"project"`: it passes when every criterion of the plan has a passing finding. Coverage needs findings, so the main validator must report them, in a result file or in a tool format such as `junit`. A criterion passes only when a passing finding carries its id. `"no_regression@1"` requires that no finding of the baseline is lost. You can also write a judge of your own. See [Judges](/reference/judges).
-- **Give a list a name.** When several steps repeat the same validators, name the list once. See [Add a check](/guide/how-to/add-a-check).
-- **Share a validator across projects.** Publish it in a catalog, as `house_style@1` is. See [Share a team and its checks across projects](/guide/how-to/use-a-catalog).
+```yaml
+# .daggry/project.yaml (excerpt)
+areas:
+  docs: { paths: ["docs/**"], role: docs }
+commands:
+  run_tests: { run: [sh, scripts/test.sh] }
+validators:
+  test:         { uses: daggry/command, runs: project/run_tests, output: junit, output_file: reports/junit.xml }
+  no_skips:     { uses: daggry/limit, of: project/test, fact: findings.skip, max: 0 }
+  small_change: { uses: daggry/limit, fact: lines, max: 200 }
+  docs_only:    { uses: daggry/limit, fact: files, not_in: [project/docs], max: 0 }   # no changed file outside docs
+```
 
-Related:
+- `small_change` counts the lines the run has added and removed against the baseline. `docs_only` counts the changed files outside the area `docs`. Both read the sealed change.
+- `no_skips` reads a number from the measurement of the command validator `test`. List `test` before it in `approvals`.
 
-- [Set up a project](/guide/how-to/set-up-a-project)
-- [Write a workflow](/guide/how-to/write-a-workflow)
-- [Add a check](/guide/how-to/add-a-check)
-- [Validators reference](/reference/validators)
-- [Judges reference](/reference/judges)
+A limit seals one verdict, with one finding such as `lines is 38, max is 200`. For every fact and key, see [A limit](/reference/validators#a-limit).
+
+### Require that every criterion is covered
+
+Add `daggry/coverage` after `project/core`. It is a validator that Daggry ships. It passes when every criterion of the plan has a passing finding.
+
+- Coverage needs findings, so the canonical validator must report them, in a result file or in a tool format such as `junit`. A criterion passes only when a passing finding carries its id.
+- The step must consume or produce `daggry/plan`.
+
+See [Shipped validators](/reference/validators#shipped-validators).
+
+## Add a model validator
+
+Use a model validator for a rule that code cannot decide, such as whether a text reads in plain language. A model decides one criterion of the plan, under a rubric that a person approved.
+
+1. Write the rubric, `rubrics/plain-language.md`: what passes and what fails for that one criterion.
+
+2. Define the validator. `rubric` is the file, `engine` is an engine that your tenant config declares, and `criterion` is the id of the criterion of the plan.
+
+   ```yaml
+   # .daggry/project.yaml (excerpt)
+   validators:
+     plain_language: { uses: daggry/rubric, rubric: rubrics/plain-language.md, engine: <engine>, criterion: AC-3 }
+   ```
+
+3. List it in the `approvals` of a step that consumes or produces `daggry/plan`.
+
+   ```yaml
+   approvals: [project/core, project/plain_language, project/document_owner]
+   ```
+
+The model reads the evidence trail and answers `pass` or `fail`, with text it quotes from the trail. Code confirms each quotation. A finding that code cannot confirm is advice, and does not decide. Daggry seals the answer as a verdict.
+
+The verdict counts as evidence only when a person approved the rubric. How that approval is recorded is not defined yet: see [Open points](/roadmap#open-points). For every key, see [A model validator](/reference/validators#a-model-validator).
+
+## Ask a person
+
+Some decisions are not for code: whether a plan is the right plan, or whether a change can be merged today.
+To make a step wait for a person's yes, bind a name to a group of people and list that name on the step. Write a workflow first: see [Write a workflow](/guide/how-to/write-a-workflow).
+
+A yes is sealed as an approval, bound to the digest of the exact version the person saw. The evidence trail shows who said yes to what. The files in this section are from the example project `example/shop-web`.
+
+A workflow never names a person. It lists a person validator: a name that your project config binds to a group, and the tenant config says who is in the group. This example asks a maintainer before the merge.
+
+1. Find the group in the tenant config. Your tenant admin keeps the people and the groups there, and says which groups your workspace can use.
+
+   ```yaml
+   # the tenant config (excerpt)
+   people:
+     anna: { github: 4411, cli: anna }
+     ben:  { github: 5207 }
+   groups:
+     product_owners: [anna]
+     maintainers:    [anna, ben]
+   ```
+
+   If the group you need is missing, see [Set up a tenant](/guide/how-to/set-up-a-tenant).
+
+2. Bind a name to the group, in `validators` of the project config.
+
+   ```yaml
+   # .daggry/project.yaml (excerpt)
+   validators:
+     maintainer: { uses: daggry/human, group: maintainers }
+   ```
+
+   You choose the name. It must be unique in the project.
+
+3. List the name last in the `approvals` of the step. This is the step `merge` of the workflow `issue_to_pr`.
+
+   ```yaml
+   merge:
+     uses: daggry/merge_pull_request
+     consumes: [daggry/change, daggry/pull_request, project/review]
+     produces: [daggry/merge_commit]
+     approvals: [project/maintainer]
+   ```
+
+   A person who is listed last is asked only after everything before them has passed. See [Order](/reference/approvals#order).
+
+4. Inspect the file. The command prints each entry of `approvals` with what it decides on.
+
+   ```sh
+   daggry inspect .daggry/workflows/issue_to_pr.yaml
+   ```
+
+5. Commit both files. A run reads them from the version of the repository it starts from.
+
+When a run reaches `merge`, it waits, and `daggry status` shows `waiting_for: approval`.
+
+### What the person sees, and what a reply does
+
+Daggry asks the group in the thread of the run: on the issue or the pull request, or on the command line. Any one member can answer. A yes seals an approval, and the step goes on. Any other reply seals input, and the work goes back to the step that made it. For every rule, see [Comments and approvals](/reference/conversation).
+
+### Fit the person validator to the step
+
+A person validator that binds a group is enough for most steps. Four more settings cover the rest. For every key, see [A person validator](/reference/validators#a-person-validator).
+
+**Give the person less time, or the agent fewer replies.** Your tenant sets how long a run waits for a person and how often an agent can reply without a new version. A person validator can lower both, and never raise them.
+
+```yaml
+# .daggry/project.yaml (excerpt)
+validators:
+  product_owner: { uses: daggry/human, group: product_owners, wait: 604800, turns: 5 }
+```
+
+`wait` is in seconds: here the run stops after 7 days with no answer. `turns` is the most replies an agent can give with no new version while this person is asked.
+
+**Approve two kinds from one step.** A step can produce several kinds, such as a spec and a plan. The key `subjects` says which of them the person decides on.
+
+```yaml
+# .daggry/project.yaml (excerpt)
+validators:
+  design_owner: { uses: daggry/human, group: product_owners, subjects: [daggry/spec, daggry/plan] }
+```
+
+This person decides on the spec and on the plan, and is asked once for each. On a step that produces one kind you can leave `subjects` out. On a step that produces several, a person validator with no `subjects` is refused.
+
+**Ask a person only when a limit does not hold.** Add `else: <person validator>` to a limit, such as `else: project/dba`. The person is asked only when the limit does not hold. See [Level 2 of a mission](/guide/how-to/autonomy#choose-how-much-you-decide).
+
+**Use `daggry/human` when you have no name of your own.** `daggry/human` is the person validator that ships with Daggry. It asks the group that your tenant names as its default, and it needs no entry in your project config. In the `merge` step of `feature_in_the_open`, it asks that group about every merge.
+
+Your tenant can also require a person at fixed points of every workflow. See [Forced approvals](/reference/approvals#forced-approvals).
+
+## Name a list of validators
+
+When several steps must pass the same validators, you repeat the same list on each of them.
+A named list is an entry of `validators` whose value is a list. Write the list once, and each step names it.
+
+1. List the members in `validators` of the project config. This list, `handbook_ok`, holds `summaries` and `small_change`, which you defined in the sections above.
+
+   ```yaml
+   # .daggry/project.yaml (excerpt)
+   validators:
+     handbook_ok: [project/summaries, project/small_change]
+   ```
+
+2. Name the list in the `approvals` of a step.
+
+   ```yaml
+   approvals: [project/handbook_ok]
+   ```
+
+3. Inspect the workflow. The command prints each list with its members, and each entry of `approvals` with what it decides on.
+
+   ```sh
+   daggry inspect .daggry/workflows/<name>.yaml
+   ```
+
+   `<name>` is the file name of your workflow. For a complete list in a working workflow, see [Level 3 of a mission](/guide/how-to/autonomy#choose-how-much-you-decide).
+
+### Put the entries in order
+
+The entries run in the listed order, and a list takes the place of its name. A list can hold another list. See [Order](/reference/approvals#order).
+
+- **Put people last.** A person is asked only after all the code before them has passed.
+- **Put the canonical validator before `daggry/coverage` and `daggry/no_regression`**, directly or in a list that holds it, such as `project/core`. Both read its measurements. Without it before them, the step is refused (`validator-without-measurement`). In `[org/devgate, daggry/coverage]`, `org/devgate` supplies it through `project/core`.
+
+A list cannot repeat an entry: `[org/devgate, project/core]` is refused when `org/devgate` holds `project/core` (`duplicate-validator`). See [Named lists](/reference/validators#named-lists).
+
+## Share validators across projects
+
+When every project of your organisation needs the same validators, put them once in a catalog. A project writes the alias of the catalog and the name of the entry, such as `org/devgate`. This step of the workflow `issue_to_pr` names it.
+
+```yaml
+dev:
+  uses: daggry/agent
+  lead: project/developer
+  consumes: [daggry/plan, daggry/change]
+  produces: [daggry/change]
+  approvals: [org/devgate, daggry/coverage]
+  attempts: 5
+```
+
+To set up the catalog and use its entries, see [Share a team and its validators across projects](/guide/how-to/use-a-catalog).
+
+Next, see [what happens when work does not pass](/guide/how-to/rework-and-attempts).

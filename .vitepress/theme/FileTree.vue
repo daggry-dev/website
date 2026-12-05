@@ -25,12 +25,12 @@ const trees: Record<'project' | 'tenant', { rows: Row[]; cap: string }> = {
       { d: 0, n: 'control plane', i: 'box', note: 'outside every runner' },
       { d: 1, n: 'tenant config', i: 'doc', hot: true, note: 'one YAML file, written by the tenant admin' },
       { d: 0, n: 'factory-catalog/', i: 'folder', note: 'a catalog the tenant config allows, at one pinned digest' },
-      { d: 1, n: 'catalog.yaml', i: 'doc', note: 'what your projects share, each entry with a version' },
+      { d: 1, n: 'catalog.yaml', i: 'doc', note: 'what your projects share' },
       { d: 0, n: 'shop-web/', i: 'folder', note: 'a project you serve' },
       { d: 1, n: '.daggry/project.yaml', i: 'doc', note: 'its project config, written by the project owner' },
       { d: 1, n: '.daggry/workflows/issue_to_pr.yaml', i: 'doc', note: 'the workflow a trigger names' },
     ],
-    cap: 'Where each file of the example lives. The tenant config is one YAML file, written by the tenant admin and held in the control plane, outside every runner. It allows a catalog, the repository factory-catalog, at one pinned digest. The catalog holds catalog.yaml, which lists what your projects share, each entry with a version. The tenant config also names shop-web, a project you serve. The project keeps its own project config in .daggry/project.yaml and the workflow that a trigger names in .daggry/workflows/issue_to_pr.yaml.',
+    cap: 'Where each file of the example lives. The tenant config is one YAML file, written by the tenant admin and held in the control plane, outside every runner. It allows a catalog, the repository factory-catalog, at one pinned digest. The catalog holds catalog.yaml, which lists what your projects share. The tenant config also names shop-web, a project you serve. The project keeps its own project config in .daggry/project.yaml and the workflow that a trigger names in .daggry/workflows/issue_to_pr.yaml.',
   },
 }
 const tree = computed(() => trees[props.kind])

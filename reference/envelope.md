@@ -1,16 +1,14 @@
 # Evidence envelope
 
-*Reference*
-
-The envelope is the one JSON shape every sealed record has. Whatever a step produces, the control plane checks it, wraps it in this envelope, signs it and appends it to the evidence trail. This page gives the fields, the canonical JSON rules and how the digest, the chain link and the signature are computed. Read it if you write a reader, a verifier or a tool that checks a trail. To verify a run with the CLI, follow [Verify a run](/guide/how-to/verify-a-run).
+The envelope is the one JSON shape every sealed record has. Whatever a step produces, the control plane checks it, wraps it in this envelope, signs it and appends it to the evidence trail. Use the fields, the canonical JSON rules and the digest, link and signature computations here to write a reader, a verifier or a tool that checks a trail. To verify a run with the CLI, follow [Verify a run](/guide/how-to/verify-a-run).
 
 On this page an artifact is one sealed record, and the log or the chain is the evidence trail. A verifier that follows the rules on this page can check any trail, whoever produced it. For what an implementation must do, see [Conformance and module contracts](/reference/conformance).
 
-The hand-written values on this page are illustrative. The test vector in [Worked example](#worked-example-recompute-a-digest-and-a-link) is the test vector for the chain. It is published on this page.
+The hand-written values on this page are illustrative. The chain test vector is in [Worked example](#worked-example-recompute-a-digest-and-a-link).
 
 ## Download
 
-The envelope has a published JSON Schema (draft 2020-12): [evidence-envelope-v1.json](/schemas/evidence-envelope-v1.json). The same schema is in [Envelope JSON Schema](#envelope-json-schema).
+Download the JSON Schema (draft 2020-12): [evidence-envelope-v1.json](/schemas/evidence-envelope-v1.json). It is also in [Envelope JSON Schema](#envelope-json-schema).
 
 ## Fields
 
@@ -19,7 +17,7 @@ A runner hands in a draft that holds only `kind`, `id` and `body`. Code adds eve
 | Field | Type | Required | Set by | In the digest | Constraints |
 |---|---|---|---|---|---|
 | `format` | string | yes | seal | yes | Always `evidence/envelope@1`. |
-| `kind` | string | yes | draft | yes | `<namespace>/<name>@<version>`. Pattern `^[^/@]+/[^/@]+@[0-9]+$`. |
+| `kind` | string | yes | draft | yes | A reference, `<origin>/<name>`, such as `daggry/plan` or `project/review`. Pattern `^[a-z][a-z0-9_]*/[a-z][a-z0-9_]*$`. |
 | `id` | string | yes | draft | yes | Any string. |
 | `body` | any JSON value | yes | draft | yes | Validated against the kind's schema before sealing. See [Artifact kinds](/reference/kinds). |
 | `parents` | array of digests | yes | seal | yes | Each a 64-digit lowercase hex digest. Can be empty. |
@@ -36,7 +34,7 @@ All hex in the format is lowercase and of exact length. Uppercase hex and wrong 
 
 ### Format and kind
 
-`format` names the envelope version, and `kind` names the schema of `body`. Both follow the rules in [Versioning](/reference/open-formats#versioning): a reader refuses a missing or malformed value and a version it does not know. The kinds and their bodies are in [Artifact kinds](/reference/kinds).
+`format` names the version of the envelope and of the body of every kind Daggry ships. `kind` names the schema of `body`. For a kind of your project or of an alias, the run lock of the same run pins the definition. A reader refuses a missing or malformed value and a `format` it does not know. The kinds and their bodies are in [Artifact kinds](/reference/kinds).
 
 ### Parents and prev
 
@@ -58,7 +56,7 @@ Do not put secrets, personal data, free text, or nested or large data in `meta`:
 
 ### Stamped keys
 
-The control plane stamps the `daggry/*` keys from its own state. It never takes them from a request or a draft. A key that does not apply is absent, never null or empty.
+The control plane stamps the `daggry/*` keys from its own state. It never takes them from a request or a draft. A key that does not apply is absent, never null or empty. A `meta` key is not a reference: `daggry/run` is a key, not a definition of `daggry`.
 
 | Key | Value | Stamped on |
 |---|---|---|
@@ -67,14 +65,12 @@ The control plane stamps the `daggry/*` keys from its own state. It never takes 
 | `daggry/job` | string, the job id | an artifact sealed for a job |
 | `daggry/attempt` | integer, 1 or more: which try of the job this is | an artifact sealed while a runner works on a job |
 | `daggry/step` | string, the step name | an artifact sealed in a step |
-| `daggry/specialist` | string, the name of the step's specialist | an artifact an agent step sealed |
+| `daggry/specialist` | string, the reference of the step's specialist, such as `project/developer` | an artifact an agent step sealed |
 | `daggry/specialist_digest` | string, the digest of that specialist's whole folder | an artifact an agent step sealed |
-
-The table lists which kinds carry which keys.
 
 | Kinds | Keys |
 |---|---|
-| `run-lock`, `work-item` | tenant, run |
+| `run_lock`, `work_item` | tenant, run |
 | `spec`, `plan`, `change`, a body of an extension kind, `measurement`, `verdict` | tenant, run, job, attempt, step |
 | Any of those, when an agent step sealed it | Also specialist and specialist_digest. |
 | An `approval`, and an `input` sealed while a step waits for a person | tenant, run, job, step. No `daggry/attempt`, because no runner works during the wait. |
@@ -83,11 +79,11 @@ The table lists which kinds carry which keys.
 
 `daggry/attempt` counts the tries of a job by a runner: a new runner that takes over after a crash is a retry of the job, and the number goes up. It does not count the attempts of a step, which `attempts` in a workflow bounds. To tell the tries of a step apart, read the ids of the versions it sealed: `change-2`, `change-3`. See [Bounds](/reference/workflow-rules#bounds).
 
-The two specialist keys say who did the work: which specialist, and which version of its folder, with its instructions and skills. The same name and digest are pinned in the [run lock](/reference/kinds#daggry-run-lock-1). Trace ids and a retention class are not stamped.
+The two specialist keys say who did the work: which specialist, and which version of its folder, with its instructions and skills. The same reference and digest are pinned in the [run lock](/reference/kinds#daggry-run-lock). Trace ids and a retention class are not stamped.
 
 ## Canonical JSON
 
-The digest is taken over canonical JSON. The table lists its rules.
+The digest is taken over canonical JSON. Follow these rules to write it.
 
 | Rule | Detail |
 |---|---|
@@ -143,18 +139,18 @@ A signed head kept outside the cluster lets a reader see that entries were dropp
 
 ### Lineage and log
 
-An artifact sits in two chains. The table names each one.
+An artifact sits in two chains.
 
 | Chain | Made of | Answers |
 |---|---|---|
-| Lineage | `parents`: a verdict names the version it judges and the measurements, a measurement names the version it measured, and a change names the plan and the change before it. | What did this record build on? |
+| Lineage | `parents`: a verdict names the version it decides on and the measurements, a measurement names the version it measured, and a change names the plan and the change before it. | What did this record build on? |
 | Log | `prev` and the link of each entry. | Has anything been changed, reordered or removed? |
 
 For both orders with a diagram of the lineage, see [The evidence trail](/reference/evidence-trail#two-orders-time-and-lineage).
 
 <ChainDiagram />
 
-The diagram shows two entries. Each holds a digest, a link made from the previous link and that digest, and a signature over the link. Changing one byte in the first breaks every later link.
+Each entry holds a digest, a link made from the previous link and that digest, and a signature over the link. Changing one byte in the first breaks every later link.
 
 ## Signature and key id
 
@@ -168,16 +164,16 @@ One Ed25519 key, held by the control plane, signs every artifact. The signature 
 
 ## Log entry
 
-A log entry holds the previous link and one sealed artifact. This block is the shape with placeholders: `<...>` marks a value you replace.
+A log entry holds the previous link and one sealed artifact. Replace each `<...>` placeholder in this shape with a value.
 
 ```json
 {
   "prev": "<link of the entry before, or the genesis digest>",
   "artifact": {
     "format": "evidence/envelope@1",
-    "kind": "evidence/measurement@1",
+    "kind": "daggry/measurement",
     "id": "<artifact id>",
-    "body": { "label": "head", "revision": "<version id>", "exit_code": 0, "validator": "links", "output": "exit-code", "outcome": "pass", "findings": [] },
+    "body": { "label": "head", "revision": "<version id>", "exit_code": 0, "validator": "project/links", "output": "document", "outcome": "pass", "findings": [] },
     "parents": ["<digest of each artifact this one builds on>"],
     "producer": "<who produced it>",
     "time": "<unix milliseconds, a number>",
@@ -195,8 +191,6 @@ A log entry holds the previous link and one sealed artifact. This block is the s
 }
 ```
 
-The table explains the placeholders.
-
 | Placeholder | Meaning |
 |---|---|
 | `<link of the entry before, or the genesis digest>` | 64 lowercase hex digits. |
@@ -206,15 +200,7 @@ The table explains the placeholders.
 
 ## Verification errors
 
-`daggry verify` works in five steps, and stops at the first mismatch.
-
-1. **Fetch.** It fetches every record of your tenant and the public half of each signing key.
-2. **Walk the chain.** For each record, in order, it recomputes the link from `prev`, the digest from the content, and checks the signature. It stops at the first mismatch.
-3. **Check the stored files.** It hashes each stored file that a record points at, such as the workflow of a run.
-4. **Walk the lineage.** It checks that every digest in `parents` names a record sealed earlier in the trail.
-5. **Check who approved.** For each approval, it checks that the author is a member of the group the approval names, as the run lock of the same run pinned it. For an approval that names no group, such as an unfreeze grant, it checks that the author is a member of a group the run pinned.
-
-See [How daggry verify walks the trail](/reference/evidence-trail#how-daggry-verify-walks-the-trail). For the command, see [CLI](/reference/cli). For the task, see [Verify a run](/guide/how-to/verify-a-run). The table lists the messages.
+`daggry verify` stops at the first mismatch and prints one of these messages. For its five steps, see [How daggry verify walks the trail](/reference/evidence-trail#how-daggry-verify-walks-the-trail). For the command, see [CLI](/reference/cli). For the task, see [Verify a run](/guide/how-to/verify-a-run).
 
 | Error | Meaning |
 |---|---|
@@ -229,7 +215,7 @@ See [How daggry verify walks the trail](/reference/evidence-trail#how-daggry-ver
 
 `<i>` is the position of the entry in the chain, counted from 0.
 
-The table lists the error text for the `meta`, number and format rules.
+The `meta`, number and format rules have their own error text.
 
 | Message | Cause |
 |---|---|
@@ -241,7 +227,7 @@ The table lists the error text for the `meta`, number and format rules.
 
 ## Worked example: recompute a digest and a link
 
-This example uses the test vector on this page: a two-entry chain. The signing key is a deterministic test key (32 bytes, each `07`). It is published for implementers and is for tests only. It is not a key of any factory and signs nothing real.
+Recompute a two-entry chain with the test vector on this page. The signing key is a deterministic test key (32 bytes, each `07`). It is published for implementers and is for tests only. It is not a key of any factory and signs nothing real.
 
 The bodies are not valid `measurement` bodies. They show the envelope only, where `body` accepts any JSON value. `acme/source` is a test `meta` key, not a key Daggry stamps.
 
@@ -262,7 +248,7 @@ import hashlib
 
 # Entry 1: canonical bytes of every field except digest and signature.
 c1 = (b'{"body":{"label":"head","n":0,"revision":"abc"},"format":"evidence/envelope@1",'
-      b'"id":"m0","key_id":"ed25519-fe812c12f3ab4ce6","kind":"evidence/measurement@1",'
+      b'"id":"m0","key_id":"ed25519-fe812c12f3ab4ce6","kind":"daggry/measurement",'
       b'"parents":[],"producer":"control","time":1000}')
 genesis = bytes(32)
 d1 = hashlib.sha256(c1).digest()
@@ -272,7 +258,7 @@ print("link 1  ", l1.hex())
 
 # Entry 2: prev is link 1, and parents names digest 1.
 c2 = (b'{"body":{"label":"head","n":1,"revision":"abc"},"format":"evidence/envelope@1",'
-      b'"id":"m1","key_id":"ed25519-fe812c12f3ab4ce6","kind":"evidence/measurement@1",'
+      b'"id":"m1","key_id":"ed25519-fe812c12f3ab4ce6","kind":"daggry/measurement",'
       b'"meta":{"acme/source":"s1"},"parents":["' + d1.hex().encode() + b'"],'
       b'"producer":"control","time":1001}')
 d2 = hashlib.sha256(c2).digest()
@@ -284,10 +270,10 @@ print("link 2  ", l2.hex())
 The expected output:
 
 ```text
-digest 1 8f1ffe80a26e8b0c55bb806e3c6c5dbb555196b1ea5367b555247310d4c1d238
-link 1   7fc34ebfe846fffe9398540b0ec1115447d71071be65e56639d5f59ef67a7d2b
-digest 2 f8b0387d375d474ddc2f0fc5b838c7495655b1255832a628c56018eed79333ec
-link 2   3a77b48ce8bbf8438cb83e1ec3ec53072b7f16a17ac1f17aa9dd649bfc04bd3e
+digest 1 433f75b84a17243a46392ca72e7a4fdb18f85846e0036842b396bda6def68dac
+link 1   6fa9722e12a6b5a382188aab5937671649f43445ee884916395696ceb396aea2
+digest 2 f9591ad3e2186eb1216d1b4e053377b0b2dc8bd4390ea361fb45340e517f729d
+link 2   21a542d63899ae41ccdb256ad0a3195de90a9605618daf3eda6e3d153ffbcdd0
 ```
 
 `link 1` is the `prev` of entry 2. `link 2` is the chain head recorded in the vector. The signature of each entry is an Ed25519 signature over the 32 bytes of that entry's link. The Python standard library has no Ed25519, so the script does not check signatures.
@@ -299,14 +285,14 @@ link 2   3a77b48ce8bbf8438cb83e1ec3ec53072b7f16a17ac1f17aa9dd649bfc04bd3e
     {
       "artifact": {
         "body": { "label": "head", "n": 0, "revision": "abc" },
-        "digest": "8f1ffe80a26e8b0c55bb806e3c6c5dbb555196b1ea5367b555247310d4c1d238",
+        "digest": "433f75b84a17243a46392ca72e7a4fdb18f85846e0036842b396bda6def68dac",
         "format": "evidence/envelope@1",
         "id": "m0",
         "key_id": "ed25519-fe812c12f3ab4ce6",
-        "kind": "evidence/measurement@1",
+        "kind": "daggry/measurement",
         "parents": [],
         "producer": "control",
-        "signature": "5ca1c8f7976c9176ce70294380dd5e10f2204991f690eaceb9d6d4f8a3381b9c0d7e912e00af6c8af233242c2d9c300740a861b78d52b61e56004695a382e60e",
+        "signature": "7688e44f7a4b077da19375be43592cc89327ee090a7d16a41c3049ee5bab863be284d9342cdea0178948d87e080d29990b45fc225e06b378db15265a5e9a7909",
         "time": 1000
       },
       "prev": "0000000000000000000000000000000000000000000000000000000000000000"
@@ -314,21 +300,21 @@ link 2   3a77b48ce8bbf8438cb83e1ec3ec53072b7f16a17ac1f17aa9dd649bfc04bd3e
     {
       "artifact": {
         "body": { "label": "head", "n": 1, "revision": "abc" },
-        "digest": "f8b0387d375d474ddc2f0fc5b838c7495655b1255832a628c56018eed79333ec",
+        "digest": "f9591ad3e2186eb1216d1b4e053377b0b2dc8bd4390ea361fb45340e517f729d",
         "format": "evidence/envelope@1",
         "id": "m1",
         "key_id": "ed25519-fe812c12f3ab4ce6",
-        "kind": "evidence/measurement@1",
+        "kind": "daggry/measurement",
         "meta": { "acme/source": "s1" },
-        "parents": ["8f1ffe80a26e8b0c55bb806e3c6c5dbb555196b1ea5367b555247310d4c1d238"],
+        "parents": ["433f75b84a17243a46392ca72e7a4fdb18f85846e0036842b396bda6def68dac"],
         "producer": "control",
-        "signature": "047f80667100c3b884f772b2c419b4dcf7b5a479be96c93eff2192f5f9b09446107350a364a5af4090a105d900f0950762a8e18e9469441d3cc85c1edf7c6c07",
+        "signature": "0c4b6f0193e81be922e286545cb787c157724ea7a328936a414fa2433f161fcb1d1b85e97684f767eaf64424caac9449b239879a7ef3d12a816bb94bb99a890e",
         "time": 1001
       },
-      "prev": "7fc34ebfe846fffe9398540b0ec1115447d71071be65e56639d5f59ef67a7d2b"
+      "prev": "6fa9722e12a6b5a382188aab5937671649f43445ee884916395696ceb396aea2"
     }
   ],
-  "head": "3a77b48ce8bbf8438cb83e1ec3ec53072b7f16a17ac1f17aa9dd649bfc04bd3e",
+  "head": "21a542d63899ae41ccdb256ad0a3195de90a9605618daf3eda6e3d153ffbcdd0",
   "key_id": "ed25519-fe812c12f3ab4ce6",
   "secret_hex": "0707070707070707070707070707070707070707070707070707070707070707"
 }
@@ -345,8 +331,8 @@ link 2   3a77b48ce8bbf8438cb83e1ec3ec53072b7f16a17ac1f17aa9dd649bfc04bd3e
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "evidence/envelope@1",
   "title": "evidence/envelope@1: the sealed artifact envelope",
+  "description": "The envelope of every record of the evidence trail: a kind, a body, its parents, and the digest and signature that seal them.",
   "type": "object",
-  "additionalProperties": false,
   "required": [
     "format",
     "kind",
@@ -359,38 +345,46 @@ link 2   3a77b48ce8bbf8438cb83e1ec3ec53072b7f16a17ac1f17aa9dd649bfc04bd3e
     "digest",
     "signature"
   ],
+  "additionalProperties": false,
   "properties": {
     "format": {
-      "const": "evidence/envelope@1"
+      "const": "evidence/envelope@1",
+      "description": "Always evidence/envelope@1."
     },
     "kind": {
       "type": "string",
-      "pattern": "^[^/@]+/[^/@]+@[0-9]+$"
+      "pattern": "^[a-z][a-z0-9_]*/[a-z][a-z0-9_]*$",
+      "description": "The kind of the body, as a reference, such as daggry/verdict."
     },
     "id": {
-      "type": "string"
+      "type": "string",
+      "description": "The id of the record, such as change-2."
     },
-    "body": {},
+    "body": {
+      "description": "The record. It is valid against the schema of its kind."
+    },
     "parents": {
       "type": "array",
       "items": {
         "$ref": "#/$defs/digest"
-      }
+      },
+      "description": "The digests of the records this one follows from. It can be empty."
     },
     "producer": {
-      "type": "string"
+      "type": "string",
+      "description": "Who or what produced the record."
     },
     "time": {
       "type": "integer",
-      "minimum": 0
+      "minimum": 0,
+      "description": "When the record was sealed, in Unix milliseconds."
     },
     "key_id": {
-      "type": "string"
+      "type": "string",
+      "description": "The public key that checks the signature."
     },
     "meta": {
-      "description": "Stamped by code at seal time; part of the digest. Absent when empty. Its canonical JSON is at most 4096 bytes. A value is a string, an integer or a boolean.",
       "type": "object",
-      "minProperties": 1,
       "additionalProperties": {
         "type": [
           "string",
@@ -400,22 +394,31 @@ link 2   3a77b48ce8bbf8438cb83e1ec3ec53072b7f16a17ac1f17aa9dd649bfc04bd3e
       },
       "propertyNames": {
         "pattern": "^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$"
-      }
+      },
+      "minProperties": 1,
+      "description": "Keys that code stamps at seal time, each <namespace>/<key>. They are part of the digest. Absent when empty. Its canonical JSON is at most 4096 bytes."
     },
     "digest": {
-      "$ref": "#/$defs/digest"
+      "$ref": "#/$defs/digest",
+      "description": "The digest of the record."
     },
     "signature": {
       "type": "string",
-      "pattern": "^[0-9a-f]{128}$"
+      "pattern": "^[0-9a-f]{128}$",
+      "description": "The Ed25519 signature over the 32 raw bytes of the link, as 128 lowercase hex digits."
     }
   },
   "$defs": {
     "digest": {
       "type": "string",
-      "pattern": "^[0-9a-f]{64}$"
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "A SHA-256 digest, as 64 lowercase hex digits."
     }
   }
 }
 ```
 :::
+
+## Next steps
+
+Next, read what each record holds in [Artifact kinds](/reference/kinds).

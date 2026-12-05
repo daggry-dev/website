@@ -1,24 +1,91 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "daggry/run-lock@1",
-  "title": "daggry/run-lock@1: what a run pins",
+  "$id": "daggry/run_lock@1",
+  "title": "daggry/run_lock@1: what a run pins",
+  "description": "The body of a run lock, the first record of a run. Daggry seals in it everything the run pins.",
   "type": "object",
   "required": [
+    "workflow_digest",
+    "image_digest",
+    "order",
+    "references",
     "validators",
-    "judges",
+    "lists",
     "specialists",
     "groups",
-    "checks",
-    "references",
-    "order",
-    "boundary_rules",
-    "image_digest",
-    "workflow_digest"
+    "boundary_rules"
   ],
   "additionalProperties": false,
   "properties": {
-    "validators": {
+    "workflow_digest": {
+      "type": "string",
+      "minLength": 1,
       "x-fact-class": "derived",
+      "description": "The digest of the exact bytes of the workflow file."
+    },
+    "workflow_author": {
+      "type": "object",
+      "required": [
+        "model",
+        "engine"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The model."
+        },
+        "engine": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The engine the model ran on."
+        }
+      },
+      "x-fact-class": "derived",
+      "description": "Present only when a model wrote the workflow: the model and its engine."
+    },
+    "image_digest": {
+      "type": "string",
+      "minLength": 1,
+      "x-fact-class": "derived",
+      "description": "The digest of the job image."
+    },
+    "order": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/name"
+      },
+      "minItems": 1,
+      "uniqueItems": true,
+      "x-fact-class": "derived",
+      "description": "The derived order of the steps, by step name."
+    },
+    "references": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "reference",
+          "digest"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "reference": {
+            "$ref": "#/$defs/reference",
+            "description": "The reference, as the workflow writes it. An entry of a catalog is recorded with its alias."
+          },
+          "digest": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The digest of the definition."
+          }
+        }
+      },
+      "x-fact-class": "derived",
+      "description": "Every name the workflow uses, resolved."
+    },
+    "validators": {
       "type": "array",
       "items": {
         "type": "object",
@@ -29,41 +96,47 @@
         "additionalProperties": false,
         "properties": {
           "validator": {
-            "type": "string",
-            "minLength": 1
+            "$ref": "#/$defs/reference",
+            "description": "The validator, as the workflow or a named list names it."
           },
           "version": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "description": "The version of the validator."
           }
         }
-      }
-    },
-    "judges": {
+      },
       "x-fact-class": "derived",
+      "description": "The validators the run uses, including the shipped validators."
+    },
+    "lists": {
       "type": "array",
       "items": {
         "type": "object",
         "required": [
-          "judge",
-          "version"
+          "list",
+          "members"
         ],
         "additionalProperties": false,
         "properties": {
-          "judge": {
-            "type": "string",
-            "minLength": 1,
-            "description": "The judge, as a workflow names it: default, coverage@1, or a judge you declare such as plan_size."
+          "list": {
+            "$ref": "#/$defs/reference",
+            "description": "The named list."
           },
-          "version": {
-            "type": "string",
-            "minLength": 1
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/reference"
+            },
+            "minItems": 1,
+            "description": "The members, in order, as the list holds them."
           }
         }
-      }
+      },
+      "x-fact-class": "derived",
+      "description": "Each named list a step names, and each list inside one."
     },
     "specialists": {
-      "x-fact-class": "derived",
       "type": "array",
       "items": {
         "type": "object",
@@ -74,8 +147,8 @@
         "additionalProperties": false,
         "properties": {
           "specialist": {
-            "type": "string",
-            "minLength": 1
+            "$ref": "#/$defs/reference",
+            "description": "The specialist."
           },
           "digest": {
             "type": "string",
@@ -83,12 +156,12 @@
             "description": "The digest of the specialist's whole folder."
           }
         }
-      }
+      },
+      "x-fact-class": "derived",
+      "description": "The specialists the run uses."
     },
     "groups": {
-      "x-fact-class": "derived",
       "type": "array",
-      "description": "The groups the run can ask, with their members when the run started. Only a member can say yes in this run.",
       "items": {
         "type": "object",
         "required": [
@@ -98,8 +171,8 @@
         "additionalProperties": false,
         "properties": {
           "group": {
-            "type": "string",
-            "minLength": 1
+            "$ref": "#/$defs/name",
+            "description": "The group, by its name in the tenant config."
           },
           "members": {
             "type": "array",
@@ -112,116 +185,30 @@
               "additionalProperties": false,
               "properties": {
                 "person": {
-                  "type": "string",
-                  "minLength": 1,
-                  "description": "The person's name in the tenant config."
+                  "$ref": "#/$defs/name",
+                  "description": "The person, by their name in the tenant config."
                 },
                 "identities": {
                   "type": "object",
-                  "propertyNames": {
-                    "pattern": "^[a-z][a-z0-9_]*$"
-                  },
                   "additionalProperties": {
                     "type": [
                       "string",
                       "integer"
                     ]
                   },
+                  "propertyNames": {
+                    "$ref": "#/$defs/name"
+                  },
                   "description": "The person's identity on each channel, as the tenant config holds it."
                 }
               }
-            }
+            },
+            "description": "The members when the run started."
           }
         }
-      }
-    },
-    "checks": {
-      "x-fact-class": "derived",
-      "type": "array",
-      "description": "Each check a step names, expanded to its members in order.",
-      "items": {
-        "type": "object",
-        "required": [
-          "check",
-          "members"
-        ],
-        "additionalProperties": false,
-        "properties": {
-          "check": {
-            "type": "string",
-            "minLength": 1
-          },
-          "members": {
-            "type": "array",
-            "minItems": 1,
-            "items": {
-              "type": "string",
-              "minLength": 1
-            }
-          }
-        }
-      }
-    },
-    "references": {
-      "x-fact-class": "derived",
-      "type": "array",
-      "description": "Every name the workflow uses, resolved.",
-      "items": {
-        "type": "object",
-        "required": [
-          "reference",
-          "source",
-          "digest"
-        ],
-        "additionalProperties": false,
-        "properties": {
-          "reference": {
-            "type": "string",
-            "minLength": 1,
-            "description": "The name, as the workflow writes it."
-          },
-          "source": {
-            "type": "string",
-            "minLength": 1,
-            "description": "Where the name is defined: platform, project, or the name of a catalog."
-          },
-          "digest": {
-            "type": "string",
-            "minLength": 1
-          }
-        }
-      }
-    },
-    "order": {
-      "x-fact-class": "derived",
-      "type": "array",
-      "minItems": 1,
-      "uniqueItems": true,
-      "items": {
-        "type": "string",
-        "pattern": "^[a-z][a-z0-9_]*$"
       },
-      "description": "The derived order of the steps, by step name."
-    },
-    "workflow_author": {
       "x-fact-class": "derived",
-      "type": "object",
-      "required": [
-        "model",
-        "engine"
-      ],
-      "additionalProperties": false,
-      "description": "Present only when a model wrote the workflow: the model and its engine.",
-      "properties": {
-        "model": {
-          "type": "string",
-          "minLength": 1
-        },
-        "engine": {
-          "type": "string",
-          "minLength": 1
-        }
-      }
+      "description": "The groups the run can ask. Only a member can say yes in this run."
     },
     "boundary_rules": {
       "type": "array",
@@ -230,17 +217,19 @@
         "minLength": 1
       },
       "x-fact-class": "derived",
-      "description": "The write limits of the run, one string for each rule: always <glob> for a protected path, writes <step>: <area> for what a step can write, areas: <area> for the tenant's areas for the workspace."
-    },
-    "image_digest": {
+      "description": "The write limits of the run, one string for each rule: always <glob> for a protected path, writes <step>: project/<name> for what a step can write, areas: project/<name> for the tenant's areas for the workspace."
+    }
+  },
+  "$defs": {
+    "name": {
       "type": "string",
-      "minLength": 1,
-      "x-fact-class": "derived"
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "description": "A name: a lowercase letter, then lowercase letters, digits and _."
     },
-    "workflow_digest": {
+    "reference": {
       "type": "string",
-      "minLength": 1,
-      "x-fact-class": "derived"
+      "pattern": "^[a-z][a-z0-9_]*/[a-z][a-z0-9_]*$",
+      "description": "A reference, origin/name. The origin is daggry, project or an alias of the tenant config."
     }
   }
 }

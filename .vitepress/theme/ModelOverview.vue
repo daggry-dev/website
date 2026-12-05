@@ -28,7 +28,7 @@ const steps = [
   {
     "who": "linked, in order",
     "t": "The evidence trail",
-    "d": "Who did what, what code measured and what you approved.",
+    "d": "Who did what, what validators decided and what you approved.",
     "tone": "rose"
   },
   {

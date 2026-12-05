@@ -18,10 +18,10 @@ const rows = [
     "note": "Where every run asks a person, whatever the workflow lists."
   },
   {
-    "code": "catalogs:\n  own:\n    source: example/factory-catalog\n    digest: \"<digest>\"\n    ...",
+    "code": "catalogs:\n  org:\n    source: example/factory-catalog\n    digest: \"<digest>\"\n    ...",
     "tone": "cool",
     "chips": [],
-    "note": "What projects share, such as devgate@3, pinned at a digest."
+    "note": "What projects share, such as the list devgate, pinned at a digest under an alias."
   },
   {
     "code": "limits:\n  attempts: { default: 3, max: 8 }\n  wait: 1209600",

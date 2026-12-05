@@ -2,6 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "daggry/workflow@1",
   "title": "daggry/workflow@1: the workflow file",
+  "description": "A workflow: what a run starts and ends with, and the steps. A step names its module in uses, and the other keys are the module's and the step's.",
   "type": "object",
   "required": [
     "format",
@@ -13,7 +14,8 @@
   },
   "properties": {
     "format": {
-      "const": "daggry/workflow@1"
+      "const": "daggry/workflow@1",
+      "description": "Always daggry/workflow@1."
     },
     "workflow": {
       "type": "object",
@@ -32,7 +34,7 @@
         "name": {
           "type": "string",
           "minLength": 1,
-          "description": "The title people see. It is not an identifier: a trigger refers to the workflow by its file name or its catalog key."
+          "description": "The title people see. It is not an identifier: a trigger refers to the workflow by its reference, such as project/issue_to_pr or org/issue_to_pr."
         },
         "purpose": {
           "type": "string",
@@ -42,72 +44,85 @@
         "inputs": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/kindRef"
+            "$ref": "#/$defs/kindReference"
           },
           "uniqueItems": true,
-          "description": "The kinds a run starts with. Daggry seals work_item@1 for every run. A person hands in any other kind, and the run waits for it."
+          "description": "The kinds a run starts with. Daggry seals daggry/work_item for every run. A person hands in any other kind, and the run waits for it."
         },
         "outputs": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/kindRef"
+            "$ref": "#/$defs/kindReference"
           },
           "uniqueItems": true,
           "description": "The kinds a run ends with. A step must produce each."
         },
         "steps": {
           "type": "object",
-          "minProperties": 1,
-          "propertyNames": {
-            "$ref": "#/$defs/stepName"
-          },
           "additionalProperties": {
             "$ref": "#/$defs/step"
           },
+          "propertyNames": {
+            "$ref": "#/$defs/stepName"
+          },
+          "minProperties": 1,
           "description": "The steps, keyed by step name. Order is derived from consumes and produces."
         }
-      }
+      },
+      "description": "The workflow."
     }
   },
   "$defs": {
-    "bareName": {
+    "name": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9_]*$",
-      "description": "A name this project defines: a lowercase letter, then lowercase letters, digits and _."
+      "description": "A name: a lowercase letter, then lowercase letters, digits and _."
     },
-    "publishedName": {
+    "reference": {
       "type": "string",
-      "pattern": "^(?!(evidence|daggry)/)([a-z][a-z0-9_]*/)?[a-z][a-z0-9_]*@[1-9][0-9]*$",
-      "description": "A published name, name@N: the platform's, an allowed catalog's, or an effect the tenant registered. An optional catalog prefix, catalog/name@N, names one catalog. evidence and daggry are never catalog names."
+      "pattern": "^[a-z][a-z0-9_]*/[a-z][a-z0-9_]*$",
+      "description": "A reference, origin/name. The origin is daggry, project or an alias of the tenant config."
     },
-    "ref": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/bareName"
-        },
-        {
-          "$ref": "#/$defs/publishedName"
-        }
-      ],
-      "description": "A bare name or a published name."
+    "sharedReference": {
+      "type": "string",
+      "pattern": "^(?!(project|catalog)/)[a-z][a-z0-9_]*/[a-z][a-z0-9_]*$",
+      "description": "A reference that is not the project's: daggry or an alias."
     },
-    "kindRef": {
+    "areaReference": {
+      "type": "string",
+      "pattern": "^project/[a-z][a-z0-9_]*$",
+      "description": "An area of the project: project/name."
+    },
+    "kindReference": {
       "allOf": [
         {
-          "$ref": "#/$defs/ref"
+          "$ref": "#/$defs/reference"
         },
         {
           "not": {
-            "pattern": "^([a-z][a-z0-9_]*/)?(input@1|measurement@1|verdict@1|approval@1|observation@1|run_lock@1)$"
+            "pattern": "^daggry/(input|measurement|verdict|approval|observation|run_lock)$"
           }
         }
       ],
-      "description": "A kind. input@1, measurement@1, verdict@1, approval@1, observation@1 and run_lock@1 cannot be named in a workflow, with or without a catalog prefix."
+      "description": "A kind that a step can consume or produce. Never a record that only Daggry writes: daggry/input, daggry/measurement, daggry/verdict, daggry/approval, daggry/observation or daggry/run_lock."
+    },
+    "validatorReference": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/reference"
+        },
+        {
+          "not": {
+            "pattern": "^daggry/(agent|command|open_pull_request|merge_pull_request|rubric|limit)$"
+          }
+        }
+      ],
+      "description": "A validator, a named list or a shipped validator. Never a step module, and never daggry/rubric or daggry/limit, which need keys."
     },
     "stepName": {
       "allOf": [
         {
-          "$ref": "#/$defs/bareName"
+          "$ref": "#/$defs/name"
         },
         {
           "not": {
@@ -128,7 +143,7 @@
           }
         }
       ],
-      "description": "A step name. It cannot be the name of a kind."
+      "description": "A step name: a name that is not the name of a kind Daggry ships."
     },
     "step": {
       "type": "object",
@@ -142,21 +157,21 @@
       },
       "properties": {
         "uses": {
-          "$ref": "#/$defs/publishedName",
-          "description": "What does the step: agent@1, command@1 or an effect such as open_pull_request@1."
+          "$ref": "#/$defs/sharedReference",
+          "description": "The module that does the step: daggry/agent, daggry/command, an effect of Daggry such as daggry/open_pull_request, or an effect of the tenant such as ops/tag_release."
         },
         "lead": {
-          "$ref": "#/$defs/ref",
-          "description": "With agent@1: the specialist that leads the step."
+          "$ref": "#/$defs/reference",
+          "description": "With daggry/agent: the specialist that leads the step."
         },
         "runs": {
-          "$ref": "#/$defs/ref",
-          "description": "With command@1: the name of a command. Its argv is in the command's definition."
+          "$ref": "#/$defs/reference",
+          "description": "With daggry/command: the command that runs."
         },
         "consumes": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/kindRef"
+            "$ref": "#/$defs/kindReference"
           },
           "uniqueItems": true,
           "description": "The kinds that must exist before the step starts. They are also the parents of what the step hands in."
@@ -164,55 +179,46 @@
         "produces": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/kindRef"
+            "$ref": "#/$defs/kindReference"
           },
+          "minItems": 1,
           "uniqueItems": true,
-          "description": "The kinds the step must seal, all of them. For an effect: the one fact kind it delivers.",
-          "minItems": 1
+          "description": "The kinds the step must seal, all of them. For an effect: the one fact kind it delivers."
         },
         "approvals": {
           "type": "array",
-          "uniqueItems": true,
           "items": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/ref"
-              },
-              {
-                "not": {
-                  "pattern": "^([a-z][a-z0-9_]*/)?(agent@1|command@1)$"
-                }
-              }
-            ]
+            "$ref": "#/$defs/validatorReference"
           },
-          "description": "Everything that must pass on what the step produced, in listed order: validators, judges, checks, thresholds and approvers."
+          "uniqueItems": true,
+          "description": "Everything that must pass on what the step produced, in listed order: validators or named lists of validators."
         },
         "freeze": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/bareName"
+            "$ref": "#/$defs/areaReference"
           },
           "minItems": 1,
           "uniqueItems": true,
-          "description": "Area names. The files the step wrote inside them are frozen when its change becomes available."
+          "description": "Areas, as project/name. The files the step wrote inside them are frozen when its change becomes available. Not on an effect step."
         },
         "attempts": {
           "type": "integer",
           "minimum": 1,
-          "description": "The most tries the step gets, the first included. Agent steps only. Absent: the tenant's default."
+          "description": "With daggry/agent: the most tries the step gets, counting the first. Absent: the tenant's limits.attempts.default."
         }
       },
       "allOf": [
         {
           "if": {
-            "properties": {
-              "uses": {
-                "const": "agent@1"
-              }
-            },
             "required": [
               "uses"
-            ]
+            ],
+            "properties": {
+              "uses": {
+                "const": "daggry/agent"
+              }
+            }
           },
           "then": {
             "required": [
@@ -225,14 +231,14 @@
         },
         {
           "if": {
-            "properties": {
-              "uses": {
-                "const": "command@1"
-              }
-            },
             "required": [
               "uses"
-            ]
+            ],
+            "properties": {
+              "uses": {
+                "const": "daggry/command"
+              }
+            }
           },
           "then": {
             "required": [
@@ -246,26 +252,26 @@
         },
         {
           "if": {
+            "required": [
+              "uses"
+            ],
             "properties": {
               "uses": {
                 "allOf": [
                   {
-                    "$ref": "#/$defs/publishedName"
+                    "$ref": "#/$defs/sharedReference"
                   },
                   {
                     "not": {
                       "enum": [
-                        "agent@1",
-                        "command@1"
+                        "daggry/agent",
+                        "daggry/command"
                       ]
                     }
                   }
                 ]
               }
-            },
-            "required": [
-              "uses"
-            ]
+            }
           },
           "then": {
             "properties": {
@@ -279,7 +285,8 @@
             }
           }
         }
-      ]
+      ],
+      "description": "One step. The keys consumes, produces and approvals belong to every step. The others belong to the module in uses."
     }
   }
 }

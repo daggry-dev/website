@@ -33,6 +33,6 @@ const steps = [
 
 <template>
   <DgSteps :steps="steps">
-    Draft, reply, new draft, approval. A specialist seals plan-1 with its own digest, and it is not approved yet. A product owner replies with a correction, which is sealed as input, and the step tries again: attempt 2. The specialist seals plan-2 with a new digest, still not approved. plan-2 names plan-1 and the reply as its parents. The product owner says yes, the approval is bound to the digest of plan-2 and the step passes. Where validators or judges are listed before the person, the person is asked only once they pass.
+    Draft, reply, new draft, approval. A specialist seals plan-1 with its own digest, and it is not approved yet. A product owner replies with a correction, which is sealed as input, and the step tries again: attempt 2. The specialist seals plan-2 with a new digest, still not approved. plan-2 names plan-1 and the reply as its parents. The product owner says yes, the approval is bound to the digest of plan-2 and the step passes. Where validators are listed before the person, the person is asked only once they pass.
   </DgSteps>
 </template>

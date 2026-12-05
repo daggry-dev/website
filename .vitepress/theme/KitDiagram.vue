@@ -16,7 +16,7 @@ const parts = [
   { x: 30, w: 100, c: 'box', t: 'Forge', d: ['work item', 'comes in'] },
   { x: 162, w: 120, c: 'box', t: 'Conductor', d: ['picks the next', 'step and starts', 'a runner'] },
   { x: 314, w: 150, c: 'rose', t: 'Runner', d: ['does the work,', 'then is thrown away'], in: { t: 'Engine', d: 'runs the agent' } },
-  { x: 496, w: 120, c: 'cool', t: 'Validators', d: ['measure the work', 'as code', 'and report'] },
+  { x: 496, w: 120, c: 'cool', t: 'Validators', d: ['decide whether', 'the work passes'] },
   { x: 648, w: 150, c: 'warm', t: 'Control plane', d: ['holds the keys,', 'signs the result'], in: { t: 'Store', d: 'keeps the trail' } },
   { x: 830, w: 100, c: 'box', t: 'Forge', d: ['result', 'goes out'] },
 ]
@@ -25,7 +25,7 @@ const parts = [
 <template>
   <figure class="dgm">
     <ScrollFrame label="Factory kit diagram">
-    <svg viewBox="0 0 960 440" role="img" aria-label="The factory kit. On top, the files you write: workflow, project config, catalog and tenant config. The modules read these files, and an agent can change none of them. In the middle, seven modules in a row, each in a slot you can refill: work comes in from the forge, the conductor picks the next step and starts a runner, the runner does the work on an engine, validators measure the work as code, the control plane holds the keys, signs the result and keeps it in the store, and the checked result goes out to the forge. Below, the evidence trail, which Daggry writes.">
+    <svg viewBox="0 0 960 440" role="img" aria-label="The factory kit. On top, the files you write: workflow, project config, catalog and tenant config. The modules read these files, and an agent can change none of them. In the middle, seven modules in a row, each in a slot you can refill: work comes in from the forge, the conductor picks the next step and starts a runner, the runner does the work on an engine, validators decide whether the work passes, the control plane holds the keys, signs the result and keeps it in the store, and the checked result goes out to the forge. At the bottom, the evidence trail, which Daggry writes.">
       <defs>
         <marker id="kit-ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="arrow"/></marker>
         <marker id="kit-ah-hot" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="arrow hot"/></marker>
@@ -46,7 +46,7 @@ const parts = [
       <rect x="14" y="120" width="932" height="204" rx="24" class="tray"/>
       <text x="30" y="146" class="md">Work in</text>
       <text x="480" y="146" text-anchor="middle" class="sm">Seven modules, one job each</text>
-      <text x="930" y="146" text-anchor="end" class="md">Checked result out</text>
+      <text x="930" y="146" text-anchor="end" class="md">Validated result out</text>
       <g v-for="(p, i) in parts" :key="i">
         <rect :x="p.x" y="160" :width="p.w" height="148" rx="16" class="slot"/>
         <rect :x="p.x + 6" y="166" :width="p.w - 12" height="136" rx="12" :class="p.c"/>
@@ -79,8 +79,8 @@ const parts = [
       The factory kit. You write up to four kinds of file: the workflow, the project config, a catalog to share
       between projects, and the tenant config. Seven modules read them, and each sits in a slot you can refill with your own: conductor, control plane, runner,
       engine, forge, store and validators. Work comes in from the forge. The conductor picks the next step, the
-      runner does the work on an engine, validators measure it as code, judges judge, and the control plane signs the result and
-      keeps it in the store. The checked result goes back to the forge. Daggry writes the evidence trail.
+      runner does the work on an engine, validators decide whether it passes, and the control plane signs the result and
+      keeps it in the store. The validated result goes back to the forge. Daggry writes the evidence trail.
     </figcaption>
   </figure>
 </template>
