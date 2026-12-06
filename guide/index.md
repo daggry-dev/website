@@ -44,6 +44,6 @@ Software is the first kind of work, not the only one. Daggry works for any work 
 
 Daggry fits you if your work lives in files and a script can check it. You put agents on work of your own, and you want it to finish while you are away.
 
-You decide where it matters: you approve the plan, and you review the result. In between, you do not have to trust whoever does the work, because Daggry never takes the agent's word.
+You decide where it matters: you approve the plan, and you review the result. In between, you do not have to take the agent's word for the result, because validators decide and Daggry seals what they decided. Daggry guards against an agent that makes mistakes, not one that attacks: see [Why you can trust a run](/guide/concepts/trust).
 
 Next, see [what you can use it for](/guide/use-cases).

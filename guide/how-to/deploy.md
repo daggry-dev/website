@@ -16,7 +16,7 @@ The install is for software work, with GitHub as the code host. The commands and
 
 Each missing item stops the install.
 
-- A Kubernetes cluster with a default storage class.
+- A Kubernetes cluster with a storage class for the data volume (`storage.className`) and a network plugin that enforces NetworkPolicy.
 - `kubectl` and `helm` on the machine you work from.
 - A container registry your cluster can pull from.
 - A GitHub account or organisation where you can create a GitHub App.
@@ -27,7 +27,7 @@ Each missing item stops the install.
 
 Nine steps take you from an empty namespace to a working CLI.
 
-1. **Get the images.** Get the control plane image, the runner image and each job image the tenant config offers. Push them to your registry. Reference each one by digest.
+1. **Get the images.** Get the control plane image, the runner image and each job image the tenant config offers. Push them to your registry. Reference each one by digest. A cluster that has no access to the internet needs the chart and the images mirrored by your team: copy the chart to a repository you can reach, push every image to your own registry, and set `images.controlPlane`, `images.runnerInstall` and the `images` of the tenant config to the mirrored digests. For a private registry, set `imagePullSecrets`.
 
 2. **Create a namespace for the release.**
 
@@ -49,7 +49,7 @@ Nine steps take you from an empty namespace to a working CLI.
         --from-file=private-key.pem=<path-to-private-key>
       ```
 
-   Without the Secret, the control plane starts but cannot fetch issues, and `daggry run` fails.
+   Without the Secret, the control plane starts but cannot fetch issues, and `daggry run` fails. If a branch protection restricts who can push, add the App to the people and apps that can push: Daggry pushes the branch `daggry/<run-id>` and merges the pull request as the App.
 
    Grant the app these permissions.
 
@@ -58,11 +58,11 @@ Nine steps take you from an empty namespace to a working CLI.
    | Contents | Read and write | It reads the repository, pushes the branch of each run and merges a pull request. |
    | Pull requests | Read and write | It opens a draft pull request, keeps it up to date, marks it ready and merges it. It reads reviews and review comments, and it posts in the thread there. |
    | Issues | Read and write | It reads an issue, its labels, its comments and its edits. It posts in the thread, and it opens an issue for each scheduled run. |
+   | Checks | Read | It reads the repository's required status checks while the merge waits. |
+   | Commit statuses | Read | It reads the statuses that a required check can report as a commit status. |
    | Metadata | Read | It reads the repository itself and who can write to it. |
 
-   The App also needs these events from each repository: an issue is labelled, typed or edited; a label is removed; a comment is added to an issue or a pull request; a pull request is opened; a review or a review comment is added; an issue or a pull request is closed. The App is also installed on a repository or removed from one: GitHub sends these two events to every App, so there is nothing to subscribe to. Of the events you subscribe to, some start runs, some carry what people say and some stop runs. See [Triggers](/reference/tenant-config#triggers) and [Comments and approvals](/reference/conversation).
-
-   Three points are not defined yet: how the events reach the control plane, with a webhook or without one, which the installation events share; how a thumbs-up reaches it; and which permission lets Daggry read the repository's own required status checks. See [Open points](/roadmap#open-points).
+   The App also needs events from each repository, such as labels, comments, reviews and pushes to a run's branch. For the list and what each does, see [GitHub events and permissions](/reference/platform#github-events-and-permissions). You need no inbound port for them: see [How Daggry learns what happens on GitHub](#how-daggry-learns-what-happens-on-github).
 
 4. **Store the engine's credential.** Agent steps need a credential for the engine. Store it in a Secret under the key `key`. The tenant config names the Secret and never holds its value.
 
@@ -71,11 +71,22 @@ Nine steps take you from an empty namespace to a working CLI.
      --from-literal=key=<credential>
    ```
 
-   A runner never renews a credential. Replace the Secret before the credential expires.
+   The credential never enters a runner: the egress proxy of the control plane holds it, and an agent calls the engine through the proxy. A runner never renews a credential. Replace the Secret before the credential expires: a run whose credential the provider refuses is parked, and waits until you replace it. See [Engine failure](/reference/workflow-rules#engine-failure).
 
-5. **Write the tenant config.** It says who can approve, what starts a run, what repositories can use and where a person must approve. [Set up a tenant](/guide/how-to/set-up-a-tenant) shows the file. How the file is loaded into the control plane is not defined yet. See [Open points](/roadmap#open-points).
+5. **Write the tenant config.** It says who can approve, what starts a run, what repositories can use and where a person must approve. [Set up a tenant](/guide/how-to/set-up-a-tenant) shows the file. Load it with `daggry tenant apply <file>`, after step 9.
 
-6. **Install the Daggry chart with your values.** Set only the values you need to change. For every value, see [Helm chart values](/reference/helm-chart).
+6. **Install the Daggry chart with your values.** Set only the values you need to change. `<chart>` is the chart address that the vendor gives you, and `<release>` is the name you give this installation.
+
+   ```sh
+   helm install <release> <chart> \
+     --namespace <namespace> \
+     --set-string images.controlPlane=<control-plane-image>@sha256:<digest> \
+     --set-string images.runnerInstall=<runner-image>@sha256:<digest> \
+     --set-string github.secret=<github-secret> \
+     --set storage.size=<size>
+   ```
+
+   Pick `<size>` as [Storage and retention](#storage-and-retention) says. For every value, see [Helm chart values](/reference/helm-chart).
 
 7. **Wait for the control plane.**
 
@@ -101,7 +112,7 @@ Nine steps take you from an empty namespace to a working CLI.
    Forwarding from 127.0.0.1:<port> -> 8080
    ```
 
-   Then set the CLI variables. Read the tenant token from the token Secret the chart created. Its name ends in `tenant-token`.
+   Then set the CLI variables. Read the tenant token from the token Secret the chart created. Its name ends in `tenant-token`. Hand the tenant token to the people who run `daggry tenant apply`, out of band. The chart also creates a read token, in the Secret whose name ends in `read-token`, for people who only read: it can read runs, status, logs, show, usage, export and verify.
 
    ```sh
    export DAGGRY_URL=http://127.0.0.1:<port>
@@ -118,11 +129,11 @@ Nine steps take you from an empty namespace to a working CLI.
    For every command, see the [CLI reference](/reference/cli).
 
 ::: details What gets installed?
-The chart creates one control-plane Deployment with a single replica, a Service, a data volume and two token Secrets. Four parts run on your cluster, and a coding-agent engine runs beside them.
+The chart creates one control-plane Deployment with a single replica, a Service, a data volume and three token Secrets. Four parts run on your cluster, and a coding-agent engine runs beside them.
 
-- **Control plane.** Takes in work, seals results and serves the API. It holds the signing key, the forge key and the evidence trail. It also turns each job into a pod, watches it and deletes it when it ends. That part can run in a pod of its own: see [Helm chart values](/reference/helm-chart).
+- **Control plane.** Takes in work, seals results and serves the API. It holds the signing key, the forge key and the evidence trail. It runs the calls of model validators and the reader. It also turns each job into a pod, watches it and deletes it when it ends. That part can run in a pod of its own: see [Helm chart values](/reference/helm-chart).
 - **Conductor.** Decides which step runs next. It holds no key and seals nothing. By default it runs inside the control plane process.
-- **Runner.** Runs the steps of one job inside the pod, with a token for that one job. The setting `network` decides what it can reach on the network. See [`network`](/reference/tenant-config#network).
+- **Runner.** Runs the steps of one job inside a pod in its own namespace, away from the Secrets, with a read-only clone token and a token for that one job. It reaches the network only through the egress proxy of the control plane. The setting `network` decides what the proxy allows. See [`network`](/reference/tenant-config#network).
 - **Store.** Keeps the evidence trail and each tenant's state.
 
 The engine is the coding-agent program that a specialist runs on. It runs inside the runner's pod and is not a part of Daggry.
@@ -133,6 +144,52 @@ Every connection goes out from the pod. Nothing dials into a pod. If a runner st
 ::: details Do I need to install validators?
 No. A project defines its validators in `.daggry/project.yaml`, and a catalog holds the ones that several projects share. The three validators that Daggry ships, `daggry/coverage`, `daggry/no_regression` and `daggry/fails_on_baseline`, need no setup. See [Add a validator](/guide/how-to/add-a-validator).
 :::
+
+## Run Daggry in production
+
+Four facts decide whether an installation holds up: how events arrive, what the cluster can dial out to, how the API is exposed, and where the trail and the signing key live.
+
+### How Daggry learns what happens on GitHub
+
+Daggry polls GitHub every `github.pollSeconds` seconds (default `30`) for labels, comments, reviews, pushes and the state of pull requests. So no inbound port is needed, and a firewall that blocks every inbound connection does not stop a run.
+
+### What the cluster dials out to
+
+Every connection goes out. Allow these hosts from the cluster.
+
+| Who dials | To | Why |
+|---|---|---|
+| Control plane | The GitHub API: `api.github.com`, or the host in `github.api` | Read events, issues, pull requests and permissions. Push branches, post in the thread and merge. |
+| Control plane, and its egress proxy | The engine hosts of each entry of `engines` in the tenant config | Model validators, the reader and the agent steps. |
+| Nodes | Your container registry | Pull the control-plane, runner and job images. |
+| Runner | The control plane, inside the cluster, and nothing else | Claim a job, hand in records, and reach the egress proxy. |
+| The egress proxy of the control plane, for a step | The hosts that its `needs.network` lists, or any host for `open` | Only where the step asks and the tenant's permit allows it. The proxy resolves the host names itself. |
+
+A project that installs packages in `setup` lists the package hosts in `needs.network` and does not use `open`. That list is the mirror of what the install may reach. See [Prepare images for your stack](/guide/how-to/prepare-images).
+
+### Expose the API with TLS
+
+The control plane listens on plain HTTP inside the cluster, and every request carries a token. To reach it from outside the cluster, put an ingress or a gateway in front of it that ends TLS with your own certificate, and set `DAGGRY_URL` to its address. Do not expose the plain HTTP port. For a single user, a port-forward as in the install steps needs no ingress.
+
+### Storage and retention
+
+The data volume holds the evidence trail, the stored files and the signing key. The trail is append-only, and Daggry prunes nothing: a record and a stored file stay for the life of the volume. Size the volume with this rule.
+
+1. Run a typical piece of work once and export it: `daggry export --run <run-id> <dir>`.
+2. Measure `<dir>`.
+3. Multiply by the runs a month and by the months you keep the trail, and add a margin of half.
+
+The volume also holds the run logs and the tails of command output, with the trail. Daggry prunes none of them. They can hold personal data, and so can the diff that Daggry sends to a rubric. Keep personal data out of the repositories that Daggry works on.
+
+The default `storage.size` is small. Choose a storage class that can grow, and raise the size before the volume fills. Back up the volume as a whole, so the trail and the key stay together.
+
+### The signing key
+
+Daggry generates the signing key when the control plane first starts. It stays on the data volume and never enters a runner. Take the first pin the day you install: run `daggry export <dir>` and keep `seal-key.pub` outside the cluster. A verifier trusts that first key because you pinned it, and no check can prove it. Treat the key as follows.
+
+- **Back it up with the trail.** A trail you restore without its key cannot be extended under the same `key_id`.
+- **Rotate it after a suspected leak.** See [`daggry key rotate`](/reference/cli#daggry-key-rotate).
+- **Pin the public key outside the cluster.** `daggry verify --dir <dir> --key <file>` checks against the key you pinned. See [Verify a run](/guide/how-to/verify-a-run).
 
 ## Upgrade
 

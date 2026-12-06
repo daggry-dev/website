@@ -6,7 +6,7 @@ Publish definitions once for several projects, or point your project at a catalo
 
 A project gets a catalog's content at a pinned digest, and each run pins the digest of every entry it used. So the evidence trail shows which exact content of a shared validator decided on the work.
 
-The files on this page are illustrative. `<digest>` stands for the digest of a catalog.
+The files on this page are illustrative. `<digest>` stands for the digest of a catalog. To start from a complete team and a workflow, copy [Start with a team](/guide/how-to/start-with-a-team) first, and come back here to pin and change it.
 
 ## Publish a catalog
 
@@ -62,9 +62,11 @@ catalogs:
 | `org` | The alias you give the catalog. It is the origin of every entry: `org/devgate`. |
 | `source` | The repository that holds it. |
 | `digest` | The one version of the catalog that your runs use. |
-| `network` | Optional. `none` (the default) or `open`. The permit for the catalog's entries. An entry that needs `network: open` runs only when this permit and the repository permit are both `open`. See [Network](/reference/tenant-config#network). |
+| `network` | Optional. The permit for the catalog's entries: `none` (the default), `engine`, a list of hosts or `open`, from least to most. An entry runs only when its need is within this permit and within the repository permit. See [Network](/reference/tenant-config#network). |
 
 See [catalogs](/reference/tenant-config#catalogs).
+
+Daggry checks the digest when you run `daggry tenant apply`: the commit must exist in `source` and its `catalog.yaml` must load. A digest that fails either check refuses the whole apply, and nothing changes.
 
 ## Use a catalog entry
 
@@ -84,7 +86,7 @@ dev:
 
 A catalog cannot know your project, so a `project/` reference inside a catalog entry is something your project must have. For example, `org/devgate` needs the list `core` in `validators` and the key `canonical`.
 
-Run `daggry inspect` on the workflow to see the list of what it needs from your project. A repository that lacks one gets no run of that workflow (`missing-requirement`). See [Requirements of a catalog entry](/reference/names#requirements-of-a-catalog-entry).
+Run `daggry inspect` on the workflow to see the list of what it needs from your project. A trigger skips a repository that lacks one and says nothing, and `daggry run` refuses with `missing-requirement`. See [Requirements of a catalog entry](/reference/names#requirements-of-a-catalog-entry).
 
 ## Take a new version
 

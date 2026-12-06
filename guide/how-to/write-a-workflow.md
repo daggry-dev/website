@@ -85,7 +85,7 @@ Start with one step so that you can run the file at once. This workflow, `nightl
 
    The command prints what Daggry made of the file: the order of the steps and every reference it uses. A file that is not valid is refused with the reason.
 
-4. Commit both files. A run reads its workflow from the version of the repository it starts from. To run it with `daggry run`, your tenant must allow it in `workflows`, and you must be able to write to the repository. See [Set up a tenant](/guide/how-to/set-up-a-tenant).
+4. Commit both files. A run reads its workflow from the baseline. To run it with `daggry run`, your tenant must allow it in `workflows`, and you must be able to write to the repository. See [Set up a tenant](/guide/how-to/set-up-a-tenant).
 
 5. Start a run.
 
@@ -113,7 +113,7 @@ The text in backticks points at the value at fault: here, `uses` of the step `ru
 
 ## Add an agent step
 
-Add an agent step when the work needs writing or analysis. The step names a specialist, not a prompt. This section and the next build a second workflow, `fix_docs`, which corrects a documentation issue. The whole file is in [Send the team on a mission](/guide/how-to/autonomy). After the `format` line it starts with these lines.
+Add an agent step when the work needs writing or analysis. The step names a specialist, not a prompt. This section and the next build a second workflow, `fix_docs`, which corrects a documentation issue. The whole file is in [Run work on a schedule or without a person](/guide/how-to/autonomy). After the `format` line it starts with these lines.
 
 ```yaml
 workflow:
@@ -145,7 +145,7 @@ write:
 
 A specialist is a member of your team that is defined once, as a folder: who it is, how it works, which engine it runs on and where it can write. What to do comes from the objective of the run, so the workflow holds no task of its own. To define one, see [Set up a project](/guide/how-to/set-up-a-project#add-the-team).
 
-`docs_ok` is a named list of validators in the project config. See its definition in [Send the team on a mission](/guide/how-to/autonomy#choose-how-much-you-decide). `links` runs a command. The three limits hold when the change stays inside the area `docs`, within 200 lines, and no protected or frozen path was put back in the run. When any of them does not pass, the technical writer gets the findings and tries again, up to 3 tries in all. See [When work does not pass](/guide/how-to/rework-and-attempts).
+`docs_ok` is a named list of validators in the project config. See its definition in [Run work on a schedule or without a person](/guide/how-to/autonomy#choose-how-much-you-decide). `links` runs a command. The three limits hold when the change stays inside the area `docs`, within 200 lines, and no protected or frozen path was put back in the run. When any of them does not pass, the technical writer gets the findings and tries again, up to 3 tries in all. See [When work does not pass](/guide/how-to/rework-and-attempts).
 
 Daggry seals these records for `write`.
 
@@ -173,7 +173,7 @@ publish:
   produces: [daggry/merge_commit]
 ```
 
-With these steps `fix_docs` runs with no person: validators decide, and a small fix is merged. To choose how much a run does alone, see [Send the team on a mission](/guide/how-to/autonomy).
+With these steps `fix_docs` runs with no person: validators decide, and a small fix is merged. To choose how much a run does alone, see [Run work on a schedule or without a person](/guide/how-to/autonomy).
 
 **Ask a person.** To have a person decide, list a person validator last in a step's `approvals`. To ask a maintainer before the merge, add one line to `publish`:
 

@@ -1,20 +1,20 @@
-# Send the team on a mission
+# Run work on a schedule or without a person
 
 A team that can only do one thing is a script. You want your agents to build what an issue asks today, fix a page of documentation tomorrow and refresh an export every night.
-With Daggry a mission is three things: a trigger that says when work starts, an objective that says what is wanted, and a workflow that says how much a person decides.
-To start other work, or to be asked less often, give each kind of work its own mission.
+Each kind of work is three things: a trigger that says when it starts, an objective that says what is wanted, and a workflow that says how much a person decides.
+To start other work, or to be asked less often, give each kind of work its own trigger and workflow.
 
 The files on this page are from the example project `example/shop-web`, and they are illustrative.
 
-<Missions />
+<WorkKinds />
 
-One project can run four missions. Each has its own trigger, objective and workflow, and every run ends in the same kind of evidence trail.
+One project can run four kinds of work. Each has its own trigger, objective and workflow, and every run ends in the same kind of evidence trail.
 
 ## A trigger, an objective and a workflow
 
-A workflow holds no task of its own, so one workflow can serve many missions. The trigger brings the objective and names the workflow. Four missions on one project:
+A workflow holds no task of its own, so one workflow can serve many kinds of work. The trigger brings the objective and names the workflow. Four kinds of work on one project:
 
-| Mission | What starts it | The objective | The workflow | Who decides |
+| Kind of work | What starts it | The objective | The workflow | Who decides |
 |---|---|---|---|---|
 | Build what an issue asks | The label `factory` on an issue | The issue | `issue_to_pr` | A product owner approves the spec and the plan. A maintainer approves the change before the merge. |
 | Fix a documentation issue | The label `docs` on an issue | The issue | `fix_docs` | Nobody, while the change stays small and inside `docs`. |
@@ -37,9 +37,9 @@ defaults:
       channels: [cli]
 ```
 
-A trigger applies in every repository that has the workflow it names. A schedule has no issue to read, so it carries a standing objective. On the channel `github-issue`, Daggry opens an issue for each scheduled run, with the objective as its text, and the run reports and asks there. The trigger `nightly` names its own channel instead: its runs use the command line, `cli`, in place of the channels of the tenant. For every key, see [Triggers](/reference/tenant-config#triggers).
+A trigger applies in every repository that has the workflow it names. A schedule has no issue to read, so it carries a standing objective. On the channel `github-issue`, Daggry opens an issue for each scheduled run, with the objective as its text, and the run reports and asks there. The trigger `nightly` names its own channel instead: its runs use the command line, `cli`, in place of the channels of the tenant, so Daggry opens no issue for them. Read them with `daggry status` and `daggry logs`. A team that wants to see them on GitHub adds `github-issue` to the channels of the trigger. For every key, see [Triggers](/reference/tenant-config#triggers).
 
-The fourth mission is one command. You must be able to write to the repository, and a member of a `start` group if the tenant sets one.
+The fourth kind of work is one command. You must be able to write to the repository, and a member of a `start` group if the tenant sets one.
 
 ```sh
 daggry run --workflow project/fix_docs --workspace example/shop-web --objective "Correct the install steps in docs/setup.md."
@@ -51,7 +51,7 @@ A standing objective is often vague, and a workflow with agents can take it: in 
 
 ## Choose how much you decide
 
-Approving everything by hand takes too much time. Approving nothing lets a bad change reach `main`. Pick a level for each mission.
+Approving everything by hand takes too much time. Approving nothing lets a bad change reach `main`. Pick a level for each kind of work.
 
 <AutonomyLevels />
 
@@ -84,7 +84,7 @@ validators:
   dba:           { uses: daggry/human, group: database_admins }
 ```
 
-While the change stays outside the area `migrations`, `no_migrations` holds and asks nobody. When the change touches `migrations`, the database administrators are asked, and their yes answers the limit. The `merge` step of the workflow [`feature_in_the_open`](/reference/workflow-rules#order) lists it:
+While the change stays outside the area `migrations`, `no_migrations` holds and asks nobody. When the change touches `migrations`, the database administrators are asked, and their yes answers the limit. Whether `else` stays in the language, and whether the person is also asked when another entry of the same pass failed, are [open points](/roadmap#open-points). The `merge` step of the workflow [`feature_in_the_open`](/reference/workflow-rules#order) lists it:
 
 ```yaml
 merge:
@@ -128,7 +128,7 @@ The links must resolve. The change must stay inside the area `docs` and within 2
 
 **In the trail:** each limit seals a verdict with one finding, such as `lines is 38, max is 200`. You can always see why a change merged without a person. See [A limit](/reference/validators#a-limit).
 
-::: details The whole workflow for the documentation mission
+::: details The whole workflow for the documentation fix
 This is `fix_docs`, the file `.daggry/workflows/fix_docs.yaml` of the example project. The steps run in this order: `write`, `open`, `publish`.
 
 ```yaml
@@ -157,18 +157,44 @@ workflow:
 ```
 :::
 
-## The tenant can require approval
-
-A workflow can ask for less of you. It cannot overrule your organisation. The tenant config can require a person at fixed points of every workflow, whatever the workflow lists.
+**The tenant can require approval.** A workflow can ask for less of you. It cannot overrule your organisation. The tenant config can require a person at fixed points of every workflow, whatever the workflow lists.
 
 ```yaml
 # the tenant config (excerpt)
 default_group: maintainers
 defaults:
-  require_approval: [plan]
+  require_approval: [plan, merge]
 ```
 
-With `plan`, a person approves every plan. `fix_docs` makes no plan, so it still runs with no person. With `effect` in the list too, a person approves before every effect, also in `fix_docs`. See [Forced approvals](/reference/approvals#forced-approvals).
+With `plan`, a person approves every plan. `fix_docs` makes no plan, so it still runs with no person. With `merge`, a person approves before every merge, and a run can still open its pull request with no person. With `effect`, a person approves before every effect, the pull request included. See [Forced approvals](/reference/approvals#forced-approvals).
+
+## Keep runs from piling up, and stop one
+
+Work that starts by itself can start too much. Bound it in the trigger, and stop any run with one command.
+
+```yaml
+# the tenant config (excerpt)
+defaults:
+  triggers:
+    nightly:
+      uses: daggry/schedule
+      cron: "0 2 * * *"
+      objective: Refresh the export.
+      workflow: project/nightly_export
+      channels: [cli]
+      concurrency: 2
+      max_prs: 1
+```
+
+- **Runs on one repository queue.** They start one at a time. Urgent runs go first, then runs that resume from a wait, in the order they resumed, then runs in the order they were accepted. A run that waits for the repository, a slot or a free job reads `queued`. A run that waits for a person, for required checks or for an engine holds neither the repository nor a slot, and is queued again when it can continue.
+- **`concurrency` bounds a trigger.** It is the most runs of that trigger that are `running` at one time, across the repositories where it applies. The default is 1, so 14 repositories on one schedule run one after another. Raise it when they can run together.
+- **`max_prs` bounds the open pull requests.** It counts the trigger's runs in one repository that are not final or whose pull request is still open on GitHub. A draft of a failed run counts until a person closes it. At the limit, Daggry starts no run and seals `start-skipped` with the reason `max-prs`. It posts one line on the issue for a label, or on the open pull request for a schedule when there is one. It is a cap, not a rate. For a weekly cap, use a weekly cron.
+- **A schedule never overlaps itself.** When the previous run of the same trigger in the repository is still open, Daggry starts no second run and seals `start-skipped` with the reason `previous-run-open`. A missed tick is not made up.
+- **Pause a trigger.** Set `enabled: false` on it, apply the config, and it starts nothing. A trigger that cannot start, for example because its workflow does not load, seals `start-refused` and posts one line where a thread exists.
+- **Stop a run from any channel.** `daggry stop <run-id>` ends it as `stopped` and seals why, in any state that is not final. `daggry stop --trigger <name>` stops every open run of that trigger, queued ones included. See [`daggry stop`](/reference/cli#daggry-stop).
+- **Bound the time of a run.** `limits.run_timeout` aborts a run that lasts longer, and it ends `failed`. Waits count, so set it above `limits.wait`.
+
+For the rules, see [Queue](/reference/workflow-rules#queue).
 
 ## Know what code does not decide
 
@@ -179,5 +205,7 @@ Fewer approvals shift the weight to code.
 - **A pass means your validators passed.** It does not mean the change is right. A level is only as good as the validators behind it.
 
 Start with a person on the plan and the merge, read a few trails, and remove a person validator from the list when the other validators have earned it.
+
+When something is urgent, mark the trigger `urgent: true` or start the run with `daggry run --urgent`. The run goes first among the runs that wait and it never takes the repository from a run that is working: stop that run first. The trigger key is the admin's act. For a complete urgent workflow, see [Hotfix](/guide/how-to/workflow-patterns#hotfix).
 
 Next, [verify a run](/guide/how-to/verify-a-run) that no person watched.

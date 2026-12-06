@@ -5,7 +5,7 @@ Add one when an agent's word is not enough. A step passes only when everything i
 
 Daggry seals what each validator decides into the evidence trail. The agent's own report is never sealed.
 
-The examples on this page are illustrative. `<engine>` stands for the name of an entry of `engines` in your tenant config, the coding-agent engine a rubric uses.
+The examples on this page are illustrative. `engine: coder` names an entry of `engines` in your tenant config, the coding-agent engine a rubric uses.
 
 ## Add a command validator
 
@@ -49,9 +49,11 @@ A command validator runs a script of yours. The script exits with 0 when the wor
 
 Daggry runs the command on a clean copy of the workspace, after the agent has finished, and seals what it reports as a measurement. The validator passes when the outcome of the measurement is `pass`.
 
-- A run takes your validators from the version of the repository it started from. The files that the `run` of a command names are protected paths, so an agent cannot pass by weakening its validator.
+- A run takes your validators from the baseline. The files that the `run` of a command names are protected paths, so an agent cannot pass by weakening its validator.
 - Your validators count as evidence with no setup.
 - When a validator does not pass, the work goes back to the agent with the findings, and the step tries again. See [When work does not pass](/guide/how-to/rework-and-attempts).
+
+A test that fails now and then wastes attempts. Add `reruns: 2` to a command validator in the project config (a catalog entry does not take `reruns`) and Daggry runs the command up to two more times after a fail. A pass in any run is a pass, every run is sealed, and a finding that passed on a rerun is marked `flaky: true`. A failure of the setup or of the machine is an `error`, costs no attempt and is retried as a job. See [Reruns and flaky tests](/reference/validators#reruns-and-flaky-tests).
 
 To make a validator the canonical validator of the project, add `canonical: project/summaries` to the project config. See [canonical](/reference/project-config#canonical).
 
@@ -91,36 +93,45 @@ A limit seals one verdict, with one finding such as `lines is 38, max is 200`. F
 
 ### Require that every criterion is covered
 
-Add `daggry/coverage` after `project/core`. It is a validator that Daggry ships. It passes when every criterion of the plan has a passing finding.
+Add `daggry/coverage` after `project/core`. It is a validator that Daggry ships. It checks criteria coverage, not code coverage: it passes when every criterion of the plan has a passing finding. For a floor on code coverage, use a limit on `metrics.line_coverage` of a Cobertura report. That report needs a second command, because one command gives one report. See [Report formats](/reference/project-config#report-formats).
 
-- Coverage needs findings, so the canonical validator must report them, in a result file or in a tool format such as `junit`. A criterion passes only when a passing finding carries its id.
+- Coverage needs findings, so the canonical validator must report them, in a result file or in a tool format such as `junit`. A criterion passes only when a passing finding carries its id and no failing finding carries it. With `junit`, a finding's id is `classname.name`.
+- Daggry matches ids and outcomes, so it cannot tell a test that matters from one that merely fails first.
 - The step must consume or produce `daggry/plan`.
 
 See [Shipped validators](/reference/validators#shipped-validators).
 
 ## Add a model validator
 
-Use a model validator for a rule that code cannot decide, such as whether a text reads in plain language. A model decides one criterion of the plan, under a rubric that a person approved.
+Use a model validator for a rule that code cannot decide, such as whether a text reads in plain language. A model decides one criterion of the plan, under a rubric that a tenant admin approved. A rubric is advice that a person chose to count, so list it next to a code or limit entry that decides on the same subject, and never alone.
 
-1. Write the rubric, `rubrics/plain-language.md`: what passes and what fails for that one criterion.
+1. Write the rubric, `rubrics/plain-language.md`: what passes and what fails for that one criterion. Put the file in the area `rubrics`, which is protected by default.
 
-2. Define the validator. `rubric` is the file, `engine` is the name of an entry of `engines` in your tenant config, and `criterion` is the id of the criterion of the plan.
+2. Define the validator. `rubric` is the file, `engine` is the name of an entry of `engines` in your tenant config, and `criterion` is the id of the criterion of the plan. Leave `criterion` out and the model decides on the whole change and receives its diff.
 
    ```yaml
    # .daggry/project.yaml (excerpt)
    validators:
-     plain_language: { uses: daggry/rubric, rubric: rubrics/plain-language.md, engine: <engine>, criterion: AC-3 }
+     plain_language: { uses: daggry/rubric, rubric: rubrics/plain-language.md, engine: coder, criterion: AC-3 }
    ```
 
-3. List it in the `approvals` of a step that consumes or produces `daggry/plan`.
+3. List it in the `approvals` of a step. When `criterion` is set, the step must consume or produce `daggry/plan`.
 
    ```yaml
    approvals: [project/core, project/plain_language, project/document_owner]
    ```
 
-The model reads the evidence trail and answers `pass` or `fail`, with text it quotes from the trail. Code confirms each quotation. A finding that code cannot confirm is advice, and does not decide. Daggry seals the answer as a verdict.
+The model reads the evidence trail and answers `pass` or `fail`, with text it quotes from the trail. The trail holds text that an attacker can write, so a rubric can be misled. Code confirms that each quotation exists, not that it supports the pass. A finding that code cannot confirm is advice, and does not decide. Daggry seals the answer as a verdict.
 
-The verdict counts as evidence only when a person approved the rubric. How that approval is recorded is not defined yet: see [Open points](/roadmap#open-points). For every key, see [A model validator](/reference/validators#a-model-validator).
+4. Approve the rubric before the first run. A tenant admin does these three steps.
+
+   1. Compute the digest: the sha256 of the rubric file as it is at the baseline. `daggry inspect` prints it.
+   2. Add the digest to `rubrics` in the tenant config and run `daggry tenant apply <file>`.
+   3. Start the run.
+
+   A run whose rubric is not approved ends `failed` at its first job with `run-refused` and the reason `rubric-not-approved`. No attempt is spent and no engine money. See [`rubrics`](/reference/tenant-config#rubrics).
+
+For every key, see [A model validator](/reference/validators#a-model-validator).
 
 ## Ask a person
 
@@ -170,27 +181,27 @@ A workflow never names a person. It lists a person validator: a name that your p
    daggry inspect .daggry/workflows/issue_to_pr.yaml
    ```
 
-5. Commit both files. A run reads them from the version of the repository it starts from.
+5. Commit both files. A run reads them from the baseline.
 
 When a run reaches `merge`, it waits, and `daggry status` shows `waiting_for: approval`.
 
 ### What the person sees, and what a reply does
 
-Daggry asks the group in the thread of the run: on the issue or the pull request, or on the command line. Any one member can answer. A yes seals an approval, and the step goes on. Any other reply seals input, and the work goes back to the step that made it. For every rule, see [Comments and approvals](/reference/conversation).
+Daggry asks the group in the thread of the run: on the issue or the pull request, or on the command line. Any one member can answer, with no write access needed. A person who is not a member gets one line that says who can say yes. A yes seals an approval, and the step goes on. Any other reply seals input, and the work goes back to the step that made it. At `merge`, only a review or `daggry approve --digest` counts as a yes. For every rule, see [Comments and approvals](/reference/conversation).
 
 ### Fit the person validator to the step
 
 A person validator that binds a group is enough for most steps. Four more settings cover the rest. For every key, see [A person validator](/reference/validators#a-person-validator).
 
-**Give the person less time, or the agent fewer replies.** Your tenant sets how long a run waits for a person (`limits.wait`) and how often an agent can reply without a new version (`limits.turns`). A person validator can lower both, and never raise them.
+**Give the person less time.** Your tenant sets how long a run waits for a person (`limits.wait`). A person validator can lower it with `wait`, and never raise it.
 
 ```yaml
 # .daggry/project.yaml (excerpt)
 validators:
-  product_owner: { uses: daggry/human, group: product_owners, wait: 604800, turns: 5 }
+  product_owner: { uses: daggry/human, group: product_owners, wait: 604800 }
 ```
 
-`wait` is in seconds: here the run stops after 7 days with no answer. `turns` is the most replies an agent can give with no new version while this person is asked.
+`wait` is in seconds: here the run stops after 7 days with no answer.
 
 **Approve two kinds from one step.** A step can produce several kinds, such as a spec and a plan. The key `subjects` says which of them the person decides on.
 
@@ -202,11 +213,35 @@ validators:
 
 This person decides on the spec and on the plan, and is asked once for each. On a step that produces one kind you can leave `subjects` out. On a step that produces several, a person validator with no `subjects` is refused.
 
-**Ask a person only when a limit does not hold.** Add `else: <person validator>` to a limit, such as `else: project/dba`. The person is asked only when the limit does not hold. See [Level 2 of a mission](/guide/how-to/autonomy#choose-how-much-you-decide).
+**Ask a person only when a limit does not hold.** Add `else: <person validator>` to a limit, such as `else: project/dba`. The person is asked only when the limit does not hold. See [Level 2 of Choose how much you decide](/guide/how-to/autonomy#choose-how-much-you-decide).
 
 **Use `daggry/human` when you have no name of your own.** `daggry/human` is the person validator that ships with Daggry. It asks the group that your tenant names as `default_group`, and it needs no entry in your project config. In the `merge` step of `feature_in_the_open`, it asks that group about every merge.
 
 Your tenant can also require a person at fixed points of every workflow. See [Forced approvals](/reference/approvals#forced-approvals).
+
+### Require two people
+
+A second pair of eyes needs two groups and two steps. Daggry takes one member of the group that is asked, and the groups need not be disjoint. Make them disjoint when one person must not say both yes.
+
+1. In the tenant config, put the people who start runs in `start`, and the people who approve in two other groups.
+
+   ```yaml
+   # the tenant config (excerpt)
+   groups:
+     developers:     [github:carl, github:dana]
+     product_owners: [github:anna]
+     maintainers:    [github:ben]
+   defaults:
+     start: [developers]
+   ```
+
+2. List one person validator on each of two steps, such as `project/product_owner` on the plan and `project/maintainer` on the merge.
+
+3. Keep `product_owners` and `maintainers` disjoint. A person who is in both can still say both yes.
+
+### Stop at the first failure
+
+By default every entry of `approvals` runs, so the agent gets every failing finding at once. When a later validator is slow or costs money, set `fail_fast: true` on the step. Daggry stops at the first entry that does not pass. See [Fail fast](/reference/workflow-schema#fail-fast).
 
 ## Name a list of validators
 
@@ -233,7 +268,7 @@ A named list is an entry of `validators` whose value is a list. Write the list o
    daggry inspect .daggry/workflows/<name>.yaml
    ```
 
-   `<name>` is the file name of your workflow. For a complete list in a working workflow, see [Level 3 of a mission](/guide/how-to/autonomy#choose-how-much-you-decide).
+   `<name>` is the file name of your workflow. For a complete list in a working workflow, see [Level 3 of Choose how much you decide](/guide/how-to/autonomy#choose-how-much-you-decide).
 
 ### Put the entries in order
 

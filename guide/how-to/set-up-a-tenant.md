@@ -4,9 +4,9 @@ No run starts until Daggry knows who can say yes and what starts a run.
 The tenant config is one file that says so. To put a team on your issues you do four things: install the App, name a group, give the engine a credential and add one trigger.
 The tenant admin, the person who runs Daggry for a team, writes this file. Project developers do not need to.
 
-The control plane holds the file outside every runner, so no agent can change it. Each run pins what it used from the file in its first record, so the evidence trail shows who started the run and who could approve.
+The control plane holds the file outside every runner, so no agent can change it. Each run pins what it used from the file in its run lock, so the evidence trail shows who started the run and who could approve.
 
-The files on this page are illustrative. `<engine>` stands for the name of a coding-agent engine your installation provides, and `<digest>` for the digest of a catalog.
+The files on this page are illustrative. `<digest>` stands for the commit id of a catalog.
 
 ## Start with four things
 
@@ -17,22 +17,20 @@ format: daggry/tenant@1
 groups:
   maintainers: [github:anna]
 engines:
-  <engine>: { uses: daggry/<engine>, credential: model-credential }
+  coder: { uses: daggry/claude-code, credential: model-credential }
 defaults:
   triggers:
     factory_label: { uses: daggry/issue_labeled, label: factory, workflow: project/issue_to_pr }
 ```
 
 1. **Install the App on the repository.** The cluster admin does that once: see [Connect GitHub](/guide/how-to/deploy#install-daggry). A repository with the App and a `.daggry/project.yaml` is a project of the tenant, and you do not list it.
-2. **Name who can say yes.** `groups` lists people as GitHub logins, `github:<login>`. Daggry looks up each login when you save the file and stores the account id. A workflow asks a group, never a person, and any one member can say yes.
+2. **Name who can say yes.** `groups` lists people as GitHub logins, `github:<login>`. Daggry looks up each login when you apply the file and stores the account id. A workflow asks a group, never a person, and any one member can say yes.
 3. **Give the engine a credential.** `engines` names your engine, the module that runs it (`uses`) and a stored secret (`credential`). The file never holds the secret.
 4. **Add one trigger.** `triggers` connects a label to a workflow. It sits in `defaults`, so it holds for every repository of the installation.
 
-When the file is saved, Daggry answers with the resolved view. Read it to find a mistyped login. For what the view holds, see [What Daggry stores when it saves the document](/reference/tenant-config#what-daggry-stores-when-it-saves-the-document).
+Apply the file with `daggry tenant apply tenant.yaml`. Daggry validates it, asks GitHub, checks each catalog digest, stores the resolved view, seals its digest and what changed, and answers with the resolved view. Read it to find a mistyped login. For what the view holds, see [What Daggry stores when it saves the document](/reference/tenant-config#what-daggry-stores-when-it-saves-the-document).
 
 A workflow that asks no person needs no `groups`. Add `default_group: maintainers` when a workflow asks for a person without a name of its own.
-
-How a tenant config is loaded into the control plane is not defined yet. See [Open points](/roadmap#open-points).
 
 <FileTree kind="tenant" />
 
@@ -52,8 +50,8 @@ limits:
   run_max_spend: 150
 ```
 
-- **Require a person.** `require_approval: [plan]` puts a person on every plan. To require a person before every effect too, add `effect`. `default_group` is the group that is asked. See [Forced approvals](/reference/approvals#forced-approvals).
-- **Set limits.** Everything that repeats has a number. `attempts` sets the most tries a step can have. `run_max_spend` bounds what one run can spend. Set it before you install the App on a whole organisation. See [limits](/reference/tenant-config#limits).
+- **Require a person.** `require_approval: [plan]` puts a person on every plan. To require a person before every merge, add `merge`. To require one before every effect, the pull request included, add `effect`. `default_group` is the group that is asked. See [Forced approvals](/reference/approvals#forced-approvals).
+- **Set limits.** Everything that repeats has a number. `attempts` sets the most tries a step can have. `run_max_spend` bounds what one run can spend. `unit` is the label of the number, such as `eur`. Set the spend limits before you install the App on a whole organisation. See [limits](/reference/tenant-config#limits).
 
 Leave `limits` out, and Daggry uses its defaults, listed under [limits](/reference/tenant-config#limits).
 
@@ -78,7 +76,7 @@ In `example/handbook`, only Ben starts a run, and only the label `docs` does: `f
 
 | Key | Meaning |
 |---|---|
-| `start` | The groups whose members can start a run. Absent: everyone who can write to the repository. |
+| `start` | The groups whose members can start a run, who must still be able to write to the repository. Absent: everyone who can write to it. A product owner who cannot write cannot start a run, and can still approve. |
 | `triggers` | What starts a run, in place of the triggers of `defaults`. `triggers: {}` gives the repository none. |
 
 For every key, see [projects](/reference/tenant-config#projects).
@@ -93,8 +91,16 @@ Every other key is optional. Add one when you need it.
 | Share a team and its validators across projects | `catalogs` | [Share a team and its validators across projects](/guide/how-to/use-a-catalog) |
 | Stop counting a project's own validators as evidence | `trust_project: false` | [defaults](/reference/tenant-config#defaults) |
 | Choose where the conversation of a run can happen | `channels` | [defaults](/reference/tenant-config#defaults) |
-| Let commands reach the network | `network: open` | [network](/reference/tenant-config#network) |
+| Let Daggry read a reply in words as a yes | `reader` | [`reader`](/reference/tenant-config#reader) |
+| Keep work going when an engine is down | `fallback` on an engine | [`engines`](/reference/tenant-config#engines) |
+| Let commands reach the network | `network: open`, or a list of hosts | [network](/reference/tenant-config#network) |
+| Count a model's verdict | The digest of an approved rubric in `rubrics` | [`rubrics`](/reference/tenant-config#rubrics) |
+| Bound the time of a run | `limits.run_timeout` | [limits](/reference/tenant-config#limits) |
+| Pause a trigger | `enabled: false` on it | [Triggers](/reference/tenant-config#triggers) |
+| Let people watch runs without changing anything | The read token, `tokens.readToken` in the chart values | [HTTP API](/reference/api#conventions) |
 
 A catalog, a project and a workflow can only narrow what the tenant config allows. See [The five places](/reference/names#the-five-places).
+
+A run keeps the tenant config it started under. When you apply a change while a run works, the run does not see it.
 
 Next, [set up a project](/guide/how-to/set-up-a-project) to write the files that live in the repository.

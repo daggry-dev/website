@@ -1,9 +1,9 @@
 # Workflow examples
 
 A blank workflow file is a slow way to start.
-Copy the closest of seven complete workflows for common kinds of work, and change the steps.
+Copy the closest of eight complete workflows for common kinds of work, and change the steps.
 
-The first two examples are for any kind of work. The other five are software examples, where the workspace is a git repository and the result is a pull request. The files are illustrative. Each example is a project of its own.
+The first two examples are for any kind of work. The other six are software examples, where the workspace is a git repository and the result is a pull request. The files are illustrative. Each example is a project of its own.
 
 Two more examples have a page of their own: [a labelled issue to a merged pull request](/guide/how-to/issue-to-pr) and [a documentation fix with no person](/guide/how-to/autonomy).
 
@@ -11,7 +11,7 @@ Two more examples have a page of their own: [a labelled issue to a merged pull r
 
 You need five things to read any example on this page.
 
-- **Objective** says where the run gets its task from: an issue, a trigger's standing text or text you give `daggry run`. A workflow holds no task of its own. See [Send the team on a mission](/guide/how-to/autonomy).
+- **Objective** says where the run gets its task from: an issue, a trigger's standing text or text you give `daggry run`. A workflow holds no task of its own. See [Run work on a schedule or without a person](/guide/how-to/autonomy).
 - `uses` says what does the work of a step. `daggry/agent` is an agent step, and `lead` names the specialist that leads it. `daggry/command` is a command step, and `runs` names the command. Any other module is an effect, which delivers a result, such as `daggry/open_pull_request`.
 - `consumes` is what a step needs, and `produces` is what it makes. Both name kinds. A kind is what a step hands on: a `daggry/plan`, a `daggry/change`, or one your project defines. They also give the order: a step runs when what it consumes exists. Nobody writes the order, and `daggry inspect` prints it.
 - `approvals` lists what must pass on what the step made, in order. When an entry does not pass, the work goes back to the step and it tries again. See [Approvals](/reference/approvals) and [When work does not pass](/guide/how-to/rework-and-attempts).
@@ -212,6 +212,60 @@ workflow:
 
 The plan groups the files into batches, one criterion for each, and the maintainer approves it. `migrate` is one step: each try works on every batch that is still uncovered, up to 8 tries. This has a cost. Every try but the last is a non-pass in the trail, and nobody can approve one batch on its own. If you need a yes for each batch, start one run for each batch from a trigger instead.
 
+### Hotfix
+
+**Use when** a defect is urgent and one person must say yes before the merge. Start the run with `daggry run --urgent`, or give the trigger `urgent: true`. The run goes first among the runs that wait.
+
+**Objective:** the issue that reports the defect, or the text you give.
+
+**Validators decide:** the repro test fails on the baseline (`daggry/fails_on_baseline`), the project's tests pass (`project/core`), and every criterion of the plan is covered (`daggry/coverage`). With `fail_fast: true`, the step stops at the first entry that does not pass, so the agent gets one finding at a time and no time goes on later entries.
+
+```yaml
+format: daggry/workflow@1
+workflow:
+  name: "hotfix"
+  purpose: "Fix an urgent defect with the smallest plan, then merge it after one person says yes."
+  inputs:  [daggry/work_item]
+  outputs: [daggry/merge_commit]
+  steps:
+    scope:
+      uses: daggry/agent
+      lead: project/software_architect
+      consumes: [daggry/work_item]
+      produces: [daggry/plan]
+      attempts: 2
+    repro:
+      uses: daggry/agent
+      lead: project/test_engineer
+      consumes: [daggry/plan]
+      produces: [daggry/change]
+      approvals: [daggry/fails_on_baseline]
+      freeze: [project/tests]
+      attempts: 2
+    fix:
+      uses: daggry/agent
+      lead: project/developer
+      consumes: [daggry/plan, daggry/change]
+      produces: [daggry/change]
+      approvals: [project/core, daggry/coverage]
+      fail_fast: true
+      attempts: 3
+    open:
+      uses: daggry/open_pull_request
+      consumes: [daggry/change]
+      produces: [daggry/pull_request]
+    merge:
+      uses: daggry/merge_pull_request
+      consumes: [daggry/change, daggry/pull_request]
+      produces: [daggry/merge_commit]
+      approvals: [project/maintainer]
+      update: never
+```
+
+**Needs in the project config:** the specialists `software_architect`, `test_engineer` and `developer`, the area `tests`, the person validator `maintainer`, and the list `core` and the key `canonical`. The repro test must run inside `canonical`, because `daggry/fails_on_baseline` and `daggry/coverage` read its findings.
+
+A plan with one criterion is the smallest plan: the architect writes the one behaviour that must hold after the fix. `repro` writes the test that reproduces the defect and freezes it, and `daggry/fails_on_baseline` passes only when that test fails before the fix, so the fix has something to prove. `daggry/coverage` asks for one test. `update: never` is the hotfix choice on `merge`: Daggry merges the approved head as it is, without updating the branch and without a re-run, when GitHub reports it mergeable. A repository that requires an up-to-date branch blocks that merge (`protection`). The plan still gets its approval when the tenant lists `plan` in `require_approval`. Leave `plan` out of the tenant's `require_approval` if no person should hold up a hotfix. See [Run work on a schedule or without a person](/guide/how-to/autonomy#keep-runs-from-piling-up-and-stop-one).
+
 ### Verify a release
 
 **Use when** you prepare a release. Code builds and validates, a specialist writes the notes, and the release manager says yes to the notes and again before the merge.
@@ -252,7 +306,7 @@ workflow:
 
 **Needs in the project config:** the command `build_release`, the specialist `technical_writer`, the validators `build_ok` and `changelog_format`, and the person validator `release_manager`.
 
-`notes` consumes and produces the change, so it amends what `build` made. The release manager is asked twice, because each listing of a person validator asks. A merge cannot be taken back: at `merge`, a reply that is not a yes is sealed as input, and the run keeps waiting for a yes. A change of mind after the merge needs a new run.
+`notes` consumes and produces the change, so it amends what `build` made. The release manager is asked twice, because each listing of a person validator asks. A merge cannot be taken back. At `merge`, a request for change goes back to `notes`, the step that produced the change, and the release manager is asked again about the new change. A change of mind after the merge needs a new run.
 
 ### Audit and report
 
@@ -288,6 +342,6 @@ workflow:
 
 **Needs in the project config:** the command `scan_dependencies`, the kind `scan_report`, the validator `names_every_finding` (with `reads: [project/scan_report]`) and the specialist `code_reviewer`.
 
-The scan hands in its report as `scan_report`, a kind this project defines, and Daggry seals it in the trail. The validator reads the sealed report, so the summary is measured against what the scan found, not against what the agent says it found. The run ends with a draft pull request for you to read.
+The scan hands in its report as `scan_report`, a kind this project defines, and Daggry seals it in the trail. The validator reads the sealed report, so the summary is measured against what the scan found, not against what the agent says it found. The pull request opens as a draft, and Daggry marks it ready when the run succeeds.
 
 Next, learn [why you can trust a run](/guide/concepts/trust).

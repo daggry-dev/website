@@ -20,7 +20,7 @@ With Daggry, the agent's report is not proof. Daggry runs your validators again 
 
 ## What it does not prove
 
-Know the limits before you rely on the evidence trail. A seal proves that the work was checked and that the record is unchanged; it does not prove that you chose the right validators. Daggry treats an agent as error-prone, not hostile: text in a work item can still mislead an agent, and Daggry records that risk and does not solve it.
+Know the limits before you rely on the evidence trail. A seal proves that the work was checked and that the record is unchanged; it does not prove that you chose the right validators. Daggry guards against an agent that makes mistakes, not one that attacks. Text in a work item can still mislead an agent, and Daggry lowers that risk and does not remove it.
 
 For the full account, see [Why you can trust a run](/guide/concepts/trust).
 

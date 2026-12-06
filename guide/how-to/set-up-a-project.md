@@ -4,9 +4,9 @@ Daggry measures work against the rules your repository gives it.
 The project config is the file `.daggry/project.yaml`, with folders beside it. It says how the project is measured, who is on its team, which paths have a name and which paths no agent can change.
 You set up a project once, and add to it when a workflow needs a new name.
 
-Daggry uses only what `.daggry/` names: it never looks for a script by folder or file name. A run reads `.daggry/` from the version of the workspace it started from and seals what your validators report, so the evidence trail shows which rule each result was measured against.
+Daggry uses only what `.daggry/` names: it never looks for a script by folder or file name. A run reads `.daggry/` from the head of the default branch when it starts, and seals what your validators report, so the evidence trail shows which rule each result was measured against.
 
-The files on this page are illustrative. `<engine>` stands for the name of an entry of `engines` in your tenant config, the coding-agent engine a specialist uses.
+The files on this page are illustrative. `engine: coder` names an entry of `engines` in your tenant config, the coding-agent engine a specialist uses.
 
 ## Write the project config
 
@@ -27,7 +27,7 @@ Start with the smallest file that is useful. It defines one command and one vali
 
 From the next run, a step that lists `project/test` in its `approvals` runs the validator on a clean copy of the work. Daggry seals what a command validator reports as a measurement, and the validator passes when the outcome is `pass`. To report more than pass or fail, or to group validators in a list such as `core`, see [Add a validator](/guide/how-to/add-a-validator).
 
-If a fresh copy needs tools or an install step, add `tools: [node-22]` and `setup: [project/install]`, where `install` is a command in `commands`. A command that needs the network says `needs: { network: open }`, and the repository's [permit](/reference/tenant-config#network) must allow it.
+If a fresh copy needs tools or an install step, add `tools: [node-22]` and `setup: [project/install]`, where `install` is a command in `commands`. A command that needs the network names the hosts: `needs: { network: [registry.npmjs.org] }`. The repository's [permit](/reference/tenant-config#network) must allow them. Validators run later with no network, on the copy that `setup` left.
 
 <FileTree kind="project" />
 
@@ -52,7 +52,7 @@ A specialist is a folder with one file, `AGENT.md`: a few settings, then the ins
 ```markdown
 ---
 description: Writes the work for a plan until the frozen tests pass.
-engine: <engine>
+engine: coder
 skills: [write-tests]
 tools: [read, search, edit]
 writes: [project/app, project/tests]
@@ -73,14 +73,14 @@ Ask in the thread when the plan leaves a choice open.
 | `tools` | The tools it can use. |
 | `writes` | The areas it can write. Define areas in [Name what a workflow can use](#name-what-a-workflow-can-use). |
 | `timeout`, `max_spend` | The most time, in seconds, and the most spend one try gets. |
-| `needs.network` | `none` (the default) or `open`. `open` needs the repository's [permit](/reference/tenant-config#network). |
+| `needs.network` | `none`, `engine`, a list of hosts or `open`, from least to most. Absent: `engine`. The repository's [permit](/reference/tenant-config#network) must allow it, except `engine`, which an agent step always has. |
 
 Instructions say who the specialist is and how it always works. What to do comes from the objective of each run, so one team serves many kinds of work.
 
 No agent can rewrite a specialist. Everything under `.daggry/` is a protected path, and the run lock pins the digest of each specialist folder, so a changed instruction or skill shows in the next run's trail. For every setting, see [Specialists](/reference/project-config#specialists).
 
 ::: details How do I try a specialist?
-Run a workflow with one agent step that names it, on a scratch project. A name that matches no folder refuses the run. The first line of `daggry logs <run-id>` is the run lock, which pins the specialist, and every record the step seals carries its name. See [Add an agent step](/guide/how-to/write-a-workflow#add-an-agent-step).
+Run a workflow with one agent step that names it, on a scratch project. A name that matches no folder refuses the run. The second line of `daggry logs <run-id>` is the run lock, which pins the specialist, and every record the step seals carries its name. See [Add an agent step](/guide/how-to/write-a-workflow#add-an-agent-step).
 :::
 
 ## Name what a workflow can use
@@ -119,7 +119,7 @@ areas:
 protect: [project/style, project/templates]
 ```
 
-An area holds globs, and protecting an area protects every path in it. No step can write a protected path, whatever its specialist or command can write. See [What an agent cannot change](/guide/concepts/protection).
+An area holds globs, and protecting an area protects every path in it. No step can write a protected path, whatever its specialist or command can write. Daggry protects the script a command names, and not the files the script reads, so list your test configuration too. Keep `package.json` and the lock file in a writable area such as `manifests`, for a feature that adds a dependency, and see [Protected paths](/reference/protected-paths#enforcement). Require a review on `.daggry/**` in GitHub as well: see [Before you rely on it](/guide/concepts/protection#before-you-rely-on-it).
 
 For a larger file with every key, see [The example project](/reference/project-config#the-example-project) in the Project config reference.
 
