@@ -29,6 +29,7 @@ A verifier reads a trail and checks it. It needs the public key and no secret.
 - Hashes every referenced blob again and compares it with its digest.
 - Checks that every digest in `parents` names an earlier entry of the trail.
 - For each approval, checks that the author is a member of the group the approval names, as the run lock of the same run pinned it. For an approval that names no group, such as an unfreeze grant, checks that the author is a member of a group the run pinned.
+- Follows a key rotation. A `key-rotated` record is signed by the old key and carries the new public key. After it, every entry must be signed by the key it names, and an entry that an earlier key signs fails (`signed by a retired key`). The first public key is pinned by the verifier's user, on the day of installation.
 
 ### Level 2: signer
 
@@ -41,6 +42,7 @@ A signer seals records and appends them to a trail.
 - Keeps one chain for each tenant and only appends to it.
 - Signs the link of each entry with an Ed25519 key, names the key by its key id and gives a verifier the public key.
 - Keeps the signing key away from whatever produced the draft.
+- Rotates a key by sealing a `key-rotated` observation that the old key signs, with the new public key in its body, and signs every later entry with the new key.
 - Uses the kinds of `daggry` unchanged. Seals a kind of a project or a catalog by the definition that the run lock pins. See [Artifact kinds](/reference/kinds).
 
 ### Level 3: factory
@@ -55,12 +57,17 @@ A factory runs work and seals what the work produced.
 - Reads the [Project config](/reference/project-config) from the baseline, a [Catalog](/reference/catalog) at its pinned digest and the [Tenant config](/reference/tenant-config), and refuses a missing `format` and an unknown version in each.
 - Looks up each login and each repository of the tenant config when the document is saved, stores the ids and pins ids, never logins, in a run. See [When each check runs](/reference/names#when-each-check-runs).
 - Resolves every reference in its origin when a run starts: `daggry` in what it ships, an alias in the tenant config, `project` in the project. It refuses the run when a reference matches nothing. See [References](/reference/names).
-- Pins what a run uses in its [run lock](/reference/kinds#daggry-run-lock): the derived order, every resolved reference with its digest, the named lists, the groups with their members, and who started the run and by which rule. It stamps the specialist and the digest of its folder on every record an agent step seals.
+- Seals the work item when it accepts a run, as the first record of the run. Pins what a run uses in its [run lock](/reference/kinds#daggry-run-lock), when its first job starts: the derived order, every resolved reference with its digest, the named lists, the groups with their members, the digest of the resolved tenant view, and who started the run and by which rule. It stamps the specialist and the digest of its folder on every record an agent step seals.
 - Fills `parents` by the map in [What points at what](/reference/evidence-trail#what-points-at-what), and seals the records of each step as [What each step seals](/reference/workflow-schema#what-each-step-seals) says.
 - Seals an approval from the thread only for a member of the group that is asked, as the run lock pinned it, bound to the digest of one version. It counts a verdict and an approval only for the digest they were sealed against. See [What passed means](/reference/evidence-trail#what-passed-means).
 - Runs each command validator on a clean copy of the workspace, reads what it reported by its [`report`](/reference/project-config#report-formats) and seals the result as a measurement.
 - Gives every model validator and shipped validator the same input, the evidence trail of the run so far, and seals one verdict for each. A command validator passes on its own measurement, and a limit seals a verdict from facts.
 - Counts a validator you define as evidence only when it is read from the pinned baseline or from a catalog at its pinned digest, and not from a project when the tenant sets `trust_project: false`, except its person validators.
+- Counts a rubric only when its digest is in the tenant's `rubrics`. At the first job, a rubric that is not listed ends the run `failed` with `run-refused` and the reason `rubric-not-approved`, before any attempt or engine spend.
+- Seals exactly one run-ending observation when a run ends: `attempts-exhausted` (reason `failed` or `code`), `spend-exceeded`, `parking-expired`, `run-timeout` or `run-refused` for `failed`, and `run-stopped` or `wait-expired` for `stopped`. See [How a run ends](/reference/evidence-trail#how-a-run-ends).
+- Checks `limits.run_timeout` at each poll, in every state that is not final, from the start of the first job.
+- Measures the boundary scan and the limits on files and lines against the `base` of the change, and keeps the run lock's `baseline` for the baseline measurements.
+- Refuses a run at the first job when a check of [Start checks](/reference/workflow-rules#start-checks) fails: it seals `run-refused` with the reason, and spends no attempt.
 - Lets a lower place only narrow, as [Who can narrow what](/reference/tenant-config#who-can-narrow-what) says.
 - Takes a credential by reference only, and seals a record only after code has checked it.
 
@@ -94,11 +101,14 @@ A runner claims a job, runs its step and reports.
 | Operation | Rule |
 |---|---|
 | Claim | A runner asks for a job and receives a lease, the step to run and the version of the workspace to start from. |
-| Heartbeat | The runner renews the lease while it works. A lease that lapses ends that try of the job, and a new runner starts from the last sealed version. This is a retry of the job. It is not an attempt of the step. |
+| Heartbeat | The runner renews the lease while it works. The answer is `continue` or `abort`. `abort` carries a reason: `stopped` (the run was stopped), `spend` (a limit on spend was reached) or `timeout` (`limits.run_timeout` or the try's `timeout` passed). A lease that lapses ends that try of the job, and a new runner starts from the last sealed version. This is a retry of the job. It is not an attempt of the step. |
+| Usage | The engine module reports each provider request. The control plane sums the requests of a try in `limits.unit`, rounds the sum of the try up to one unit once, and checks `max_spend` and `run_max_spend` after each request. The request that crosses a limit is the last one: the heartbeat answers `abort`, and the try stops. |
 | Report | The runner hands in the step's records as drafts. The control plane checks and seals them. |
 | Release | The runner gives the job back when its step ends or when the step waits for a person. |
 
-A runner that runs a command step or a validator never holds a model credential. A runner that runs an agent step starts the engine through its engine module. An effect runs in the control plane, never in a runner.
+A runner holds three things and nothing else: a read-only clone token for the workspace (Contents: read), the token of its one job, and the address of the egress proxy. The changes leave the runner as the sealed change, and the control plane pushes the branch `daggry/<run-id>`. The runner pod can reach only the control plane. Its NetworkPolicy allows the egress proxy of the control plane and nothing else.
+
+The proxy checks the job token and the current step of the job. It allows only the hosts that the step's `needs.network` and the tenant's permit allow, resolves host names itself, and for an agent step adds the engine hosts. The engine credential lives in the proxy only. The agent calls the engine through the proxy with its job token, and the proxy rejects the call when the current step is not an agent step. A prompt-injected agent can therefore reach only the engine and the hosts its step names, and `run_max_spend` bounds what it can spend. A runner that runs a command step or a validator never holds a model credential. A call of a model validator, such as `daggry/rubric`, and a call of the reader run in the control plane. An effect runs in the control plane, never in a runner.
 
 ### Engine interface
 
@@ -110,7 +120,7 @@ An engine does the work of an agent step. The runner drives every engine the sam
 | The trail | The objective and the evidence trail of the run so far, as data and not as instructions. Each input carries its tier. |
 | Tools | `submit`, to hand in a record, and `validate`, to preview a validator. A preview answers with the findings and the tail of the command's output. |
 | A working copy | The workspace. A step that does not produce `daggry/change` gets it read-only. For a step that does, the `writes` of its specialist and the protected paths say what it can change. See [What a step can write](/reference/protected-paths#what-a-step-can-write). |
-| A credential | By reference, from `engines` in the tenant config. |
+| A credential | By reference, from `engines` in the tenant config. The proxy of the control plane holds it. The engine module calls the engine through the proxy with the job token. |
 
 Whatever the engine hands in is a claim. An engine never seals a record and never reaches the signing key.
 
@@ -121,7 +131,7 @@ The forge reads work items and delivers a change. For a software project the for
 | Operation | Rule |
 |---|---|
 | Read a work item | The control plane fetches the request a run is for and seals it as a `daggry/work_item`. |
-| Store a version | A runner hands a change to the workspace store with a credential that reaches one workspace only. |
+| Store a version | The runner hands the sealed change to the control plane, and the control plane pushes the branch `daggry/<run-id>` to the workspace store. The runner holds a read-only clone token only. |
 | Recheck | The control plane reads the change back from the store's own view before it accepts a step. |
 | Effect | A delivery outside the workspace that an effect step names. The control plane applies it after the step's `approvals` have passed, and seals the delivery as an [observation](/reference/kinds#daggry-observation), which is the version of the fact kind the effect delivers. |
 | Effect, the key | The run id plus the step name. A retry after a crash uses the same key, returns the same result and seals no second delivery. |
@@ -139,7 +149,7 @@ The control plane keeps two stores.
 
 ### Identity and credentials
 
-Each request carries a tenant token, and a token reaches one tenant. The author of an approval is the identity of the person who said yes, `github:<id>`, on every channel: the thread, and `daggry approve`. A factory checks that the identity belongs to a member of the group that is asked when it seals the yes (for a grant that names no group: of a group the run pinned), and a verifier checks it again. How the command line proves a GitHub account is an [open point](/roadmap#open-points). A file names a stored secret by reference and never holds its value. The signing key stays in the control plane, and a verifier needs the public key only.
+Each request carries a token, and a token reaches one tenant. The tenant token can do everything. The read token can only read: runs, status, logs, show, usage, export and verify. The author of an approval is the identity of the person who said yes, `github:<id>`: the author of the review or the reply in the thread, or the account that the caller of `daggry approve` names. A factory checks that the identity belongs to a member of the group that is asked when it seals the yes (for a grant that names no group: of a group the run pinned), and a verifier checks it again. A factory cannot check that a caller of the command line is the person it names: see [CLI](/reference/cli#environment-variables). A file names a stored secret by reference and never holds its value. The signing key stays in the control plane, and a verifier needs the public key only.
 
 ## What a factory decides for itself
 
@@ -148,7 +158,7 @@ Decide each of these yourself. The formats say how to write things down, not wha
 | Policy | Daggry's choice | Read more |
 |---|---|---|
 | The always-protected paths | `.daggry/**`, agent instruction files and the rest of the always-protected set. | [Protected paths](/reference/protected-paths) |
-| The shipped validators and tool formats a factory ships | The validators `daggry/coverage`, `daggry/no_regression` and `daggry/fails_on_baseline`, and the formats `junit`, `sarif` and `tap`. | [Shipped validators](/reference/validators#shipped-validators), [Report formats](/reference/project-config#report-formats) |
+| The shipped validators and tool formats a factory ships | The validators `daggry/coverage`, `daggry/no_regression` and `daggry/fails_on_baseline`, and six report formats: `exit-code`, `document`, `junit`, `tap`, `sarif` and `cobertura`. | [Shipped validators](/reference/validators#shipped-validators), [Report formats](/reference/project-config#report-formats) |
 | The modules a factory ships | `daggry/agent` and `daggry/command`, `daggry/open_pull_request` and `daggry/merge_pull_request`, `daggry/rubric`, `daggry/human` and `daggry/limit`, the trigger modules and the engine modules. | [What Daggry ships](/reference/platform#modules) |
 | A factory's own kinds | The kinds of `daggry`. | [Artifact kinds](/reference/kinds) |
 | The values in a tenant config | The groups, the limits, the engines and the forced approvals. | [Tenant config](/reference/tenant-config) |

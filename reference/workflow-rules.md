@@ -2,7 +2,7 @@
 
 A workflow file says what depends on what. Daggry works out the order of the steps, where work goes when it does not pass, and when repetition stops. Look up these rules, every load error and what `daggry inspect` prints when a run is refused or a step runs in an unexpected order. For the keys of the file, see [Workflow file](/reference/workflow-schema).
 
-A refused workflow starts no run, so it seals nothing. An accepted one is pinned: the run's first record, the run lock, holds the digest of the workflow text, and the trail shows which file every step followed.
+A workflow that does not load starts no run. An accepted one is pinned: the run lock holds the digest of the workflow text, and the trail shows which file every step followed. For what a refusal seals, see [Start checks](#start-checks).
 
 The examples on this page are illustrative.
 
@@ -17,7 +17,7 @@ A workflow lives in one of two places.
 
 Four rules hold in both cases.
 
-- **The file is read from the baseline.** A run reads the workflow from the version of the repository it started from. Nothing a step writes during the run changes it, and `.daggry/**` is protected.
+- **The file is read from the baseline.** The baseline is the head of the default branch when the first job starts, for every trigger, and the run lock seals its commit id as `baseline`. A run that a pull request starts reads `.daggry/` from the base branch, never from the head of the pull request, so a pull request cannot change the rules that decide on it. Nothing a step writes during the run changes the workflow, and `.daggry/**` is protected.
 - **The digest is pinned.** The run lock holds the digest of the text. A workflow never changes during a run.
 - **The tenant allows it.** A repository can run a workflow that one of its triggers names, and the others that its `workflows` setting lists, such as one that a person starts with `daggry run`. See [`defaults`](/reference/tenant-config#defaults).
 - **A workspace never assigns itself a workflow.** A trigger does, or the person who starts the run with `daggry run --workflow <reference>`. That person must be able to write to the repository and, where `start` is set, be a member of one of its groups. See [CLI](/reference/cli).
@@ -109,7 +109,7 @@ In the example the steps run in this order: `design`, `build`, `open`, `code_rev
 - By rule 4, `open` and `code_review` read the version of the change that `build` made, and they run before `address`.
 - `merge` reads the version that `address` made.
 
-The pull request opens early only because `code_review` consumes it. Without `daggry/pull_request` in that step's `consumes`, the pull request would open after `address`. The file does not say this in words. `daggry inspect` prints the order and, for every reader, whose version it reads. See [The resolved view](#the-resolved-view).
+`daggry inspect` prints the order and, for every reader, whose version it reads. See [The resolved view](#the-resolved-view).
 
 ::: details When the order cannot be derived
 Four load errors come from these rules.
@@ -135,25 +135,20 @@ A step with no `approvals` passes when it seals. A try is one run of the step, w
 
 When something in `approvals` does not pass, the work goes back to the step that produced the version. This is rework. The agent gets every failing finding and what people said, and seals a new version. Each try counts against the step's `attempts`.
 
-A reply from the group that was asked counts the same way: a reply that is not a yes is input, and where an agent can take it, it is a request for rework. So a person can always ask a question without ending a run. A comment from anyone else who can write to the repository is input and no more.
+A reply from the group that was asked counts the same way: a clear request for change is input, and where an agent can take it, it is rework. A question is answered in the thread, and anything unclear is asked back, never guessed. So a person can always ask a question without ending a run. A comment from anyone else who can write to the repository is input and no more. See [What a reply does](/reference/conversation#what-a-reply-does).
 
 | The version that did not pass was produced by | The work returns to |
 |---|---|
 | An agent step | That step. |
 | An effect step, which produces no work of its own | The step that produced the change the effect delivers from. |
 | A command step | The nearest agent step before it among the steps that made the kind. The amenders after that agent run again. |
-| A command step with no agent step before it | Nowhere. A code non-pass fails the run. A person's reply is only input, and the wait continues until a yes, a stop or the wait limit. |
+| A command step with no agent step before it | Nowhere. A code non-pass ends the run `failed` with `attempts-exhausted` and the reason `code`. A person's reply is only input, and the wait continues until a yes, a stop or the wait limit. |
 
 Three more rules apply.
 
 - **A new version builds on the failed one.** Each change names the one before. A failed version stays in the branch history, and no later step can use it.
 - **Only what did not pass is sealed again.** A step that produces several kinds must seal a new version of each kind that did not pass. It can seal the others again too, and they then lose their verdicts and approvals. A kind it leaves keeps its version, its verdicts and its approvals, so nobody approves unchanged text twice. A kind that no validator has decided on yet keeps its version and is validated next.
-- **A kind can be closed.** An effect delivers a fact kind from a kind it consumes: `daggry/merge_pull_request` delivers `daggry/merge_commit` from the change. Some effects cannot be repeated, and the merge is one. Once such an effect has delivered, the kind it delivered from is closed: nothing can amend it in this run. A person's reply about it is only input, and a code non-pass fails the run. After a merge, a change of mind needs a new run. A file that places an amender of that kind after such an effect is refused (`amend-after-close`), and `daggry inspect` prints which kinds close at which step.
-
-Two examples from the file in [Order](#order):
-
-- **Rework of `design`.** The design owner approves the spec and asks for a change to the plan. `design` runs again and seals a new plan only. The spec keeps its version and its approval. That was one attempt.
-- **Late rework at `merge`.** The person replies with a change request. The change was last made by `address`, so `address` seals a new change and its `approvals` run again. `merge` then asks about the new digest.
+- **A kind can be closed.** An effect delivers a fact kind from a kind it consumes: `daggry/merge_pull_request` delivers `daggry/merge_commit` from the change. Some effects cannot be repeated, and the merge is one. Once such an effect has delivered, the kind it delivered from is closed: nothing can amend it in this run. A person's reply about it is only input, and a code non-pass ends the run `failed` with `attempts-exhausted` and the reason `code`. After a merge, a change of mind needs a new run. A file that places an amender of that kind after such an effect is refused (`amend-after-close`), and `daggry inspect` prints which kinds close at which step.
 
 ## Stale steps
 
@@ -171,15 +166,6 @@ When rework seals a new version of a kind, three things happen.
 | An effect step | The effect is applied again, updates what it delivered and seals a new version of its fact kind. |
 | An effect that cannot be repeated | It is never stale, because the kind it delivered from is closed. |
 
-Compare the two example workflows.
-
-| Workflow | A reply that is not a yes at `merge` | Stale |
-|---|---|---|
-| `issue_to_pr`, in [A worked example](/reference/workflow-schema#a-worked-example) | Returns to `dev`. | `open` and `code_review`: both run after `dev` and consumed the change. The pull request is updated and the review is written again. |
-| `feature_in_the_open`, in [Order](#order) | Returns to `address`. | Nothing. `open` and `code_review` run before `address`, and the version they read still stands. |
-
-A later amender that seals a new version in the normal course of the run makes nothing stale.
-
 ## Bounds
 
 Everything that repeats has a number, so no run goes on without end.
@@ -187,13 +173,15 @@ Everything that repeats has a number, so no run goes on without end.
 | What repeats | Bound | Where the number lives |
 |---|---|---|
 | Tries of an agent step, including the first | `attempts` | The workflow file, at most the tenant's `limits.attempts`. Absent: `limits.attempts`. Where the tenant sets none: 10. |
-| Fresh allowances after a step is stuck | `limits.stuck_grants` | Tenant config. |
-| Replies by an agent with no new version | `turns` | The person validator's entry, at most the tenant's `limits.turns`. |
-| A wait for a person | `wait`, after a reminder at `limits.remind` | The person validator's entry, at most the tenant's `limits.wait`. Daggry's defaults apply where the tenant sets none. |
+| A wait for a person | `wait` | The person validator's entry, at most the tenant's `limits.wait`. Daggry's defaults apply where the tenant sets none. |
 | One try of a step: time and spend | `timeout` and `max_spend` of a specialist, `timeout` of a command | The specialist or the command, at most the tenant's `limits.timeout` and `limits.max_spend`. |
 | A run's spend | `limits.run_max_spend` | Tenant config. |
 | Jobs that run at one time | `limits.max_jobs` | Tenant config. |
-| Retries of one job after a crash | A value of the installation | Not a tenant setting. |
+| Tries of one job, including the first start, after a crash or a provider failure | `jobs.maxAttempts` | The installation. Not a tenant setting. |
+| Time of one run | `limits.run_timeout` | Tenant config, in seconds, counted from the start of the first job. Waits and parking count, so set it above `limits.wait`. Absent: none. |
+| Runs of one trigger at one time | `concurrency` | The trigger. Absent: 1. |
+| Runs of one trigger in one repository that are not final or whose pull request is open | `max_prs` | The trigger. Absent: no limit of its own. A cap, not a rate. |
+| Runs on one repository at one time | One | Daggry. Not a setting. |
 
 For the tenant's keys, see [Limits](/reference/tenant-config#limits).
 
@@ -201,18 +189,72 @@ For the tenant's keys, see [Limits](/reference/tenant-config#limits).
 
 | The step's `approvals` | The run |
 |---|---|
-| Name a person validator | Waits, with `waiting_for: stuck`, and asks one question: grant one more allowance, or stop. A grant is sealed as an approval, bound to the digest of the version the step last failed on. It gives the step one more allowance of attempts, up to `limits.stuck_grants` times. When the grants are used up too, the run ends `failed`. |
-| Name no person validator. A person who is named only in an `else` does not count. | Ends `failed` at once. An unattended run never holds its issue open. |
+| Name a person validator | Seals `attempts-exhausted` with the reason `stuck`, waits with `waiting_for: stuck` and asks one question: grant one more allowance, or stop. A grant is sealed as an approval, bound to the digest of the version the step last failed on. It gives the step one more allowance of attempts. |
+| Name no person validator. A person who is named only in an `else` does not count. | Seals `attempts-exhausted` with the reason `failed` and ends the run `failed` at once. An unattended run never holds its issue open. |
 
-An agent that has used its `turns` is stuck in the same way: the run waits, with `waiting_for: stuck`, and asks the same one question.
 
-A try that runs out of time or spend fails, and it counts as an attempt. A wait for a person that expires ends the run `stopped`, with an `observation` with the event `wait-expired`.
+A try that runs out of time or spend fails, and it counts as an attempt. A wait for a person that expires ends the run `stopped`, with an `observation` with the event `wait-expired`. A run that passes `limits.run_timeout` ends `failed` with `run-timeout`: the control plane checks the limit at each poll, in every state that is not final, and needs no heartbeat to do it. While a run is `parked`, the `wait` timer of a person validator pauses.
 
-::: details Two meanings of "attempt"
-An **attempt of a step** is one try of an agent step. `attempts` in a workflow counts these.
+A run ends `failed` with exactly one of five records: `attempts-exhausted` (reason `failed` or `code`), `spend-exceeded`, `parking-expired`, `run-timeout` or `run-refused`. The reason `code` means that a code or limit entry did not pass and no step can take the work back. `step-failed` is the failure of one try of a job. It ends a run only in the cases of the next paragraph.
 
-A **retry of a job** is a new runner taking over after a crash. The step repeats from the last sealed version. The installation bounds these, and a record's stamped `attempt` key counts them. A retry of a job is never an attempt of a step.
-:::
+Three more endings have no record of their own. They end the run `failed` with `attempts-exhausted` and the reason `failed`: a command step that exits non-zero, a job that uses up `jobs.maxAttempts` after crashes or lost leases, and an `error` that cannot be tried again. A repository that is removed from the installation ends its open runs the same way.
+
+### Queue
+
+A run is open until it reaches a final state (`succeeded`, `failed` or `stopped`). Daggry holds the repository lock and a `concurrency` slot of the trigger only while a run is `running`: a job is active, or an effect is being applied. A run that is `waiting` (for a person, or for required status checks) or `parked` holds neither. When it can continue, it is `queued` again and keeps its run lock.
+
+A run reads `queued` while it waits for the repository lock, for a `concurrency` slot or for `limits.max_jobs`. Daggry starts the runs that wait in this order.
+
+1. Urgent runs.
+2. Runs that resume from `waiting` or `parked`, in the order they resumed.
+3. Runs that were accepted, in the order they were accepted.
+
+When two runs tie at one tick, the lower repository id goes first. A `queued` or `parked` run before its first job pins nothing. Daggry seals the run lock when the first job starts, and the [start checks](#start-checks) apply then. `queued` and `parked` wait for Daggry, never for a person. Every wait for a person (`input`, `workflow`, `approval`, `head` and `answer`) comes after the run lock is sealed. A parked run keeps its place.
+
+An urgent run goes first among the runs that wait. It never takes the repository lock from a running run. To take over, stop the other run with `daggry stop`. A stopped run's change is not lost: a new run in the same workspace can start from it with `daggry run --after <run-id>`. Start an urgent run with the trigger key `urgent: true`, which is the admin's act, or with `daggry run --urgent`. The run lock records `urgent`.
+
+A scheduled trigger never queues behind itself. A missed cron tick is not made up, and a tick is idempotent for each pair of trigger and tick time. When the previous run of the same trigger in the repository is open, Daggry starts no second run. A trigger with `max_prs` starts no run while that many of its runs are not final or have a pull request that is still open. The run id is in the branch name `daggry/<run-id>`. Daggry counts at acceptance and at each tick. In both cases Daggry seals an `observation` with the event `start-skipped` and the reason `previous-run-open` or `max-prs`. It posts one line on the issue for a label, and on the open pull request for a schedule when there is one. Otherwise it only seals. A trigger with `enabled: false` starts nothing. See [Triggers](/reference/tenant-config#triggers).
+
+### Engine failure
+
+A provider outage is not the agent's failure, so it costs no attempt and no spend beyond what the try used. A network failure, a 5xx answer and a rate limit start a new try of the job. Each try of a job goes through the engine list in order, and the retries are counted for the whole list, up to `jobs.maxAttempts`, counting the first start. When the tries are used up, the run is `parked`, and Daggry seals an `observation` with the event `engine-unavailable`.
+
+| Failure | The run | Costs an attempt | Observation |
+|---|---|---|---|
+| A network failure, a 5xx answer or a rate limit | Tries the job again, then parks. | No | `engine-unavailable` |
+| An expired or refused credential | Parks at once. The `reason` of the observation says that the credential was refused. A person replaces the secret. | No | `engine-unavailable` |
+| A try that runs out of time or spend | The try fails. | Yes | `step-failed` or `attempts-exhausted` |
+| A setup that fails, a command that runs out of memory | The validator reports `error`. Daggry starts a new try of the job. | No | `step-failed` |
+
+An engine entry can list `fallback`: other engines, in order. A specialist tries its engine, and then each engine of the list, and the first that answers does the work. The records of that try carry the name of the engine and the id of the model that did it, in `daggry/engine` and `daggry/model`. See [Stamped keys](/reference/envelope#stamped-keys). The run parks only when no engine answers, and Daggry seals `run-parked`. For where a parked run goes next, see [Parked](/reference/api#parked).
+
+Engine failure applies to a model validator and to the `reader` too. A fallback restarts the try from the last sealed version, and the spend of the partial try counts.
+
+### Cost
+
+Daggry seals a `usage` observation for each try of a step and for each call of a model validator, with the amount spent as a whole number in the unit of `limits.unit`. Daggry converts no currency. 
+
+- **The engine reports each request.** The engine module reports the cost of each provider request in `limits.unit`. Daggry sums the requests of a try and rounds the sum up to one whole unit, once for the try and not for each request. Choose a fine unit, such as `cent`: Daggry cannot reconcile to an invoice below one unit. Daggry measures spend where the model call passes the engine proxy.
+- **A limit stops the try.** Daggry checks `max_spend` and `run_max_spend` after each request, against the sum so far. The request that crosses a limit is the last one: the try stops and its `usage` is sealed.
+- **A run that reaches `run_max_spend` fails.** Daggry seals a `spend-exceeded` observation and ends the run `failed`. The step that was working seals no half-finished result. Its `usage` is still sealed.
+
+## Start checks
+
+A run needs every check below before work starts. List each cause once: a check before acceptance leaves no run, and a check at the first job ends the run.
+
+- **At the trigger or the request.** Daggry reads the default branch and loads the workflow. A cause here accepts no run. A trigger seals `start-refused` only for a load error and posts one line where a thread exists; rows marked "seals nothing" do neither. `daggry run` is refused with the reason.
+- **At the first job.** Daggry reads the baseline, resolves everything again and checks what only the workspace and the image know. A cause here ends the run `failed` with `run-refused`, with the `reason` and a `detail`. No attempt is spent and no engine money.
+
+| Cause | Checked at | Reason |
+|---|---|---|
+| The file is not YAML, uses a construct outside the [YAML subset](#yaml-subset), or the schema refuses it | The trigger, and the first job | `invalid-document` |
+| A name that nothing defines, such as an area, a group, an engine or an image, and every other [load error](#load-errors) | The trigger, and the first job | The load error code |
+| A catalog entry requires something the project lacks | `daggry run`, and the first job. A trigger skips the repository and seals nothing | `missing-requirement` |
+| The repository has no such workflow | The trigger. The trigger ignores it, and `daggry run` is refused | None. Seals nothing |
+| The person who starts the run cannot: no write access, or not in `start` | The trigger or the request | None. A label gets one comment, a pull request none, and `daggry run` is refused |
+| A tool that a command or a specialist needs is not in the image | The first job | `missing-tool` |
+| A need for the network above the [permit](/reference/tenant-config#network) | The first job | `network-not-permitted` |
+| A `daggry/rubric` whose rubric digest is not in the tenant's `rubrics` | The first job | `rubric-not-approved` |
 
 ## Load errors
 
@@ -220,14 +262,14 @@ The loader refuses a file it cannot fully understand, before anything runs. Each
 
 | Error | Cause |
 |---|---|
-| A YAML or schema error | The text is not YAML, uses a construct outside the [YAML subset](#yaml-subset); has an unknown key; lacks a required key; or holds a value that is not a list where a list is needed. |
+| `invalid-document`, a YAML or schema error | The text is not YAML, uses a construct outside the [YAML subset](#yaml-subset); has an unknown key; lacks a required key; or holds a value that is not a list where a list is needed. |
 | `unresolved-reference` | A known origin does not define the name. See [The origin rule](/reference/names#the-origin-rule). |
 | `unknown-origin` | The origin is not `daggry`, `project` or an alias of a catalog of the tenant. `catalog/` outside a catalog file is one. |
 | `wrong-sort` | A name is not the sort its place needs, such as a validator in `lead`, `of` that names a rubric, a person, a limit or a list, a list name in a slot for one entry, an effect in `approvals`, or an `else` that is not a person validator. |
 | `missing-requirement` | A `project/` reference in a catalog entry that the project lacks. The workflow is treated as missing for that repository: no run starts there. See [What a catalog requires of a project](/reference/catalog#what-a-catalog-requires-of-a-project). |
 | `unknown-login` | A login in a group of the tenant config that GitHub does not know, when the document is saved. |
 | `unknown-repository` | A repository in `exclude` or `projects` that the installation lacks, when the document is saved. |
-| `network-not-permitted` | A command, validator or workflow whose need for the network is above the [permit](/reference/tenant-config#network), when a run starts. |
+| `network-not-permitted` | A command, validator or workflow whose need for the network is above the [permit](/reference/tenant-config#network), when the first job starts. See [Start checks](#start-checks). |
 | A group, image or engine that the tenant config lacks | The document or the run is refused, depending on the name. See [Names that resolve in the tenant config](/reference/tenant-config#names-that-resolve-in-the-tenant-config-and-when). |
 | `always-readable-kind` | `daggry/input`, a decision kind, `daggry/observation` or `daggry/run_lock` in `inputs`, `outputs`, `consumes` or `produces`. |
 | `never-produced` | A consumed kind, other than `daggry/work_item`, that neither `inputs` nor a step supplies, or a kind in `outputs` that no step makes. |
@@ -240,7 +282,8 @@ The loader refuses a file it cannot fully understand, before anything runs. Each
 | `no-single-subject` | A person or model validator with no `subjects` on a step that produces several kinds. |
 | `validator-without-measurement` | `daggry/coverage`, `daggry/no_regression`, or a limit with `of`, with no measurement of that validator, or of the canonical one, before it in the list. A list that holds it, such as `project/core`, counts. |
 | `proof-without-freeze` | `daggry/fails_on_baseline` on a step with no `freeze`. |
-| `reads-not-present` | A command validator that reads a kind the step neither consumes nor produces, or `daggry/coverage`, `daggry/fails_on_baseline` or `daggry/rubric` on a step without `daggry/plan`. |
+| `reads-not-present` | A command validator that reads a kind the step neither consumes nor produces, or `daggry/coverage` or `daggry/fails_on_baseline` on a step without `daggry/plan`, or `daggry/rubric` with a `criterion` on a step without `daggry/plan`. |
+| `rubric-alone` | A step whose rubric validators are not accompanied by a code or limit entry that decides on the same subject. See [A model validator](/reference/validators#a-model-validator). |
 | `ambiguous-read` | A step that holds two kinds that both match one `reads`, such as `daggry/plan` and a kind that extends it, or two kinds of one name under two origins (`project/review` and `acme/review`). Also a kind of your own, a validator or a fact kind named like a kind Daggry ships or like another definition of the workflow, because ids and paths use the name alone, and two validators of one name from different origins in one `approvals` list (`project/test` and `org/test`). |
 | `duplicate-validator` | A validator that appears twice in one `approvals` list after named lists are expanded, or a person who is both listed and named in an `else`. |
 | `freeze-without-change` | `freeze` on a step that does not produce `daggry/change`. |
@@ -250,7 +293,7 @@ The loader refuses a file it cannot fully understand, before anything runs. Each
 
 One case is not an error. Where the tenant forces an approval and the step lists no person validator that decides on the kind, the loader adds `daggry/human` to the step's `approvals` and prints it. See [Forced approvals](/reference/approvals#forced-approvals).
 
-Some references depend on the workspace, so Daggry checks them when a run starts and refuses the run if one fails: an area the project config lacks, a tool the image lacks, a group the tenant config lacks, a command, specialist or catalog entry whose need for the network is above the [permit](/reference/tenant-config#network) (`network-not-permitted`). Everything the run resolved is pinned in the run lock. For when each file is checked, see [When each check runs](/reference/names#when-each-check-runs).
+Some checks depend on the workspace and the image, so Daggry makes them when the first job starts, and a failure ends the run with `run-refused`: see [Start checks](#start-checks). Everything the run resolved is pinned in the run lock. For when each file is checked, see [When each check runs](/reference/names#when-each-check-runs).
 
 ::: details Examples the loader refuses
 | Input | Refusal |
@@ -275,41 +318,28 @@ Some references depend on the workspace, so Daggry checks them when a run starts
 | `freeze: [org/tests]` | Schema. An area is the project's: `project/tests`. |
 | `approvals: [daggry/coverage]` with no measurement of the canonical validator before it | `validator-without-measurement`. |
 | `approvals: [org/devgate, project/core]` | `duplicate-validator`. The named list `org/devgate` already holds `project/core`. |
-| `approvals: [daggry/rubric]` | Schema. A model validator needs `rubric`, `engine` and `criterion`: define it in the project config and list its reference. |
+| `approvals: [daggry/rubric]` | Schema. A model validator needs `rubric` and `engine`: define it in the project config and list its reference. |
 
 The schema checks shape only. The loader refuses the rows that name an error code, such as `unresolved-reference`.
 :::
 
 ## The resolved view
 
-`daggry inspect <file>` prints what the loader made of a file. Run it before you commit a workflow, and read it when a step runs in an order you did not expect.
+`daggry inspect <file>` prints what the loader made of a file. Run it before you commit a workflow, and read it when a step runs in an order you did not expect. It runs on your machine: it also loads the project config, the specialist folders and the rubric files beside the workflow, and prints each load error.
 
 - The derived order of the steps.
 - For each reader, the step whose version it reads.
 - Each named list, expanded to its members.
 - Each entry of `approvals`, with the kinds it decides on.
 - The `attempts` each step gets.
+- The digest of each rubric file, so that an admin can put it in the tenant's `rubrics`.
 - Every reference, with the module or entry it names and its release or digest.
 - What the workflow requires of the project.
 - Each `daggry/human` the loader added for a forced approval.
 - The kinds that close, and at which step.
 - The highest number of agent starts the run can take.
 
-When a run starts, the run lock pins the parts of this view that a verifier of the trail needs: the order, each named list a step names and each list inside it, every reference with its digest, the groups with their members, `start`, and, for a workflow a model wrote, its author.
-
-This is the part of the printout that gives the order of `feature_in_the_open`. The layout is illustrative.
-
-```text
-order
-  1  design        creates daggry/spec, daggry/plan
-  2  build         creates daggry/change
-  3  open          reads daggry/change from build
-  4  code_review   reads daggry/change from build
-  5  address       amends daggry/change
-  6  merge         reads daggry/change from address
-closes
-  merge            daggry/change
-```
+When a run starts, the run lock pins the parts of this view that a verifier of the trail needs: the order, each named list a step names and each list inside it, every reference with its digest, the groups with their members, `start`, `urgent` and, for a workflow a model wrote, its author. It also pins `view_digest`: the digest of the whole resolved tenant view for the repository, which Daggry stores as a blob. See [What a run pins](/reference/tenant-config#what-a-run-pins).
 
 During a run, each step has a state, shown with its reason.
 
@@ -317,9 +347,9 @@ During a run, each step has a state, shown with its reason.
 |---|---|
 | `blocked` | A kind it consumes does not exist yet. The reason names the kind. |
 | `ready` | It can start. |
-| `running` | The agent, the command or the effect is at work. |
+| `running` | A job is active, or an effect is being applied. A step that waits for required status checks is `waiting`. |
 | `validating` | Its `approvals` are running. |
-| `waiting` | It waits for a person. The reason names for whom and about which digest. |
+| `waiting` | It waits for a person or for required status checks. The reason names for whom and about which digest, or the checks. |
 | `passed` | It sealed what it produces, and everything in `approvals` passed. |
 | `stale` | It will run again. The reason names the version that caused it. |
 | `failed` | It failed the run. |
@@ -334,4 +364,4 @@ A file outside the limits is refused with `workflow-limit`. An accepted one is s
 
 ## Next steps
 
-Next, look up where a reference is defined in [References](/reference/names).
+- [References](/reference/names)

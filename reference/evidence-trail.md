@@ -10,16 +10,16 @@ A trail holds ten kinds of record. Code seals every one of them: no agent and no
 
 | Caused by | Kind | What it is | Sealed when |
 |---|---|---|---|
-| The start of a run | `daggry/run_lock` | What the run pinned: the workflow, the order of its steps, every reference it resolved, the groups with their members, and who started the run and by which rule. | The run starts. Always the first record. |
-| | `daggry/work_item` | The objective: what was asked, and who or what asked. | The run starts. Always the second record. |
+| The start of a run | `daggry/work_item` | The objective: what was asked, who asked it at which tier, and which run it follows. | The run is accepted. Always the first record. |
+| | `daggry/run_lock` | What the run pinned: the workflow, the order of its steps, every reference it resolved, the groups with their members, who started the run and by which rule, the baseline, the limits and the digest of the tenant view. | The first job of the run starts. Only `run-parked`, `run-stopped` and `run-refused` can come before it. |
 | A step's work | `daggry/spec` | What the work must achieve. | An agent step that produces `daggry/spec` hands one in, or a person hands one in as a run input. |
 | | `daggry/plan` | How the work is built and proved: the criteria. | An agent step that produces `daggry/plan` hands one in. |
 | | `daggry/change` | A version of the workspace and the paths that changed. | A step that produces `daggry/change` changed the workspace. |
 | A step's `approvals` | `daggry/measurement` | What one validator reported on one version. | A command validator in the list runs. |
 | | `daggry/verdict` | What one validator decided: `pass`, `fail` or `error`, with facts. | A limit, a model validator or a shipped validator in the list decides. |
-| | `daggry/approval` | A person's yes, bound to the digest of one version. | A member of the group that is asked says yes. Also when a person grants a stuck step one more allowance, or opens a frozen path. |
-| The thread | `daggry/input` | Something said in the thread, as written. | A person who can write to the repository comments, an agent posts in the thread, or Daggry reports something, such as the reason a merge failed. |
-| Code | `daggry/observation` | Something that happened: an effect delivered, a path was put back, a step will run again, a step used its attempts or failed, or a wait expired. | An effect step delivers, or code steps in. |
+| | `daggry/approval` | A person's yes, bound to the digest of one version. | A member of the group that is asked says yes, by a review, a reply or `daggry approve`. Also when a person grants a stuck step one more allowance, or opens a frozen path. |
+| The thread | `daggry/input` | Something said in the thread, as written, with where it came from. | A person who can write to the repository comments, reviews or edits the issue, an agent posts in the thread, or Daggry reports the reason a merge failed. |
+| Code | `daggry/observation` | Something that happened: an effect delivered, a path was put back, a step will run again, a try failed, a step used its attempts, a wait expired, an engine did not answer, a run was parked, stopped or refused, a try or a call spent something, a group was asked, a merge was blocked, a tenant config was applied, a signing key was rotated, or a trigger skipped or refused a start. | An effect step delivers, or code steps in. |
 
 Two more things are in a trail, and neither is an eleventh kind of Daggry's own.
 
@@ -49,7 +49,7 @@ Lineage lets you walk backwards from any record to its causes: from a merge to t
 
 | Kind | Its parents |
 |---|---|
-| `daggry/run_lock`, `daggry/work_item` | None. They start the run. |
+| `daggry/work_item`, `daggry/run_lock` | None. They start the run. |
 | `daggry/spec`, `daggry/plan`, a body of a kind of your own | The latest version of each kind its step consumes. Then the version before it of its own kind, if there is one. Then every input sealed since. |
 | `daggry/change` | The same. For a step that amends the change, the change before it is one of the versions it consumes. |
 | A run input, such as a `daggry/spec` a person hands in | The work item. |
@@ -67,6 +67,18 @@ Three rules make the map useful.
 - **Code fills `parents`.** A specialist hands in a body and nothing else. It cannot claim a parent it did not have, or leave one out.
 
 For the id of each kind, see [Who seals what](/reference/kinds#who-seals-what).
+
+## How a run ends
+
+A run that ends seals exactly one observation that says how. Read that record first when you ask why a run stopped.
+
+| The run ends | The observation |
+|---|---|
+| `failed` | `attempts-exhausted` (reason `failed` or `code`), `spend-exceeded`, `parking-expired`, `run-timeout` or `run-refused`. |
+| `stopped` | `run-stopped` with its reason, or `wait-expired`. |
+| `succeeded` | None. The last step seals its own records. |
+
+A `step-failed` observation is the failure of one try of a job, with the number of the try. It ends a run only in the cases of [How a run ends](/reference/kinds#how-a-run-ends). For every event and field, see [`daggry/observation`](/reference/kinds#daggry-observation).
 
 ## One run, record by record
 
@@ -88,7 +100,7 @@ A step passes because of what a validator decides on, never because of what an a
 
 | Class | Meaning | A pass can rest on it |
 |---|---|---|
-| `claimed` | An agent or a person wrote it. | No. |
+| `claimed` | An agent, a person or an engine module reported it. | No. |
 | `derived` | Code computed it from sealed records. | Yes. |
 | `assessed` | The answer of a [model validator](/reference/validators#a-model-validator), with citations that code confirmed. | Only once a person has approved the rubric. |
 | none | The schema gives the field no class. | No. |
@@ -103,7 +115,7 @@ What a validator reads decides what it can rest on.
 | A limit | `derived` facts only: the [facts of a change](#the-facts-of-a-change) and the numbers of a measurement. |
 | A person validator | Everything. The yes is the person's own act. |
 
-The words of an input, the summary of a spec and the text of a review are `claimed`. They inform an agent and a person, and no code decides from them. The class of every field of every kind is in [Fact classes by kind](/reference/kinds#fact-classes-by-kind). For the validators in `approvals`, see [Approvals](/reference/approvals).
+The words of an input, the summary of a spec and the text of a review are `claimed`. They inform an agent and a person, and no code decides from them. One field is `claimed` by a part of Daggry and not by an agent: the `amount` of a `usage` record, which the engine module reports. Code sums the amounts, and a spend limit rests on that sum, so the limit is as exact as the engine module's report. A [rubric](/reference/validators#a-model-validator) counts only once its digest is in the tenant's `rubrics`, and a person chose it. The class of every field of every kind is in [Fact classes by kind](/reference/kinds#fact-classes-by-kind). For the validators in `approvals`, see [Approvals](/reference/approvals).
 
 ## Derived facts
 
@@ -115,13 +127,13 @@ A [limit](/reference/validators#a-limit) never reads what an agent reports about
 
 | Fact | Type | Value | Read by `fact` |
 |---|---|---|---|
-| `change_files` | integer | The paths the run has changed against the baseline. | `files` |
-| `change_lines` | integer | The lines the run has added and removed against the baseline. | `lines` |
+| `change_files` | integer | The paths the run has changed against `base`. | `files` |
+| `change_lines` | integer | The lines the run has added and removed against `base`. | `lines` |
 | `change_files_in` | integer | The changed paths that are inside the areas named in `in`. | `files` with `in` |
 | `change_files_not_in` | integer | The changed paths that are outside the areas named in `not_in`. | `files` with `not_in` |
 | `change_restored` | integer | The put-backs of the run: every time Daggry put a path back, of a protected or a frozen path alike. | `restored` |
 
-A limit seals one `verdict`, so the trail shows why a change passed with no person, or why a person was asked.
+`base` is the default-branch head that the latest change was last merged with, so a path that came in from the default branch is never counted. A limit seals one `verdict`, so the trail shows why a change passed with no person, or why a person was asked.
 
 ### What passed means
 
@@ -131,7 +143,7 @@ A verdict and an approval hold for one digest: the digest of the version they we
 - **A step has passed** when the latest version of every kind it produces is sealed, and every validator in its `approvals` has passed on that digest. See [When a step passes](/reference/workflow-rules#when-a-step-passes).
 - **A limit with `else` can be answered by a person.** A `fail` verdict of a limit with `else` is answered by an approval on the same digest whose `validator` is the limit's `else`. The approval names the verdict among its `parents`. An `error` verdict is never answered: the work goes back.
 - **A version that did not change keeps what it has.** When a step that produces two kinds seals only one of them again, the other keeps its version, its verdicts and its approvals.
-- **Only a person's act creates an approval.** Daggry seals one only for a yes from a member of the group that is asked, in the thread, or from a member of that group who runs `daggry approve`. A specialist, a person outside the group and code can never approve. A grant to a stuck step and an [unfreeze grant](/reference/protected-paths#unfreeze-grant) are sealed as approvals too, and neither approves a version.
+- **Only a person's act creates an approval.** Daggry seals one only for a yes from a member of the group that is asked: an approving review, a reply to Daggry's latest request, or `daggry approve` with the digest. A specialist, a person outside the group and code can never approve. A grant to a stuck step and an [unfreeze grant](/reference/protected-paths#unfreeze-grant) are sealed as approvals too, and neither approves a version.
 
 ### Superseded approvals
 
@@ -149,6 +161,10 @@ These lines are from a run of `feature_in_the_open`, whose first step produces a
 
 An approval of `spec-2` would print `spec-2` and nothing after it. Superseded is how a reader shows a record. It is not a kind and not a field.
 
+## The tenant config in the trail
+
+A run depends on the tenant config as well as on its own files, so the trail holds the config too. Each `daggry tenant apply` seals a `tenant-applied` observation. The tenant credential is the actor, so the record names no person. Daggry stores the resolved view of the config as a blob. The observation names its digest in `config_digest`, and its `changes` list covers every top-level key of the config. `daggry key rotate` seals `key-rotated` in the same way. Both belong to the tenant, not to a run. Each run lock holds the digest of the view the run started under in `view_digest`. So you can tell which groups, limits, engines and permits a run worked under, and `daggry verify` re-hashes the stored view like any other stored file. An apply during a run changes nothing for that run. A trigger that skips or refuses a start seals `start-skipped` or `start-refused` in the tenant, so a start that did not happen has a record too.
+
 ## Who can write an input
 
 Every step can read the whole trail, so it matters whose words are in it. Three sources can cause an input: a person who comments, an agent that posts in the thread, and Daggry itself. Daggry seals a comment only after it has checked who wrote it, and stamps the input with a `tier`. The tier sets what the input can do.
@@ -161,15 +177,15 @@ The objective and every input are text that people wrote, and every specialist r
 
 ## How daggry verify walks the trail
 
-`daggry verify` checks the trail on your own machine in both orders.
+`daggry verify` checks the trail on your own machine in both orders. The check starts from a public key that you pinned. Take that first pin on the day you install Daggry: it rests on trust, and it is the limit of what a verifier can prove.
 
 1. **Fetch.** It fetches every record of your tenant and the public half of each signing key.
-2. **Walk the chain.** For each record, in order, it recomputes the link from `prev`, the digest from the content, and checks the signature. It stops at the first mismatch.
-3. **Check the stored files.** It hashes each stored file that a record points at, such as the workflow of a run.
+2. **Walk the chain.** For each record, in order, it recomputes the link from `prev`, the digest from the content, and checks the signature. A `key-rotated` record is signed by the old key and carries the new public key. After it, every entry must be signed by the key it names, and an earlier key that signs again fails. It stops at the first mismatch.
+3. **Check the stored files.** It hashes each stored file that a record points at, such as the workflow of a run, the resolved tenant view and the diff of a change.
 4. **Walk the lineage.** It checks that every digest in `parents` names a record sealed earlier in the trail.
 5. **Check who approved.** For each approval, it checks that the author is a member of the group the approval names, as the run lock of the same run pinned it. For an approval that names no group, such as an unfreeze grant, it checks that the author is a member of a group the run pinned. For a run that a group started, it checks in the same way that `start.by` is a member of one of the groups in `start.groups`. A start by write access is a fact that the control plane read from GitHub and sealed: `daggry verify` cannot check it offline.
 
-The command does not run a validator again and does not decide a verdict again. It proves that the records are the ones Daggry sealed, in that order, and that every approval came from someone who could approve when the run started. For the task and the messages, see [Verify a run](/guide/how-to/verify-a-run) and [Verification errors](/reference/envelope#verification-errors).
+The command does not run a validator again and does not decide a verdict again. It proves that the records are the ones Daggry sealed, in that order, and that every approval came from someone who could approve when the run started. With `--run <run-id>` it limits the walk to the records of one run and the chain links between them. With `--dir <dir> --key <file>` it reads an export and checks the signatures against a public key that you pinned earlier. `daggry export --run <run-id> <dir>` writes the records of one run, so an auditor can check one run offline without the rest of the trail. A walk of one run cannot show that records of other runs were dropped. A full walk against a head you kept can. It prints the head, the link of the newest entry it checked: keep it, because records that are dropped after the last head you kept can then be detected. See [`daggry verify`](/reference/cli#daggry-verify). For the task and the messages, see [Verify a run](/guide/how-to/verify-a-run) and [Verification errors](/reference/envelope#verification-errors).
 
 ## Next steps
 

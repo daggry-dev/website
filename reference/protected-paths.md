@@ -8,7 +8,7 @@ Every refusal leaves a record. A change that Daggry puts back is sealed as an `o
 
 ## Protected paths
 
-No workflow, no step and no `writes` widens the set.
+No workflow, no step and no `writes` widens the set, and no grant opens a protected path. Only a frozen path has a grant: see [Unfreeze grant](#unfreeze-grant).
 
 | Protected | Why |
 |---|---|
@@ -16,17 +16,18 @@ No workflow, no step and no `writes` widens the set.
 | `**/AGENTS.md`, `.agents/**`, `**/SKILL.md` | Instruction files and skills for agents. |
 | Engine-specific instruction files and config directories | The same, for each supported engine. |
 | `**/.mcp.json` | Tool-server configuration. |
-| Frozen paths | What a step with `freeze` wrote earlier in the run. See [Frozen paths](#frozen-paths). |
+| Rubric files | The area `rubrics`, when the project defines one. It is protected with no entry in `protect`. A rubric is read from the baseline. See [A model validator](/reference/validators#a-model-validator). |
+| Frozen paths | Every path of the areas of a `freeze`, from the end of that step. See [Frozen paths](#frozen-paths). |
 | The files of a command you define | The files that the `run` of a command in the baseline's [Project config](/reference/project-config) names. A validator runs a command, so its files are covered. See [What a project adds](#what-a-project-adds). |
 | `**/.gitmodules`, `**/.gitattributes`, `**/.mailmap` | They change how git reads the repository. |
 
 A change that adds a symbolic link or a git submodule, changes the type of a path or adds a case collision is a violation too. A case collision is detected on every directory component, so `Docs/x.md` is refused where `docs/` exists.
 
-**A specialist cannot rewrite itself.** A project's specialist folders are read from the baseline, the version of the repository the run started from. A specialist that a catalog publishes is read from the catalog at the digest the tenant pinned. The folder reaches a pod as a read-only volume. The run lock pins the digest of each folder, and every record an agent step seals carries it, so the instructions a run worked under cannot change during the run.
+**A specialist cannot rewrite itself.** A specialist is read from the baseline, or from a catalog at its pinned digest, as a read-only volume. The run lock pins the digest of each folder.
 
 **A run cannot rewrite its workflow.** A run reads the workflow from the baseline, or from a catalog at its pinned digest, and the run lock pins the digest of the file. See [Where a workflow comes from](/reference/workflow-rules#where-a-workflow-comes-from).
 
-Everything under `.daggry/` changes only when a person accepts a change into the workspace, outside every run. A run's own change to `.daggry/` takes effect in the next run whose baseline holds it.
+A run's change to `.daggry/` is put back, like a change to any protected path. A change to `.daggry/` goes in through an ordinary pull request that a person writes and reviews, outside every run. The next run reads it from the default branch. To make that review binding, see [Before you rely on it](/guide/concepts/protection#before-you-rely-on-it).
 
 ## What a project adds
 
@@ -52,33 +53,6 @@ A write outside these limits is put back and recorded as a `protected-restored` 
 
 An area is a named group of paths that the project config defines. `writes`, `freeze` and `protect` take area references, such as `project/app`, and never a glob. See [areas](/reference/project-config#areas).
 
-The excerpts show the two places where `writes` is set in the example project.
-
-```markdown
----
-# .daggry/specialists/developer/AGENT.md (excerpt)
-writes: [project/app, project/tests]
----
-```
-
-```yaml
-# .daggry/project.yaml (excerpt)
-areas:
-  app:     { paths: ["src/**"] }
-  tests:   { paths: ["tests/**"] }
-  exports: { paths: ["exports/**"] }
-commands:
-  export_data: { run: [sh, scripts/export.sh], writes: [project/exports], timeout: 600 }
-```
-
-The table applies the limits to three steps of the example workflows.
-
-| Step | Produces | Can write |
-|---|---|---|
-| `dev` of `issue_to_pr`, led by `project/developer` | `daggry/change` | Paths under `src/` and `tests/`, except the test files that `test_writer` froze. |
-| `code_review` of `issue_to_pr` | `project/review` | Nothing. The workspace is read-only. |
-| `run_export` of `nightly_export`, which runs `project/export_data` | `daggry/change` | Paths under `exports/`. |
-
 Know three rules about these limits.
 
 - **A step answers for its own change.** Daggry measures what the step changed against the last sealed version of the workspace. A step does not fail on files that earlier steps sealed. Protected paths are compared with the baseline.
@@ -91,17 +65,17 @@ A frozen path keeps the proof of a criterion fixed while an agent does the work 
 
 | Rule | Detail |
 |---|---|
-| What is frozen | Each file the step wrote inside the areas of its `freeze`, with its file digest. A file the step did not write is not frozen. |
-| When | When the step has passed and later steps can use its change. |
+| What is frozen | The whole area: every path that the areas of its `freeze` hold, from the end of the step. Each existing file is recorded with its file digest. This includes files the step did not write. |
+| When | From the end of the step, when later steps can use its change. |
 | For how long | For every later step of the run. Daggry compares each frozen path with the last sealed version by file digest at every later boundary. |
-| A violation | A changed or missing frozen file, whatever the specialist or the command of the later step can write. The file is put back and recorded as a `protected-restored` observation, and the step does not fail for it. See [Enforcement](#enforcement). |
-| A step that froze nothing | Has not passed. The try counts as an attempt. |
+| A violation | A changed or missing frozen file, or a new file in a frozen area, whatever the specialist or the command of the later step can write. The path is put back or removed and recorded as a `protected-restored` observation, and the step does not fail for it. See [Enforcement](#enforcement). |
+| A step whose areas hold no file | Has not passed. The try counts as an attempt. |
 
 A step that writes the tests first pairs `freeze` with the validator `daggry/fails_on_baseline`. See [Baseline proof](/reference/validators#baseline-proof) and [Prove the work first](/guide/how-to/rework-and-attempts#prove-the-work-first).
 
 ## Unfreeze grant
 
-Only a person can open a frozen path, and only one path at a time. A specialist that believes a frozen file is wrong asks in the thread and names the path. A yes from a member of a group the run pinned opens it. From the command line, the same grant is:
+Only a frozen path has a grant. A path under `.daggry/`, a path in `protect` and a file of a command have none: no person and no run can open them, and a change to them goes in through a pull request. A person can open a frozen path, one path at a time, while the run waits or is parked. A specialist that believes a frozen file is wrong asks in the thread and names the path. A yes from a member of the group that is asked, or of `default_group`, opens it. The grant can also name a new path inside a frozen area: it binds to an absent digest, so one new file can be added. From the command line, the same grant is:
 
 ```sh
 daggry approve <run-id> --unfreeze <path>
@@ -109,9 +83,10 @@ daggry approve <run-id> --unfreeze <path>
 
 `<run-id>` is the waiting run. `<path>` is the frozen path to open. These rules apply to the grant.
 
-- It seals an `approval` that names the run, the path and the file's digest.
+- It seals an `approval` that names the run, the path and the file's digest, or the absent digest for a new path.
 - The path is unfrozen for the next attempt only. That attempt's sealed change sets the new frozen digest.
 - Any other frozen path stays refused.
+- The grant lifts the freeze and the `writes` limit for that one path, for the next attempt.
 
 ## Enforcement
 
@@ -123,8 +98,16 @@ A violation is a write to a protected path, to a frozen path, or to a path outsi
 - **Each put-back is recorded.** Daggry seals one `observation` with the event `protected-restored` for each path.
 - **The step does not fail for it.** The rest of the step's change is sealed, and the step's `approvals` decide on it as usual.
 - **The step fails only when the recheck still finds a violation.** The recheck is the control plane's own, after the put-back.
-- **A put-back adds no try.** The try it happened in counts once against `attempts`, like any other.
+- **The scan measures the run's own delta.** The boundary scan compares against the `base` of the change, the default-branch head that the change was last merged with. A path that came in from the default branch is never a violation, frozen files included.
+- **The agent is told.** Before its next try, the step's specialist gets the list of the paths that were put back, so it does not write them again.
+- **The thread and the pull request say so.** Daggry names every restored path with its reason in the thread and in the pull request description when there is one, such as "The developer tried to change `.npmrc`, which no run can change. I put it back."
 - **A limit can count put-backs.** A limit with `fact: restored` counts every put-back of the run, of a protected or a frozen path alike. See [A limit](/reference/validators#a-limit).
+
+**A sensitive file that a feature may change.** A protected path is absolute, so a step that must change one, such as a migration, cannot. Do not protect such a file. Put its area under a limit with `else` instead, so a person is asked when a change touches it: `no_migrations: { uses: daggry/limit, fact: files, in: [project/migrations], max: 0, else: project/dba }`. See [A limit](/reference/validators#a-limit).
+
+**A person's commit is checked the same way.** The boundary scan also runs on a head that a person pushed and the group adopted, and on a run that starts from a pull request: before the first step, any difference from the baseline in a protected path is put back and sealed. See [A head that Daggry did not make](/reference/conversation#a-head-that-daggry-did-not-make).
+
+**No path is hidden from the model.** The protected set limits what a step can write. It does not limit what a model reads: every file of the workspace is readable by the agent of a step, and a rubric reads the trail. A secret in the repository is not safe from the model. Keep secrets out of the repository. A read area, a set of paths that no agent can read, is a plan on the [Roadmap](/roadmap#plans-for-later-waves).
 
 The boundary scan runs twice for each step, in the pod and in the control plane, and the second run is the authority.
 
@@ -132,10 +115,8 @@ The boundary scan runs twice for each step, in the pod and in the control plane,
 2. The runner lists what changed, from the difference between the last sealed version and the step's result, so every difference the agent made counts.
 3. A boundary scan names the violations.
 4. The runner puts violating paths back and records each one as an observation.
-5. The runner hands the change to the workspace store with a credential that works for one workspace only.
+5. The runner hands the sealed change to the control plane. The runner holds a read-only clone token, and the control plane pushes `daggry/<run-id>`.
 6. The control plane rechecks from the store's own view of the change. A violation that is still there fails the step. Nothing is put back silently.
-
-An engine hook can give early feedback. It never replaces the boundary scan.
 
 ## Pod boundary
 
@@ -144,9 +125,9 @@ A step runs in a pod, and these rules hold for every pod, whatever the step.
 - The folder of the step's specialist sits in a volume that is read-only for the agent.
 - The project's own agent configuration (instruction files, agent folders, skills, commands, hooks and project settings) is read from the working copy. The boundary scan under [Enforcement](#enforcement) guards it: a changed path is put back and recorded, and the step fails only if the recheck in the control plane still finds a violation.
 - The signing key and the workspace store's own key never enter the pod.
-- Validators run on a clean copy of the latest sealed version of the workspace, as a different unprivileged user, after the agent has ended, with command lines read from the baseline.
-- If Daggry cannot switch to that user, it measures nothing and the step fails.
+- Validators run on a clean copy of the latest sealed version of the workspace, as a different unprivileged user in a second container of the same pod, after the agent has ended, with command lines read from the baseline.
+- If Daggry cannot start that container, it measures nothing and the step fails.
 
 ## Next steps
 
-Next, look up how people reply in a thread in [Comments and approvals](/reference/conversation).
+- [Comments and approvals](/reference/conversation)

@@ -12,19 +12,24 @@ Set only the values you need to change. A retry of a job is a new runner that ta
 |---|---|---|
 | `images.controlPlane` | placeholder | Control-plane and launcher image, by digest |
 | `images.runnerInstall` | placeholder | Runner image, by digest |
+| `imagePullSecrets` | `[]` | Names of the Secrets that the cluster uses to pull the chart's images from a private registry. The control plane, the launcher and every runner pod use them. The chart copies each Secret into the runner namespace |
 | `controlPlane.port` | `8080` | API port of the Service and probes |
 | `controlPlane.url` | `""` | In-cluster URL the runners use. Empty means the Service's cluster address |
 | `storage.className` | `local-path` | Storage class of the data volume |
 | `storage.size` | `1Gi` | Size of the data volume |
 | `launcher.separatePod` | `false` | `true` runs the launcher as its own pod |
+| `runner.namespace` | Built-in | The namespace where runner pods run, apart from the namespace that holds the Secrets. The chart creates it |
+| `runner.podSecurity` | `restricted` | The Pod Security profile of the runner namespace. Runner pods run as a non-root user, with `automountServiceAccountToken: false`, and the namespace enforces the `restricted` profile |
 | `jobs.leaseSeconds` | `60` | How long a runner holds a job before the lease lapses |
-| `jobs.maxAttempts` | `3` | The most times one job is started, including the retries after a crash. A job that needs one more fails the run |
-| `jobs.retryBackoffSeconds` | Built-in | The wait before a retry of a job starts after a lapsed lease |
-| `jobs.parkingTimeoutSeconds` | Built-in | The longest a run stays `parked` before it fails |
-| `tokens.tenantToken` | `""` | The tenant token. Empty means generate one on first install |
+| `jobs.maxAttempts` | `3` | The most times one job is started. The first start counts, so `3` allows two retries after a crash. A job that needs one more ends the run `failed` with `attempts-exhausted` and the reason `failed`, except after a provider failure: then the run is parked |
+| `jobs.retryBackoffSeconds` | `30` | The wait before a retry of a job starts after a lapsed lease |
+| `jobs.parkingTimeoutSeconds` | `86400` | The longest a run stays `parked` before it ends `failed` with `parking-expired`. |
+| `tokens.tenantToken` | `""` | The tenant token, for everything. Empty means generate one on first install |
+| `tokens.readToken` | `""` | The read token, for readers: it can read runs, status, logs, show, usage, export and verify, and nothing else. Empty means generate one on first install |
 | `tokens.launcherToken` | `""` | Launcher token. Empty means generate one on first install |
 | `github.secret` | a Secret name | Secret that holds the GitHub App ID and key |
 | `github.installation` | `""` | App installation ID. Empty means look it up per repository |
+| `github.pollSeconds` | `30` | How often Daggry reads GitHub for new events. The default needs no inbound port. See [Install Daggry](/guide/how-to/deploy#how-daggry-learns-what-happens-on-github) |
 | `github.api` | `""` | GitHub API root. Empty means the public GitHub API |
 | `resources` | `{}` | Resource requests and limits for the control plane |
 
@@ -32,11 +37,21 @@ The `github.*` values are for software projects, where the workspace is a git re
 
 ## Tokens
 
-Give the tokens with `--set-string`, not `--set`. If you leave them empty, the chart generates 40-character tokens on first install and keeps them on upgrade.
+Give the tokens with `--set-string`, not `--set`. If you leave them empty, the chart generates 40-character tokens on first install and keeps them on upgrade. Hand the tenant token to the people who run `daggry tenant apply`, out of band, and hand the read token to everyone who only reads. Nobody needs the right to read a Kubernetes Secret to use Daggry: the people who install it read the tokens once and pass them on.
 
 ## What the chart creates
 
-The chart creates one control-plane Deployment with a single replica, a Service, a data volume and two token Secrets. It never creates the Secret that `github.secret` names. You create that Secret yourself.
+The chart creates one control-plane Deployment with a single replica, a Service, a data volume and three token Secrets (tenant, read and launcher). It creates the runner namespace with a NetworkPolicy. It never creates the Secret that `github.secret` names. You create that Secret yourself.
+
+## Keep runners apart from the Secrets
+
+A runner pod runs code that an agent wrote or that a project defines, so it must not sit next to a Secret. The chart takes three steps.
+
+- **Another namespace.** Runner pods run in `runner.namespace`. The Secrets of the release stay in the release namespace.
+- **No service-account token, and a restricted profile.** Every runner pod runs as a non-root user with `automountServiceAccountToken: false`, under the profile that `runner.podSecurity` names. A runner cannot call the Kubernetes API.
+- **A NetworkPolicy.** In the runner namespace, a pod can dial out to the control plane and nothing else. The egress proxy of the control plane decides which hosts a step reaches, from the step's `needs.network` and the tenant's [`network`](/reference/tenant-config#network) permit. Nothing connects in.
+
+The runner namespace holds no Secret of the release. A runner holds a read-only clone token for its workspace, the token of its one job and the address of the proxy, and nothing else. See [The parts and where they run](/guide/concepts/parts#what-each-part-holds).
 
 ## Run the launcher in its own pod
 
@@ -46,7 +61,7 @@ With `launcher.separatePod=true`, each pod holds only what it needs.
 
 | Pod | Holds |
 |---|---|
-| Launcher | A separate Deployment with the rights to create, get, list, watch and delete pods, and to create and delete Secrets, in the release namespace only. It cannot read Secrets. |
+| Launcher | A separate Deployment with the rights to create, get, list, watch and delete pods, and to create and delete Secrets, in the runner namespace only. A holder of the right to create pods can mount any Secret that is in the namespace of those pods. That is why the runner namespace holds no Secret of the release. |
 | Control plane | No service-account token, and only the hash of the launcher token. |
 
 ## Next steps

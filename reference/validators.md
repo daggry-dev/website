@@ -26,15 +26,6 @@ Every validator is an entry of `validators`, and `uses` says who decides. Daggry
 
 For the order of the entries and how a step passes, see [Approvals](/reference/approvals).
 
-```yaml
-# .daggry/project.yaml (excerpt)
-validators:
-  test:           { uses: daggry/command, runs: project/run_tests, report: junit, report_file: reports/junit.xml }
-  plain_language: { uses: daggry/rubric, rubric: rubrics/plain-language.md, engine: <engine>, criterion: AC-3 }
-  maintainer:     { uses: daggry/human, group: maintainers }
-  small_change:   { uses: daggry/limit, fact: lines, max: 200 }
-```
-
 ## A command validator
 
 A command validator runs a command on the work and reports. Use one for anything a program can decide: tests, a link scan, a build, a comparison of two files.
@@ -62,9 +53,10 @@ run_export:
 | Key | Required | Meaning |
 |---|---|---|
 | `uses` | yes | `daggry/command`. |
-| `runs` | yes | The reference of a command: `project/<name>` for a key of `commands`. The command is an argv array, and it holds `timeout`, `env` and `needs`. `needs.network: open` needs the repository's [permit](/reference/tenant-config#network). A timeout stops the command and the measurement is `fail`. |
+| `runs` | yes | The reference of a command: `project/<name>` for a key of `commands`. The command is an argv array, and it holds `timeout`, `env` and `needs`. `needs.network` takes `none`, `engine`, a list of hosts or `open`, and the repository's [permit](/reference/tenant-config#network) must allow it. Absent: `none`. A timeout stops the command and the measurement is `fail`. |
 | `report` | no | How Daggry reads what the command reported: one of `exit-code`, `document`, `junit`, `tap`, `sarif` or `cobertura`. Default: `exit-code`. See [How Daggry reads the report](#how-daggry-reads-the-report). |
 | `report_file` | no | The file the command writes. Absent: Daggry reads standard output. Required for `junit` and `cobertura`. |
+| `reruns` | no | Project config only: the catalog schema does not take it. A whole number from 0 to 5. After a fail, the command runs up to this many more times. Default: `0`. See [Reruns and flaky tests](#reruns-and-flaky-tests). |
 | `preview` | no | `true` lets the agent also run the validator on its working copy, as a preview that seals nothing. Default: `false`. See [Who runs a validator](/reference/project-config#who-runs-a-validator). |
 | `subjects` | no | The kinds the validator decides on. Default: `[daggry/change]`. See [What a validator decides on](#what-a-validator-decides-on). |
 | `reads` | no | More kinds the command needs. See [What a validator decides on](#what-a-validator-decides-on). |
@@ -79,32 +71,23 @@ The command reports and Daggry seals the report as a measurement. The validator 
 
 ### How Daggry reads the report
 
-The `report` key picks how Daggry turns what the command reported into a [measurement](/reference/kinds#daggry-measurement). The default is `exit-code`: 0 is `pass`, non-zero is `fail`, and a command that could not run is `error`. For `document` and the formats of tools, see [Report formats](/reference/project-config#report-formats).
+The `report` key picks how Daggry turns what the command reported into a [measurement](/reference/kinds#daggry-measurement). The default is `exit-code`: 0 is `pass`, non-zero is `fail`, and a command that could not run is `error`. For `document` and the formats of tools, see [Report formats](/reference/project-config#report-formats). Code that an agent wrote can forge the report of a validator that runs it. The runner writes the report outside the workspace, and the human review of the pull request is the backstop.
 
-To require a coverage level, read a Cobertura report and put a limit on its metric. List the limit after the command validator.
+To require a level of code coverage, read a Cobertura report with a command validator, and list a `daggry/limit` on its `metrics.line_coverage` after it.
 
-```yaml
-# .daggry/project.yaml (excerpt, illustrative)
-commands:
-  run_coverage:    { run: [sh, scripts/coverage.sh] }
-validators:
-  coverage_report: { uses: daggry/command, runs: project/run_coverage, report: cobertura, report_file: reports/cobertura.xml }
-  coverage_floor:  { uses: daggry/limit, of: project/coverage_report, fact: metrics.line_coverage, min: 80 }
-```
+### Reruns and flaky tests
+
+A test that fails now and then wastes attempts. Set `reruns: 2` and the command runs up to two more times after a fail.
+
+- **A pass in any run is a pass.** Daggry seals every run.
+- **A finding that passed on a rerun is marked `flaky: true`.** The trail shows which tests needed it.
+- **A failure of the setup is not a fail.** When setup fails or the machine runs out of memory, the outcome is `error`. It costs no attempt. Daggry retries it as a job retry, up to `jobs.maxAttempts`. When the retries are used up, the run ends `failed` with `attempts-exhausted` and the reason `failed`.
+
+`reruns` lets the work pass. It does not repair the test. Read the `flaky: true` marks in the trail and fix those tests.
 
 ### What the agent sees on a fail
 
-When a command validator fails, the agent gets the failing findings and the tail of the command's output. With `report: exit-code` there are no findings, so the tail is all the agent gets.
-
-- **The output is a run log, not evidence.** Daggry keeps the tail, up to a fixed size, with the other logs of the run. It is not sealed and has no digest, so nothing in `approvals` can pass on it.
-- **The agent treats the log as data.** The output can echo workspace content, so nothing in it is an instruction.
-- **A preview gives the same two things.** The `validate` tool returns the findings and the output tail before Daggry seals anything.
-
-To give the agent more than the tail, report findings with a message and a locator in a result document.
-
-### Write a validator
-
-A command validator inspects the clean copy it starts in, passes with exit code 0 and fails with any other code. For the script and the steps, follow [Add a command validator](/guide/how-to/add-a-validator#add-a-command-validator).
+The agent gets the failing findings and the tail of the command's output, as data. The output is a run log, not evidence: it is not sealed. To give the agent more, report findings with a message and a locator in a result document.
 
 ## A model validator
 
@@ -113,7 +96,7 @@ A model validator decides one criterion that no command can decide, such as "the
 ```yaml
 # .daggry/project.yaml (excerpt)
 validators:
-  plain_language: { uses: daggry/rubric, rubric: rubrics/plain-language.md, engine: <engine>, criterion: AC-3 }
+  plain_language: { uses: daggry/rubric, rubric: rubrics/plain-language.md, engine: coder, criterion: AC-3 }
 ```
 
 | Key | Required | Meaning |
@@ -121,16 +104,27 @@ validators:
 | `uses` | yes | `daggry/rubric`. |
 | `rubric` | yes | The path of the rubric file. |
 | `engine` | yes | The name of an entry of `engines` in the tenant config. |
-| `criterion` | yes | The id of one criterion of the plan, such as `AC-3`. The validator decides that criterion and no other. |
+| `criterion` | no | The id of one criterion of the plan, such as `AC-3`. The validator decides that criterion and no other. Absent: the model decides on the change as a whole and receives its diff. |
 | `subjects` | no | The kinds it decides on. Absent: the one kind the step produces. |
 
-List it after the command validators. The step must hold `daggry/plan`.
+List it after the command validators. When `criterion` is set, the step must hold `daggry/plan`. See [Add a model validator](/guide/how-to/add-a-validator#add-a-model-validator) for the steps to approve a rubric.
 
-- **It reads the trail.** It is given the evidence trail of the run so far, as sealed. It never gets the workspace, the network or the signing key.
-- **It answers `pass` or `fail`.** It must cite text that it quotes from the trail. Code confirms each citation. A finding that code cannot confirm is advice, and no pass rests on it.
-- **Its answer has the class `assessed`.** The rubric is approved by a person. The verdict counts as evidence only once a person approved the rubric. See [When a validator counts as evidence](#when-a-validator-counts-as-evidence).
+- **It reads the trail.** It is given the evidence trail of the run so far, as sealed. The trail holds text that an attacker can write, such as an issue or a comment, so a rubric can be misled. Without `criterion` it also gets the diff, a blob that Daggry stores with the change and names by `diff_digest`. The diff is the diff against `base`. It never gets the workspace, the network or the signing key.
+- **It answers `pass` or `fail`.** It must cite text that it quotes from the trail or the diff. Code confirms that each quotation exists in that text. It does not confirm that the quotation supports the pass, so a rubric alone never decides a step. A finding that code cannot confirm is advice, and no pass rests on it.
+- **It runs in the control plane.** The credential of its engine stays there, and the cost is sealed as `usage`.
+- **Its answer has the class `assessed`.** The rubric file is read from the baseline. Keep it in the area `rubrics`, which is protected by default.
+- **A rubric counts when a tenant admin approved it.** The digest, the sha256 of the rubric file at the baseline, must be in the tenant's `rubrics`. Daggry checks this at the first job. A rubric that is not approved ends the run `failed` with `run-refused` and the reason `rubric-not-approved`. No attempt is spent and no engine money. `daggry inspect` prints the digest. See [`rubrics`](/reference/tenant-config#rubrics).
+- **It runs again on an adopted head or an update.** A `fail` on the result is a finding that sends the work back, like any other non-pass.
 
-It takes one criterion. To decide several, define one validator for each.
+A rubric is advice that a person chose to count. It is never the only validator of a step.
+
+| Refused | Error |
+|---|---|
+| A step whose rubric validators are not accompanied by a code or limit entry that decides on the same subject | `rubric-alone` |
+
+Use a different engine entry for the rubric than for the lead of the step. Daggry cannot check that two entries reach different models.
+
+It takes one criterion, or the whole change. To decide several criteria, define one validator for each.
 
 ## A person validator
 
@@ -139,7 +133,7 @@ A person validator asks a group of people and waits. Use one for the decisions t
 ```yaml
 # .daggry/project.yaml (excerpt)
 validators:
-  product_owner: { uses: daggry/human, group: product_owners, wait: 604800, turns: 5 }
+  product_owner: { uses: daggry/human, group: product_owners, wait: 604800 }
   design_owner:  { uses: daggry/human, group: product_owners, subjects: [daggry/spec, daggry/plan] }
   maintainer:    { uses: daggry/human, group: maintainers }
   dba:           { uses: daggry/human, group: database_admins }
@@ -150,19 +144,18 @@ All keys except `uses` are optional.
 | Key | Meaning |
 |---|---|
 | `group` | A group of the [tenant config](/reference/tenant-config#groups). Any one member can say yes. Absent: the tenant's `default_group`. |
-| `wait` | How long the run waits, in seconds. It can only lower the tenant's `limits.wait`. A value at or below `limits.remind` is refused, because the run would stop before anyone was reminded. |
-| `turns` | The most replies an agent can give with no new version while this validator is asked. It can only lower the tenant's `limits.turns`. |
+| `wait` | How long the run waits, in seconds. It can only lower the tenant's `limits.wait`. |
 | `subjects` | The kinds it decides on. Absent: the one kind the step produces. On a step that produces several kinds, refused (`no-single-subject`). |
 
 A `daggry/human` that you list directly is a person validator with the default group and no other key. Use it when you have no validator of your own to list. A catalog can list it too, so a catalog entry can ask a person without requiring a validator from the project.
 
 When everything before it has passed, Daggry asks the group in the thread of the run.
 
-A yes seals an `approval` bound to the digest of the version. Any other reply seals an `input`. For what each reply does, see [A reply is a yes or it is input](/reference/conversation#a-reply-is-a-yes-or-it-is-input).
+A yes seals an `approval` bound to the digest of the version. Any other reply seals an `input`. For what each reply does, see [What counts as a yes](/reference/conversation#what-counts-as-a-yes).
 
-- **The asked group decides.** A member of another group, a person outside the groups, a specialist and code can never approve. A run pins the members of each group when it starts.
+- **The asked group decides.** A member of another group, a person outside the groups, a specialist and code can never approve. Membership is enough: write access is not needed. A run pins the members of each group when it starts.
 - **The outcome is the person's yes.** A person validator seals no verdict.
-- **To ask two groups, list two person validators.** Daggry does not require two different people and cannot count yeses from one group.
+- **To ask two groups, list two person validators.** Daggry does not require two different people in one entry and cannot count yeses from one group. For two people, see [Require two people](/guide/how-to/add-a-validator#require-two-people).
 - **The approval names the validator that was asked.** A grant to a stuck step names the first person validator of the step. An unfreeze grant names none. A yes to a workflow that a model wrote names `daggry/human`.
 
 For how Daggry knows a person on a channel and who it listens to, see [Comments and approvals](/reference/conversation).
@@ -190,9 +183,7 @@ validators:
 | `min`, `max` | at least one | Whole numbers. The limit holds when the fact is within them. |
 | `else` | no | A person validator, as a reference: `project/dba` or `daggry/human`. |
 
-To say what `not_in` means, write it as a comment: `not_in: [project/docs]  # no changed file outside docs`.
-
-- **Change facts come from the sealed change.** Code computes them against the baseline. No agent reports them. A limit never reads the facts of a verdict.
+- **Change facts come from the sealed change.** Code computes `files` and `lines` over the run's own delta against the `base` of the change, so a path that came in from the default branch is never counted. No agent reports them. A limit never reads the facts of a verdict.
 - **`restored` counts every put-back of the run.** A protected path and a frozen path count alike, and it is not the count of one version. A limit with `fact: restored, max: 0` cannot hold again in the run after one put-back. See [Enforcement](/reference/protected-paths#enforcement).
 - **A limit decides on `daggry/change`.** With `of`, it decides on the kinds that validator decides on. Put it on any step whose validators decide on the change.
 - **A limit entry is not one of the tenant's `limits`.** A limit entry is yours and lives in the project.
@@ -218,25 +209,13 @@ Three validators ship with Daggry. List one in `approvals`. It has no entry and 
 
 | Reference | Passes when | Also reads | Needs |
 |---|---|---|---|
-| `daggry/coverage` | A passing finding of the canonical validator covers every criterion of the plan. One finding for each criterion, in plan order. | `daggry/plan` | A measurement of the canonical validator before it. |
-| `daggry/no_regression` | No finding of the baseline measurement disappeared or became skipped. One `fail` finding for each id that was removed or newly skipped. | Nothing | A measurement of the canonical validator before it. |
+| `daggry/coverage` (criteria coverage, not code coverage) | Every criterion of the plan is covered by a passing finding of the canonical validator, and no failing finding carries the id of a criterion. One finding for each criterion, in plan order. | `daggry/plan` | A measurement of the canonical validator before it. |
+| `daggry/no_regression` | No finding of the baseline measurement disappeared or became skipped. A test that came from the default branch is new, not a regression. A finding id that the default branch removed since the baseline is not a regression either. One `fail` finding for each id that was removed or newly skipped. | Nothing | A measurement of the canonical validator before it. |
 | `daggry/fails_on_baseline` | A frozen test for every criterion of the plan fails on the baseline. Each test then says something about the work. | `daggry/plan` | `freeze` on the step. |
 
 - **List the canonical validator first.** `daggry/coverage` and `daggry/no_regression` read the findings of `canonical` on the version they decide on. List that validator, or a list that holds it such as `project/core`, before them. Otherwise the file is refused (`validator-without-measurement`).
-- **The step must hold the plan.** A step that lists `daggry/coverage` or `daggry/fails_on_baseline` consumes or produces `daggry/plan`, or a kind that extends it. Otherwise the file is refused (`reads-not-present`).
+- **The step must hold the plan.** A step that lists `daggry/coverage` or `daggry/fails_on_baseline` consumes or produces `daggry/plan`, or a kind that extends it. Otherwise the file is refused (`reads-not-present`). The same holds for `daggry/rubric` when `criterion` is set.
 - **`daggry/fails_on_baseline` needs `freeze` on its step.** It needs no measurement before it in the list: Daggry takes the `red` measurements with the canonical validator when it seals the change. See [Baseline proof](#baseline-proof).
-
-This step of `issue_to_pr` writes the tests and proves them.
-
-```yaml
-test_writer:
-  uses: daggry/agent
-  lead: project/test_engineer
-  consumes: [daggry/plan]
-  produces: [daggry/change]
-  approvals: [daggry/fails_on_baseline]
-  freeze: [project/tests]
-```
 
 For the idea in a workflow, see [Prove the work first](/guide/how-to/rework-and-attempts#prove-the-work-first).
 
@@ -326,7 +305,7 @@ A validator that names a base kind also matches a kind that extends it: one of `
 |---|---|
 | `subjects` that match none of the kinds the step produces, including a limit or a shipped validator on a step with no `daggry/change` | `validator-matches-nothing` |
 | A person or model validator with no `subjects` on a step that produces several kinds | `no-single-subject` |
-| A command validator that reads a kind the step neither consumes nor produces. `daggry/coverage`, `daggry/fails_on_baseline` and `daggry/rubric` need `daggry/plan` in the step in the same way. | `reads-not-present` |
+| A command validator that reads a kind the step neither consumes nor produces. `daggry/coverage` and `daggry/fails_on_baseline` need `daggry/plan` in the step in the same way, and so does `daggry/rubric` when `criterion` is set. | `reads-not-present` |
 | A step that holds two kinds that both match one `reads`, such as `daggry/plan` and a kind that extends it | `ambiguous-read` |
 
 ## Referring to a validator
@@ -339,22 +318,18 @@ A step lists its validators in `approvals`. The origin of each reference says wh
 | `org/house_style` | The entry `house_style` of the catalog `org`. Your tenant must allow the catalog. |
 | `daggry/coverage` or `daggry/human` | The module Daggry ships, with no keys. |
 
-```yaml
-approvals: [project/core, project/summaries, org/house_style, daggry/coverage]
-```
-
 A reference that matches nothing refuses the run (`unresolved-reference`). For the rule in full, see [The origin rule](/reference/names#the-origin-rule).
 
 ## When a validator counts as evidence
 
-A validator you define counts as evidence by default, because an agent cannot change it. Daggry reads the project config from the baseline, the version of the repository the run started from. The files that a command's `run` names are protected paths. See [What a project adds](/reference/protected-paths#what-a-project-adds).
+A validator you define counts as evidence by default, because an agent cannot change it. Daggry reads the project config from the baseline. The files that a command's `run` names are protected paths. See [What a project adds](/reference/protected-paths#what-a-project-adds).
 
 | Validator | Counts when |
 |---|---|
 | Shipped | Always. Daggry ships it. |
 | In the project | Daggry reads it from the baseline. |
 | In a catalog | Your tenant allows the catalog and pins its digest. A new digest counts only after a person accepts it. A catalog list counts only when its `project/` members do. |
-| A model validator | A person approved its rubric. Until then its verdict does not count. |
+| A model validator | The digest of its rubric is in the tenant's `rubrics`. Until then its verdict does not count. |
 
 A tenant can decide not to count what a project defines for itself, with `trust_project: false`. A catalog entry counts. A catalog list counts only when its `project/` members do. A named list of the project counts when all its members do, and `project/core` is such a list. See [`trust_project`](/reference/tenant-config#defaults).
 
@@ -396,11 +371,13 @@ Code seals a verdict by these rules.
 
 ### Coverage and the carry rule
 
-A criterion is covered when a finding with the outcome `pass` in the canonical validator's `head` measurement carries its id. A finding with any other outcome covers nothing. One passing finding among several that carry the id is enough. A repeated criterion id counts once.
+A criterion is covered when a finding with the outcome `pass` in the canonical validator's `head` measurement carries its id, and no finding that carries the id has the outcome `fail`. A finding with any other outcome covers nothing. One failing test that carries an id blocks that criterion, even when other tests that carry it pass. A repeated criterion id counts once.
+
+Daggry cannot tell a test that matters from one that merely fails first. It matches ids and outcomes, not meaning. A weak test for a criterion still covers it, so review the tests that a plan's criteria name.
 
 A finding carries an id when, after lowercasing both ids and replacing every non-alphanumeric character with `_`, the criterion id occurs in the finding id between characters that are not letters or digits, or at an end. An id with no alphanumeric character carries nothing.
 
-For a software project, a finding is a test, and its id is the test's name. So `AC-1` is carried by the test `tests::ac_1_rejects_empty` and is not carried by a test for `AC-10`.
+For a software project, a finding is a test. With `junit`, its id is `classname.name`, and `name` alone when the report gives no `classname`. So `AC-1` is carried by the test `tests.orders.ac_1_rejects_empty` and is not carried by a test for `AC-10`.
 
 ### Baseline proof
 
@@ -416,6 +393,8 @@ A baseline proof shows that the test for a criterion says something about the wo
 
 For a software project, the proof is a new test that fails on the base commit. A run with no test results, such as a compile failure, is not red.
 
+Write each test so that the module under test is imported inside the test, with a dynamic `import()` in Node. A module that does not exist yet then fails as a test case, and the case carries the criterion id in its name. An import at the top of the file fails the whole file and leaves no finding with the id.
+
 A proof that is not red reports one of these findings.
 
 | Finding | Meaning |
@@ -427,21 +406,8 @@ A proof that is not red reports one of these findings.
 
 ### No-regression facts
 
-`daggry/no_regression` compares the `base` measurement with the `head` measurement. For a software project, it counts tests. A renamed finding id counts as removed, and a finding id that appears twice in one measurement counts as its last record. For the two facts it emits, see [Facts a validator emits](#facts-a-validator-emits).
-
-### Versioning
-
-A run pins every validator and specialist it uses in its [run lock](/reference/kinds#daggry-run-lock), and a verdict names its validator and that validator's version.
-
-| What is pinned | Version |
-|---|---|
-| A shipped validator | The version Daggry ships. |
-| A validator you define, in a project | The baseline it is read from. |
-| A validator of a catalog | The digest of the catalog, as the tenant config pins it. |
-| A specialist | The digest of its folder. |
-
-A breaking change to what a validator reads or to the facts it emits is a new version.
+`daggry/no_regression` compares the `base` measurement, which is the baseline measurement, with the `head` measurement. For a software project, it counts tests. A renamed finding id counts as removed, and a finding id that appears twice in one measurement counts as its last record. For the two facts it emits, see [Facts a validator emits](#facts-a-validator-emits).
 
 ## Next steps
 
-Next, look up what no agent can change in [Protected paths](/reference/protected-paths).
+- [Protected paths](/reference/protected-paths)
