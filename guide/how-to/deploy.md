@@ -27,7 +27,7 @@ Each missing item stops the install.
 
 Nine steps take you from an empty namespace to a working CLI.
 
-1. **Get the images.** Get the control plane image, the runner image and each job image the tenant config offers. Push them to your registry. Reference each one by digest. A cluster that has no access to the internet needs the chart and the images mirrored by your team: copy the chart to a repository you can reach, push every image to your own registry, and set `images.controlPlane`, `images.runnerInstall` and the `images` of the tenant config to the mirrored digests. For a private registry, set `imagePullSecrets`.
+1. **Get the images.** Get the control plane image and the default runner image. Push them to your registry. Your projects name their own images, so give the cluster access to those registries as well. Reference each one by digest. A cluster that has no access to the internet needs the chart and the images mirrored by your team: copy the chart to a repository you can reach, push every image to your own registry, and set `images.controlPlane`, and `images.runner`, to the mirrored digests. For a private registry, set `imagePullSecrets`.
 
 2. **Create a namespace for the release.**
 
@@ -64,16 +64,17 @@ Nine steps take you from an empty namespace to a working CLI.
 
    The App also needs events from each repository, such as labels, comments, reviews and pushes to a run's branch. For the list and what each does, see [GitHub events and permissions](/reference/platform#github-events-and-permissions). You need no inbound port for them: see [How Daggry learns what happens on GitHub](#how-daggry-learns-what-happens-on-github).
 
-4. **Store the engine's credential.** Agent steps need a credential for the engine. Store it in a Secret under the key `key`. The tenant config names the Secret and never holds its value.
+4. **Collect your secrets.** A secret is an environment variable of the control plane. Agent steps need a credential for the engine, so add it. Add any other secret that a project needs, such as a package token. Put them in a values file, from variable name to value. The values file holds secrets, so keep it out of git.
 
-   ```sh
-   kubectl --namespace <namespace> create secret generic <model-secret> \
-     --from-literal=key=<credential>
+   ```yaml
+   # secrets.yaml
+   secrets:
+     MODEL_CREDENTIAL: <credential>
    ```
 
-   The credential never enters a runner: the egress proxy of the control plane holds it, and an agent calls the engine through the proxy. A runner never renews a credential. Replace the Secret before the credential expires: a run whose credential the provider refuses is parked, and waits until you replace it. See [Engine failure](/reference/workflow-rules#engine-failure).
+   The engine credential never enters a runner: the egress proxy of the control plane holds it, and an agent calls the engine through the proxy. To renew a credential, change the map and run `helm upgrade`. A run whose credential the provider refuses is parked, and waits until you do. See [Secrets](/reference/helm-chart#secrets) and [Engine failure](/reference/workflow-rules#engine-failure).
 
-5. **Write the tenant config.** It says who can approve, what starts a run, what repositories can use and where a person must approve. [Set up a tenant](/guide/how-to/set-up-a-tenant) shows the file. Load it with `daggry tenant apply <file>`, after step 9.
+5. **Write the tenant config.** It says who can approve, what starts a run, which variables hold your engine and registry credentials and where a person must approve. [Set up a tenant](/guide/how-to/set-up-a-tenant) shows the file. Load it with `daggry tenant apply <file>`, after step 9.
 
 6. **Install the Daggry chart with your values.** Set only the values you need to change. `<chart>` is the chart address that the vendor gives you, and `<release>` is the name you give this installation.
 
@@ -81,8 +82,9 @@ Nine steps take you from an empty namespace to a working CLI.
    helm install <release> <chart> \
      --namespace <namespace> \
      --set-string images.controlPlane=<control-plane-image>@sha256:<digest> \
-     --set-string images.runnerInstall=<runner-image>@sha256:<digest> \
+     --set-string images.runner=<runner-image>@sha256:<digest> \
      --set-string github.secret=<github-secret> \
+     --values <secrets-file> \
      --set storage.size=<size>
    ```
 
@@ -133,7 +135,7 @@ The chart creates one control-plane Deployment with a single replica, a Service,
 
 - **Control plane.** Takes in work, seals results and serves the API. It holds the signing key, the forge key and the evidence trail. It runs the calls of model validators and the reader. It also turns each job into a pod, watches it and deletes it when it ends. That part can run in a pod of its own: see [Helm chart values](/reference/helm-chart).
 - **Conductor.** Decides which step runs next. It holds no key and seals nothing. By default it runs inside the control plane process.
-- **Runner.** Runs the steps of one job inside a pod in its own namespace, away from the Secrets, with a read-only clone token and a token for that one job. It reaches the network only through the egress proxy of the control plane. The setting `network` decides what the proxy allows. See [`network`](/reference/tenant-config#network).
+- **Runner.** Runs the steps of one job inside a pod in its own namespace, away from the Secrets, with a read-only clone token and a token for that one job. Egress is open: it can reach any host. It calls the engine through the egress proxy of the control plane.
 - **Store.** Keeps the evidence trail and each tenant's state.
 
 The engine is the coding-agent program that a specialist runs on. It runs inside the runner's pod and is not a part of Daggry.
@@ -155,17 +157,16 @@ Daggry polls GitHub every `github.pollSeconds` seconds (default `30`) for labels
 
 ### What the cluster dials out to
 
-Every connection goes out. Allow these hosts from the cluster.
+Every connection goes out. Allow at least these hosts from the cluster.
 
 | Who dials | To | Why |
 |---|---|---|
 | Control plane | The GitHub API: `api.github.com`, or the host in `github.api` | Read events, issues, pull requests and permissions. Push branches, post in the thread and merge. |
 | Control plane, and its egress proxy | The engine hosts of each entry of `engines` in the tenant config | Model validators, the reader and the agent steps. |
-| Nodes | Your container registry | Pull the control-plane, runner and job images. |
-| Runner | The control plane, inside the cluster, and nothing else | Claim a job, hand in records, and reach the egress proxy. |
-| The egress proxy of the control plane, for a step | The hosts that its `needs.network` lists, or any host for `open` | Only where the step asks and the tenant's permit allows it. The proxy resolves the host names itself. |
+| Nodes | Your container registry | Pull the control-plane, runner and project images. |
+| Runner | The control plane inside the cluster, the egress proxy, and any other host that a step reaches | Claim a job, hand in records, call the engine through the proxy, and anything the step does, such as installing packages. |
 
-A project that installs packages in `setup` lists the package hosts in `needs.network` and does not use `open`. That list is the mirror of what the install may reach. See [Prepare images for your stack](/guide/how-to/prepare-images).
+To limit where a runner can connect, use the network controls of your cluster. Daggry does not limit it. See [Roadmap](/roadmap#open-points).
 
 ### Expose the API with TLS
 

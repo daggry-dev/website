@@ -186,7 +186,7 @@ Daggry keeps the thread readable.
 | The head of the branch is not Daggry's | What changed, and the two replies the group can give. |
 | A comment arrives after the yes and before the merge | The comment, and that no later step reads it. A comment that arrives while the run waits at `merge` is input for the next step instead. |
 | An engine is down and the run is parked | That the run is parked, why, and that it resumes when the engine answers. |
-| A start-time check fails | `run-refused`, with the reason: for example a rubric that the tenant has not approved, a missing tool or a network need that the permit does not allow. |
+| A start-time check fails | `run-refused`, with the reason: for example a rubric that the tenant has not approved, or an image that cannot be resolved. |
 | A trigger cannot start a run | `start-refused`, with the reason: for example a workflow that does not load. |
 | A trigger skips a start (`previous-run-open` or `max-prs`) | One line on the issue for a label, and on the open pull request for a schedule when there is one. |
 | The merge is blocked | The reason, and that Daggry waits. |
@@ -214,7 +214,7 @@ For the numbers and where each is set, see [Bounds](/reference/workflow-rules#bo
 For the states of a run and the seven values of `waiting_for`, see [States and reasons](/reference/api#states-and-reasons).
 
 ::: warning Limits
-Text on an issue or a pull request is untrusted input, and so is an edit by someone who is in no group of the run. Every specialist reads the trail, so such text can mislead an agent, and Daggry does not solve that. It hands the text over as data, marked with its tier. Whether an agent's runner can reach the network is decided by the permit `network`. See [Network](/reference/tenant-config#network). Four rules limit the damage. Only a member of the group that is asked can approve. Only your validators decide whether work passes. Only code merges. No agent can change its validators or its specialist's folder. See [What a seal does not prove](/guide/concepts/trust#what-a-seal-does-not-prove).
+Text on an issue or a pull request is untrusted input, and so is an edit by someone who is in no group of the run. Every specialist reads the trail, so such text can mislead an agent, and Daggry does not solve that. It hands the text over as data, marked with its tier. Egress from a runner is open, so an injected agent can send what it reads to any host. See [What a model can reach](/guide/concepts/trust). Four rules limit the damage. Only a member of the group that is asked can approve. Only your validators decide whether work passes. Only code merges. No agent can change its validators or its specialist's folder. See [What a seal does not prove](/guide/concepts/trust#what-a-seal-does-not-prove).
 :::
 
 ## Next steps

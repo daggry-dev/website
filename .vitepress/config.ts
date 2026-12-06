@@ -37,7 +37,7 @@ export default defineConfig({
         ] },
         { text: 'How-to', items: [
           { text: 'Install Daggry', link: '/guide/how-to/deploy' },
-          { text: 'Prepare images for your stack', link: '/guide/how-to/prepare-images' },
+          { text: 'Build an image for your stack', link: '/guide/how-to/prepare-images' },
           { text: 'Set up a tenant', link: '/guide/how-to/set-up-a-tenant' },
           { text: 'Set up a project', link: '/guide/how-to/set-up-a-project' },
           { text: 'Write a workflow', link: '/guide/how-to/write-a-workflow' },

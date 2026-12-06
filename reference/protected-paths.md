@@ -29,6 +29,8 @@ A change that adds a symbolic link or a git submodule, changes the type of a pat
 
 A run's change to `.daggry/` is put back, like a change to any protected path. A change to `.daggry/` goes in through an ordinary pull request that a person writes and reviews, outside every run. The next run reads it from the default branch. To make that review binding, see [Before you rely on it](/guide/concepts/protection#before-you-rely-on-it).
 
+A project config has wide permissions: it names its image, its services and its own catalogs, with no entry in the tenant config. No agent can widen them for itself, because `.daggry/**` is always protected. A person accepts a change to a file that does.
+
 ## What a project adds
 
 A [Project config](/reference/project-config) adds to the protected set in two ways, and both start from a name in the project config. It never removes a path from it.
@@ -127,6 +129,7 @@ A step runs in a pod, and these rules hold for every pod, whatever the step.
 - The signing key and the workspace store's own key never enter the pod.
 - Validators run on a clean copy of the latest sealed version of the workspace, as a different unprivileged user in a second container of the same pod, after the agent has ended, with command lines read from the baseline.
 - If Daggry cannot start that container, it measures nothing and the step fails.
+- A service that a command needs runs as another container of the same pod, from an image that the project names. It holds no key. The agent cannot change the `services` of the project config or the image, because `.daggry/**` is protected and a run reads it from the baseline.
 
 ## Next steps
 

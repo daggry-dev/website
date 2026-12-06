@@ -53,7 +53,7 @@
       "type": "string",
       "minLength": 1,
       "x-fact-class": "derived",
-      "description": "Why it happened. With attempts-exhausted: stuck, failed or code. With engine-unavailable: the cause, such as a rate limit or a credential the provider refused. With run-stopped: stopped-by-person, label-removed, closed or trigger-stopped. With run-refused: a load error code or rubric-not-approved, network-not-permitted, missing-tool or missing-requirement. With merge-blocked: head, checks, protection or scan. With start-skipped: previous-run-open or max-prs. With start-refused: the load error code, such as unresolved-reference."
+      "description": "Why it happened. With attempts-exhausted: stuck, failed or code. With engine-unavailable: the cause, such as a rate limit or a credential the provider refused. With run-stopped: stopped-by-person, label-removed, closed or trigger-stopped. With run-refused: a load error code or rubric-not-approved, image-unresolved, secret-unavailable or missing-requirement. With merge-blocked: head, checks, protection or scan. With start-skipped: previous-run-open or max-prs. With start-refused: the load error code, such as unresolved-reference."
     },
     "path": {
       "type": "string",
@@ -177,7 +177,7 @@
       "type": "string",
       "minLength": 1,
       "x-fact-class": "derived",
-      "description": "With run-refused: what failed, in words, such as the name of the tool or the model. With merge-blocked: what GitHub reported, when it says."
+      "description": "With run-refused: what failed, in words, such as the name of the image, the variable or the model, never a value. With merge-blocked: what GitHub reported, when it says."
     }
   },
   "allOf": [
@@ -617,8 +617,8 @@
               "attempts-over-limit",
               "workflow-limit",
               "rubric-not-approved",
-              "network-not-permitted",
-              "missing-tool",
+              "image-unresolved",
+              "secret-unavailable",
               "missing-requirement"
             ]
           },

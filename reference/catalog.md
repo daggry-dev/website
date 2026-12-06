@@ -25,12 +25,12 @@ validators:
   devgate:       [project/core, catalog/licence_terms, daggry/no_regression]
 ```
 
-The tenant gives the catalog an alias, here `org`. A workflow of any project that the tenant serves can then list `org/devgate` in `approvals`, or name `org/developer` in `lead`. The named list `org/devgate` expands to `project/core`, `org/licence_terms` and `daggry/no_regression`.
+The tenant config or the project config gives the catalog an alias, here `org`. A workflow of any project that the alias reaches can then list `org/devgate` in `approvals`, or name `org/developer` in `lead`. The named list `org/devgate` expands to `project/core`, `org/licence_terms` and `daggry/no_regression`.
 
 Three rules make a catalog safe to share.
 
-- **A key is a plain name.** A project or a workflow writes it with the alias your tenant gave the catalog: `org/devgate`. See [The origin rule](/reference/names#the-origin-rule).
-- **The tenant pins the content.** A run reads the catalog at one digest, the one the tenant config holds. New content reaches your runs only after a person accepts its digest.
+- **A key is a plain name.** A project or a workflow writes it with the alias that pins the catalog: `org/devgate`. See [The origin rule](/reference/names#the-origin-rule).
+- **A digest pins the content.** A run reads the catalog at one digest, the one the tenant config or the project config holds. New content reaches your runs only after a person accepts the digest.
 - **A catalog knows no project.** It holds no people, no paths of your repository and no credentials.
 
 ## The file
@@ -55,7 +55,7 @@ Inside a catalog file, and inside a workflow file the catalog holds, a reference
 | `catalog/` | An entry of this catalog: `runs: catalog/licence_scan`. |
 | `project/` | A requirement on the project that uses the entry: `project/core`, `project/docs`, `project/dba`. |
 
-A catalog cannot know the alias a tenant gives it, so it cannot name an alias, and it cannot name another catalog. The schema refuses an alias in `catalog.yaml`. For a workflow file that the catalog holds, the loader refuses it (`unknown-origin`). Outside the catalog, the same entry is written with the alias (`org/licence_scan`), and the run lock records it that way.
+A catalog cannot know the alias that pins it, so it cannot name an alias, and it cannot name another catalog. The schema refuses an alias in `catalog.yaml`. For a workflow file that the catalog holds, the loader refuses it (`unknown-origin`). Outside the catalog, the same entry is written with the alias (`org/licence_scan`), and the run lock records it that way.
 
 | Rule | Detail |
 |---|---|
@@ -86,31 +86,37 @@ A catalog cannot know your project, so a `project/` reference inside a catalog e
 | A limit with `else: project/dba` | The person validator `dba` in the project config. |
 | A `project/` reference in any other slot of an entry: a specialist's `writes: [project/app]`, a workflow's `approvals: [project/maintainer]`, `freeze: [project/tests]` or `consumes: [project/review]`, a validator's `of: project/test` | The area, validator or kind of that name in the project. |
 
-The loader derives the list of requirements. It checks the list for each repository where the tenant allows a catalog workflow. A repository that lacks a requirement is treated like a repository that lacks the workflow (`missing-requirement`): no run starts there, nothing refuses the save of the tenant config, and the resolved view shows the trigger as "missing requirement". `daggry inspect` prints the list.
+The loader derives the list of requirements. It checks the list for each repository that can use a catalog workflow. A repository that lacks a requirement is treated like a repository that lacks the workflow (`missing-requirement`): no run starts there, nothing refuses the save of the tenant config, and the resolved view shows the trigger as "missing requirement". `daggry inspect` prints the list.
 
 The `engine` of a specialist or a model validator names an entry of `engines` in the tenant config, and resolves there and nowhere else. A catalog that needs an engine says so in its description, because the tenant chooses the names.
 
-## How a tenant allows a catalog
+## How a catalog is added
 
-A reference to a catalog resolves only when the tenant allows the catalog. The tenant config lists each allowed catalog under an alias, pinned at a digest.
+A reference to a catalog resolves only when a catalog with that alias is pinned at a digest. Two places can pin one. The tenant config pins a catalog for every project. A project config pins a catalog for that project only.
 
 ```yaml
 # the tenant config (excerpt)
 catalogs:
-  org:  { source: example/factory-catalog, digest: "<digest>", network: open }
+  org:  { source: example/factory-catalog, digest: "<digest>" }
   acme: { source: acme/factory-catalog, digest: "<digest>" }
 ```
 
-For the keys, see [catalogs](/reference/tenant-config#catalogs).
+```yaml
+# .daggry/project.yaml (excerpt)
+catalogs:
+  team: { source: example/team-catalog, digest: "<digest>" }
+```
+
+For the keys, see [catalogs](/reference/tenant-config#catalogs) of the tenant config and [catalogs](/reference/project-config#catalogs) of the project config. Both have the same two keys.
 
 | Part | What it does |
 |---|---|
 | The alias, such as `org` | The origin of every entry of the catalog: `org/devgate`. It is always written. |
 | `source` | The workspace that holds the catalog. |
 | `digest` | The content the tenant accepted. A publisher can change a catalog at any time, and your runs use the new content only after a person changes the digest. `daggry tenant apply` checks it: the commit must exist in `source` and its `catalog.yaml` must load, or the apply is refused. |
-| `network` | The permit for the network that the catalog's entries can ask for. It takes the four values of `needs.network`, from least to most: `none` (the default), `engine`, a list of hosts, `open`. The lower of this and the repository permit applies. A run whose entry asks for more is refused at the first job (`run-refused`, `network-not-permitted`). See [Network](/reference/tenant-config#network). |
+| Where it is pinned | Both pin the same way. An alias that is in the tenant config cannot be used again in a project config: the run is refused (`alias-taken`). The tenant's entry wins, so a project cannot replace a catalog that every project uses. A person accepts a change to a project's own entry, because `.daggry/**` is always protected. |
 
-**When a catalog entry counts as evidence.** A validator of an allowed catalog always counts, because it is pinned at a digest and no agent can change it. A catalog entry counts. A catalog list counts only when its `project/` members do. See [When a validator counts as evidence](/reference/validators#when-a-validator-counts-as-evidence).
+**When a catalog entry counts as evidence.** A validator of a catalog that the tenant config pins always counts, because it is pinned at a digest and no agent can change it. A catalog that the project config pins counts as the project's own, so `trust_project: false` stops it from counting. A catalog entry counts. A catalog list counts only when its `project/` members do. See [When a validator counts as evidence](/reference/validators#when-a-validator-counts-as-evidence).
 
 ::: details Files that Daggry refuses
 Daggry refuses these files, among others.
@@ -280,11 +286,6 @@ The catalog file has a published JSON Schema (draft 2020-12): [daggry-catalog-v1
       "minLength": 1,
       "description": "Text of at least one character."
     },
-    "label": {
-      "type": "string",
-      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
-      "description": "A label: letters, digits, ., _ and -, such as node-22."
-    },
     "path": {
       "type": "string",
       "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$))\\S+$",
@@ -369,40 +370,19 @@ The catalog file has a published JSON Schema (draft 2020-12): [daggry-catalog-v1
             "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
           },
           "uniqueItems": true,
-          "description": "The names of the environment variables Daggry can pass to the command. Never their values."
+          "description": "The names of variables of the control plane's environment that Daggry passes to the command, with their values. The file holds names, never values. A name that starts with DAGGRY_, or that an engine or a registry uses for its credential, is refused."
         },
         "needs": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "tools": {
+            "services": {
               "type": "array",
               "items": {
-                "$ref": "#/$defs/label"
+                "$ref": "#/$defs/name"
               },
               "uniqueItems": true,
-              "description": "The tools the command needs, by the labels in the tools of the project that uses the entry."
-            },
-            "network": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "none",
-                    "engine",
-                    "open"
-                  ]
-                },
-                {
-                  "type": "array",
-                  "items": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "minItems": 1,
-                  "uniqueItems": true
-                }
-              ],
-              "description": "The network the command asks for: none, engine (agent steps only: only the hosts of the engine), open, or a list of hosts. The tenant permit must allow it. Absent: none for a command or validator, engine for an agent step."
+              "description": "The services the command needs, by the names in the services of the project that uses the entry. Daggry starts each one before the command and stops it after."
             }
           },
           "description": "What the command needs from its runner."

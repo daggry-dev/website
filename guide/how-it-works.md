@@ -9,7 +9,7 @@ Everything in Daggry leads to one thing: an evidence trail you can verify.
 
 <ModelOverview />
 
-Read the diagram in order. The workflow says how the work is wired. The project config says what the workflow's names mean in one repository: its specialists and validators. The tenant config says who can approve, what starts a run and what is allowed. A run follows one workflow on one workspace. Every step seals records, the records form the evidence trail, and `daggry verify` checks the trail on your own machine.
+Read the diagram in order. The workflow says how the work is wired. The project config says what the workflow's names mean in one repository: its specialists and validators. The tenant config says who can approve, what starts a run, which variables hold your credentials and what the limits are. A run follows one workflow on one workspace. Every step seals records, the records form the evidence trail, and `daggry verify` checks the trail on your own machine.
 
 You write the workflow, the project config and the tenant config, and can share a catalog. Daggry writes the trail. All five formats are published, so your own tools can read them. See [Formats and versioning](/reference/open-formats). For which setting goes in which file, see [Configure Daggry](/guide/configure).
 

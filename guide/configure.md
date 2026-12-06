@@ -15,7 +15,7 @@ Each place answers one question and has one owner. Ask the question, and you kno
 | Project config | What is true of this repository, and what do its names mean? | The project owner |
 | Catalog | What do several projects share and pin? | A publisher: your organisation or a third party |
 | What Daggry ships | What has behaviour that needs code? | A release of Daggry |
-| Tenant config | Who can approve, what starts a run, what is allowed and what are the limits? | The tenant admin |
+| Tenant config | Who can approve, what starts a run, where must a person approve and what are the limits? | The tenant admin |
 
 <WhereThingsLive />
 
@@ -53,7 +53,7 @@ validators:
 
 **What Daggry ships** is everything that needs code: the agent step and the command step, the effects that open and merge a pull request, the record kinds, and validators such as `daggry/coverage`, `daggry/rubric`, `daggry/limit` and `daggry/human`. It changes with a release, and it holds nothing of yours.
 
-**The tenant config** holds what your organisation decides: the groups that can approve, what starts a run, which workflows and catalogs a repository can use, where a person must always approve, the limits and the secrets. It never holds a path of a project. It lives in the control plane, outside every run.
+**The tenant config** holds what your organisation decides: the groups that can approve, what starts a run, which workflows a repository can run, where a person must always approve, the limits, and the names of the variables that hold your engine and registry credentials. It holds no secret value. A secret is an environment variable of the control plane. It never holds a path of a project. It lives in the control plane, outside every run.
 
 ```yaml
 # the tenant config (excerpt)
@@ -66,8 +66,8 @@ For everything each place holds and never holds, see [The five places](/referenc
 
 ## Three rules
 
-- **The origin says where a name is defined.** `daggry/agent` ships with Daggry, `project/developer` is defined in your project, and `org/devgate` comes from a catalog your tenant allows. See [References](/reference/names).
-- **A lower place can only narrow.** The order is what Daggry ships, the tenant config, a catalog, the project config, the workflow file. Only a person widens a rule. See [The five places](/reference/names#the-five-places).
+- **The origin says where a name is defined.** `daggry/agent` ships with Daggry, `project/developer` is defined in your project, and `org/devgate` comes from a catalog that is pinned for your project. See [References](/reference/names).
+- **A lower place can lower a limit, never raise it.** A project names its own image, services and catalogs, with no leave from the tenant. Only a person widens a rule. See [The five places](/reference/names#the-five-places).
 - **Agents work, validators decide, only a person approves.** Nothing an agent writes is evidence. See [Validators](/reference/validators#one-concept).
 
 ## What a run pins

@@ -53,7 +53,32 @@
       "type": "string",
       "minLength": 1,
       "x-fact-class": "derived",
-      "description": "The digest of the job image."
+      "description": "The digest of the runner image. Daggry resolves the project's image, a tag or a digest, when the run starts and pins the digest."
+    },
+    "services": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "service",
+          "image_digest"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "service": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The name of the service in the project config."
+          },
+          "image_digest": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The digest of the service image, resolved when the run started."
+          }
+        }
+      },
+      "x-fact-class": "derived",
+      "description": "The services the run can use, each with the digest of its image. Absent when the project declares no service."
     },
     "order": {
       "type": "array",
@@ -351,7 +376,7 @@
       "type": "string",
       "pattern": "^[0-9a-f]{64}$",
       "x-fact-class": "derived",
-      "description": "The digest of the stored resolved tenant view the run was started under: engines, fallback, reader, network permits, require_approval, limits, channels, images, rubrics, catalog pins, groups and start. Not triggers or exclude. A later tenant apply changes nothing for the run."
+      "description": "The digest of the stored resolved tenant view the run was started under: engines, fallback, reader, require_approval, limits, channels, registries, rubrics, catalog pins, groups and start. Not triggers or exclude. A later tenant apply changes nothing for the run."
     },
     "urgent": {
       "type": "boolean",

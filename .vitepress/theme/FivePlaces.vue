@@ -14,7 +14,7 @@ const places = [
 const label =
   'The five places that feed a run, from the top down. ' +
   places.map((p) => `${p.t}: owned by ${p.who.charAt(0).toLowerCase()}${p.who.slice(1)}. ${p.where}.`).join(' ') +
-  ' A lower place can only narrow what a higher place allows. Only a person widens a rule, and the act is sealed. An agent can change none of the five.'
+  ' A lower place can lower a limit and never raise it. Only a person widens a rule, and the act is sealed. An agent can change none of the five.'
 </script>
 
 <template>
@@ -33,7 +33,7 @@ const label =
           <span class="dg-who">feeds</span>
           <b>A run</b>
           <span>A run uses all five places.</span>
-          <span class="rule">A lower place can only narrow what a higher place allows.</span>
+          <span class="rule">A lower place can lower a limit, never raise it.</span>
           <span class="dg-chip"><DgIcon name="lock" />no agent can change them</span>
         </div>
       </div>
@@ -42,8 +42,8 @@ const label =
       From the top down, a release of Daggry owns what Daggry ships. The tenant admin owns the
       tenant config, one YAML document in the control plane. A publisher owns a catalog, a workspace at a pinned
       digest. The project owner owns the project config, <code>.daggry/project.yaml</code> in the repository. The
-      workflow's author owns the workflow file. A run uses all five. A lower place can only narrow what a higher
-      place allows, only a person widens a rule, and an agent can change none of them.
+      workflow's author owns the workflow file. A run uses all five. A lower place can lower a limit and never
+      raise it, only a person widens a rule, and an agent can change none of them.
     </figcaption>
   </figure>
 </template>

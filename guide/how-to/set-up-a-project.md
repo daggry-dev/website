@@ -13,21 +13,40 @@ The files on this page are illustrative. `engine: coder` names an entry of `engi
 Start with the smallest file that is useful. It defines one command and one validator that runs it.
 
 1. Write the script `scripts/test.sh`. It exits with 0 when the work is good.
-2. Create `.daggry/project.yaml`. `commands.run_tests` names the script, and `validators.test` makes it a validator.
+2. Create `.daggry/project.yaml`. `commands.test` names the script, and `validators.tests_pass` makes it a validator. A command and a validator cannot share a name, so name the validator for what it decides. Define how to build, test and lint the project in `commands`, with the names `build`, `test` and `lint`. Daggry and your agents find them there, and a workflow holds only the reference, such as `project/test`.
 
    ```yaml
    format: daggry/project@1
    commands:
-     run_tests: { run: [sh, scripts/test.sh] }
+     test: { run: [sh, scripts/test.sh] }
    validators:
-     test: { uses: daggry/command, runs: project/run_tests }
+     tests_pass: { uses: daggry/command, runs: project/test }
    ```
 
 3. Commit both files. The next run uses them.
 
-From the next run, a step that lists `project/test` in its `approvals` runs the validator on a clean copy of the work. Daggry seals what a command validator reports as a measurement, and the validator passes when the outcome is `pass`. To report more than pass or fail, or to group validators in a list such as `core`, see [Add a validator](/guide/how-to/add-a-validator).
+From the next run, a step that lists `project/tests_pass` in its `approvals` runs the validator on a clean copy of the work. Daggry seals what a command validator reports as a measurement, and the validator passes when the outcome is `pass`. To report more than pass or fail, or to group validators in a list such as `core`, see [Add a validator](/guide/how-to/add-a-validator).
 
-If a fresh copy needs tools or an install step, add `tools: [node-22]` and `setup: [project/install]`, where `install` is a command in `commands`. A command that needs the network names the hosts: `needs: { network: [registry.npmjs.org] }`. The repository's [permit](/reference/tenant-config#network) must allow them. Validators run later with no network, on the copy that `setup` left.
+If your commands need tools, name an image that holds them: `image: docker.io/library/node:22`. If a fresh copy needs an install step, add `setup: [project/install]`, where `install` is a command in `commands`. Validators run later on the copy that `setup` left, so `setup` installs what a test needs. See [Build an image for your stack](/guide/how-to/prepare-images).
+
+If the install needs a private package token, name the variable in `env`: `install: { run: [npm, ci], env: [NPM_TOKEN] }`. Name a secret on `setup` and on validator commands, not on a command that an agent can run. See [Secrets](/reference/project-config#secrets).
+
+### Add a service
+
+If a command needs a database, a cache or a queue, declare it under `services`, and name it in the command's `needs.services`. A workflow says nothing about services.
+
+```yaml
+# .daggry/project.yaml (excerpt)
+services:
+  db:
+    image: docker.io/library/postgres:16
+    ready: [pg_isready, -U, test]
+    env: { POSTGRES_USER: test, POSTGRES_PASSWORD: test, POSTGRES_DB: app }
+commands:
+  test: { run: [sh, scripts/test.sh], needs: { services: [db] } }
+```
+
+`image` names the image of the service, in the same form as the project's own image. You need no approval from the tenant admin. Daggry starts the service beside the command, waits until `ready` exits with 0, and stops it after the command. The service is empty for every run, so the script of the command creates the schema it needs. The script reaches the service on `localhost` and the port of the image, here `postgresql://test:test@localhost:5432/app`. The `env` values are plain text in the repository: use a throwaway password, never a secret. For every key, see [`services`](/reference/project-config#services).
 
 <FileTree kind="project" />
 
@@ -73,7 +92,6 @@ Ask in the thread when the plan leaves a choice open.
 | `tools` | The tools it can use. |
 | `writes` | The areas it can write. Define areas in [Name what a workflow can use](#name-what-a-workflow-can-use). |
 | `timeout`, `max_spend` | The most time, in seconds, and the most spend one try gets. |
-| `needs.network` | `none`, `engine`, a list of hosts or `open`, from least to most. Absent: `engine`. The repository's [permit](/reference/tenant-config#network) must allow it, except `engine`, which an agent step always has. |
 
 Instructions say who the specialist is and how it always works. What to do comes from the objective of each run, so one team serves many kinds of work.
 

@@ -243,17 +243,17 @@ Daggry seals a `usage` observation for each try of a step and for each call of a
 A run needs every check below before work starts. List each cause once: a check before acceptance leaves no run, and a check at the first job ends the run.
 
 - **At the trigger or the request.** Daggry reads the default branch and loads the workflow. A cause here accepts no run. A trigger seals `start-refused` only for a load error and posts one line where a thread exists; rows marked "seals nothing" do neither. `daggry run` is refused with the reason.
-- **At the first job.** Daggry reads the baseline, resolves everything again and checks what only the workspace and the image know. A cause here ends the run `failed` with `run-refused`, with the `reason` and a `detail`. No attempt is spent and no engine money.
+- **At the first job.** Daggry reads the baseline, resolves everything again and checks what only the workspace and the registry know. A cause here ends the run `failed` with `run-refused`, with the `reason` and a `detail`. No attempt is spent and no engine money.
 
 | Cause | Checked at | Reason |
 |---|---|---|
 | The file is not YAML, uses a construct outside the [YAML subset](#yaml-subset), or the schema refuses it | The trigger, and the first job | `invalid-document` |
-| A name that nothing defines, such as an area, a group, an engine or an image, and every other [load error](#load-errors) | The trigger, and the first job | The load error code |
+| A name that nothing defines, such as an area, a group or an engine, and every other [load error](#load-errors) | The trigger, and the first job | The load error code |
 | A catalog entry requires something the project lacks | `daggry run`, and the first job. A trigger skips the repository and seals nothing | `missing-requirement` |
 | The repository has no such workflow | The trigger. The trigger ignores it, and `daggry run` is refused | None. Seals nothing |
 | The person who starts the run cannot: no write access, or not in `start` | The trigger or the request | None. A label gets one comment, a pull request none, and `daggry run` is refused |
-| A tool that a command or a specialist needs is not in the image | The first job | `missing-tool` |
-| A need for the network above the [permit](/reference/tenant-config#network) | The first job | `network-not-permitted` |
+| A command whose `env` names a variable that is not set in the control plane, or a reserved one | The first job | `secret-unavailable` |
+| An image that cannot be resolved to a digest: the tag does not exist, the registry does not answer or refuses the credential | The first job | `image-unresolved` |
 | A `daggry/rubric` whose rubric digest is not in the tenant's `rubrics` | The first job | `rubric-not-approved` |
 
 ## Load errors
@@ -264,13 +264,14 @@ The loader refuses a file it cannot fully understand, before anything runs. Each
 |---|---|
 | `invalid-document`, a YAML or schema error | The text is not YAML, uses a construct outside the [YAML subset](#yaml-subset); has an unknown key; lacks a required key; or holds a value that is not a list where a list is needed. |
 | `unresolved-reference` | A known origin does not define the name. See [The origin rule](/reference/names#the-origin-rule). |
-| `unknown-origin` | The origin is not `daggry`, `project` or an alias of a catalog of the tenant. `catalog/` outside a catalog file is one. |
+| `unknown-origin` | The origin is not `daggry`, `project` or an alias of a catalog, or, in an image reference, not a registry host or an alias of a registry. `catalog/` outside a catalog file is one. |
+| `secret-unavailable` | A name in `env` of a command that is not set in the control plane, or that is reserved. The `detail` names the variable, never a value. |
+| `alias-taken` | A catalog alias in the project config that the tenant config already holds. Choose another alias. |
 | `wrong-sort` | A name is not the sort its place needs, such as a validator in `lead`, `of` that names a rubric, a person, a limit or a list, a list name in a slot for one entry, an effect in `approvals`, or an `else` that is not a person validator. |
 | `missing-requirement` | A `project/` reference in a catalog entry that the project lacks. The workflow is treated as missing for that repository: no run starts there. See [What a catalog requires of a project](/reference/catalog#what-a-catalog-requires-of-a-project). |
 | `unknown-login` | A login in a group of the tenant config that GitHub does not know, when the document is saved. |
 | `unknown-repository` | A repository in `exclude` or `projects` that the installation lacks, when the document is saved. |
-| `network-not-permitted` | A command, validator or workflow whose need for the network is above the [permit](/reference/tenant-config#network), when the first job starts. See [Start checks](#start-checks). |
-| A group, image or engine that the tenant config lacks | The document or the run is refused, depending on the name. See [Names that resolve in the tenant config](/reference/tenant-config#names-that-resolve-in-the-tenant-config-and-when). |
+| A group or engine that the tenant config lacks | The document or the run is refused, depending on the name. See [Names that resolve in the tenant config](/reference/tenant-config#names-that-resolve-in-the-tenant-config-and-when). |
 | `always-readable-kind` | `daggry/input`, a decision kind, `daggry/observation` or `daggry/run_lock` in `inputs`, `outputs`, `consumes` or `produces`. |
 | `never-produced` | A consumed kind, other than `daggry/work_item`, that neither `inputs` nor a step supplies, or a kind in `outputs` that no step makes. |
 | `two-creators`, `parallel-amend`, `cycle`, `ambiguous-order` | See [Order](#order). |
@@ -293,7 +294,7 @@ The loader refuses a file it cannot fully understand, before anything runs. Each
 
 One case is not an error. Where the tenant forces an approval and the step lists no person validator that decides on the kind, the loader adds `daggry/human` to the step's `approvals` and prints it. See [Forced approvals](/reference/approvals#forced-approvals).
 
-Some checks depend on the workspace and the image, so Daggry makes them when the first job starts, and a failure ends the run with `run-refused`: see [Start checks](#start-checks). Everything the run resolved is pinned in the run lock. For when each file is checked, see [When each check runs](/reference/names#when-each-check-runs).
+Some checks depend on the workspace and the registry, so Daggry makes them when the first job starts, and a failure ends the run with `run-refused`: see [Start checks](#start-checks). Everything the run resolved is pinned in the run lock. For when each file is checked, see [When each check runs](/reference/names#when-each-check-runs).
 
 ::: details Examples the loader refuses
 | Input | Refusal |

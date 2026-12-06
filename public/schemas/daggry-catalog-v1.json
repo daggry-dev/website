@@ -137,11 +137,6 @@
       "minLength": 1,
       "description": "Text of at least one character."
     },
-    "label": {
-      "type": "string",
-      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
-      "description": "A label: letters, digits, ., _ and -, such as node-22."
-    },
     "path": {
       "type": "string",
       "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$))\\S+$",
@@ -226,40 +221,19 @@
             "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
           },
           "uniqueItems": true,
-          "description": "The names of the environment variables Daggry can pass to the command. Never their values."
+          "description": "The names of variables of the control plane's environment that Daggry passes to the command, with their values. The file holds names, never values. A name that starts with DAGGRY_, or that an engine or a registry uses for its credential, is refused."
         },
         "needs": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "tools": {
+            "services": {
               "type": "array",
               "items": {
-                "$ref": "#/$defs/label"
+                "$ref": "#/$defs/name"
               },
               "uniqueItems": true,
-              "description": "The tools the command needs, by the labels in the tools of the project that uses the entry."
-            },
-            "network": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "none",
-                    "engine",
-                    "open"
-                  ]
-                },
-                {
-                  "type": "array",
-                  "items": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "minItems": 1,
-                  "uniqueItems": true
-                }
-              ],
-              "description": "The network the command asks for: none, engine (agent steps only: only the hosts of the engine), open, or a list of hosts. The tenant permit must allow it. Absent: none for a command or validator, engine for an agent step."
+              "description": "The services the command needs, by the names in the services of the project that uses the entry. Daggry starts each one before the command and stops it after."
             }
           },
           "description": "What the command needs from its runner."

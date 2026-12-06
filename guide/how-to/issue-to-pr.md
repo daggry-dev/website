@@ -126,7 +126,7 @@ The steps run in this order: `pm`, `architect`, `test_writer`, `dev`, `open`, `c
 :::
 
 ::: warning Limits
-The text of an issue, a review comment or an edit is untrusted input. Every specialist reads it as part of the trail, and it can mislead an agent. Whether a step can reach the network is decided by its `needs.network` and by the [permit](/reference/tenant-config#network) of the tenant. What protects you is that only a member of the group that is asked can approve, only your validators decide what passes, and no agent can change them. Daggry seals what people write and cannot erase it later, so keep personal data out of issues, pull requests and comments. See [Why you can trust a run](/guide/concepts/trust).
+The text of an issue, a review comment or an edit is untrusted input. Every specialist reads it as part of the trail, and it can mislead an agent. Egress from a runner is open, so an injected agent can send what it reads to any host. What protects you is that only a member of the group that is asked can approve, only your validators decide what passes, and no agent can change them. Daggry seals what people write and cannot erase it later, so keep personal data out of issues, pull requests and comments. See [Why you can trust a run](/guide/concepts/trust).
 :::
 
 Next, [run work on a schedule or without a person](/guide/how-to/autonomy) to start other work with other triggers, or to let small changes merge without you.

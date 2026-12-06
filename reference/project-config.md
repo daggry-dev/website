@@ -25,10 +25,12 @@ Only `format` is required. The other keys are optional.
 | Key | What it holds |
 |---|---|
 | `format` | Always `daggry/project@1`. |
-| [`tools`](#tools-and-setup) | The tools a fresh copy of the workspace needs. |
-| [`setup`](#tools-and-setup) | The commands that prepare a fresh copy. |
+| [`image`](#image-and-setup) | The image that every command and setup step runs in. |
+| [`setup`](#image-and-setup) | The commands that prepare a fresh copy. |
+| [`catalogs`](#catalogs) | Catalogs that only this project uses. |
 | [`areas`](#areas) | Named groups of paths. |
-| [`commands`](#commands) | The programs a command step or a command validator runs. |
+| [`commands`](#commands) | The programs a command step or a command validator runs. Build, test and lint live here. |
+| [`services`](#services) | The external services, such as a database, that commands need. |
 | [`validators`](#validators) | What decides whether work passes: code, a model or a person, and named lists of them. |
 | [`canonical`](#canonical) | The command validator that the shipped validators read. |
 | [`kinds`](#kinds) | Kinds of your own, such as `review`. |
@@ -40,23 +42,43 @@ Every key of a section is a name: a lowercase letter, then lowercase letters, di
 
 The file never says which workflow runs, who is in a group, what starts a run or where a person must always approve, and it holds no credential. The tenant decides those. See [Tenant config](/reference/tenant-config). Every object is closed: a key this page does not define is refused. The file uses the strict [YAML subset](/reference/workflow-rules#yaml-subset).
 
-## Tools and setup {#tools-and-setup}
+## Image and setup {#image-and-setup}
 
-Say what a fresh copy of the workspace needs before a validator can run.
+Say which image your commands run in, and what prepares a fresh copy of the workspace before a validator runs.
 
 ```yaml
-tools: [node-22]
+image: docker.io/library/node:22
 setup: [project/install]
 ```
 
 | Key | Type | Meaning |
 |---|---|---|
-| `tools` | array of labels | The tools a copy needs, such as `node-22` or `pandoc-3`. |
+| `image` | image reference | The runner image for every command and setup step of the project. The image alone holds the tools: the project config lists none. Absent: the installation's runner image. See [Image references](#image-references). |
 | `setup` | array of command references | Commands that prepare a fresh copy, in order. Daggry runs them before the first validator. Each names a command: `project/<name>` for an entry of [`commands`](#commands), or an entry of a catalog. |
 
-A label is a short name of ASCII letters, digits, `.`, `_` and `-`, such as `python-3.12`, `uv`, `node-22`, `pnpm-9`, `jdk-21` or `gradle-8`. An image declares the labels it holds, and a label that no image holds refuses the run. See [Prepare images](/guide/how-to/prepare-images).
+A setup command is a command like any other. It reaches the network like every command, so an install can download packages.
 
-A setup command is a command like any other, so it can name the hosts of a package mirror in `needs.network` for an install that downloads packages. See [The form of a command](#the-form-of-a-command).
+### Image references {#image-references}
+
+An image reference is `<origin>/<name>`, as every reference is. The origin is the registry. Write it as a registry host, such as `ghcr.io/acme/db`, or as the alias of a private registry in your tenant config, such as `acme/db`. A tag or a `sha256` digest can follow the name: `docker.io/library/postgres:16`. Always write the registry. A Docker Hub image is `docker.io/library/postgres:16`, never `postgres:16`. See [Image references](/reference/names#image-references) for the rule.
+
+Daggry resolves a tag to a digest when the run starts and pins the digest in the run lock. A tag that moves later changes nothing for a run that has started. Pin a `sha256` digest in the reference to fix the image yourself. An image on a registry host is pulled without a credential. An image on a private registry needs an entry in [`registries`](/reference/tenant-config#registries).
+
+## `catalogs`
+
+Add a catalog that only this project uses, with no change to the tenant config. A catalog holds what several projects share. See [Catalog](/reference/catalog).
+
+```yaml
+catalogs:
+  team: { source: example/team-catalog, digest: "<digest>" }
+```
+
+| Key | Required | Meaning |
+|---|---|---|
+| `source` | yes | The workspace that holds the catalog. |
+| `digest` | yes | The commit id that the catalog is pinned at. Runs read the catalog at this commit and at no other. |
+
+The key is the alias, and the alias is the origin of the entries: `team/devgate`. The alias follows the rules of a [tenant alias](/reference/tenant-config#catalogs): a name that is not `daggry`, `project` or `catalog`. The catalogs of the tenant config apply to every project, and these apply to this project only. An alias that the tenant config already holds refuses the run (`alias-taken`): choose another alias. A new digest is a change to a file in `.daggry/`, so a person accepts it. See [Protected paths](/reference/protected-paths#protected-paths).
 
 ## `areas`
 
@@ -122,19 +144,18 @@ Write the work that makes every test pass. Follow the conventions in CONTRIBUTIN
 Ask in the thread when the plan leaves a choice open.
 ```
 
-`timeout`, `max_spend` and `needs.network` bound every step the specialist leads, in every workflow.
+`timeout` and `max_spend` bound every step the specialist leads, in every workflow.
 
 | Setting | Required | Meaning |
 |---|---|---|
 | `description` | yes | One or two sentences that say what the specialist is for. |
 | `engine` | yes | The name of an entry of `engines` in the [Tenant config](/reference/tenant-config#engines). |
 | `skills` | no | The skills the specialist can use, each a folder under `skills/` with a `SKILL.md`. |
-| `tools` | no | The tools the specialist can use. It narrows what the specialist does. The limit that code enforces is `writes`. The values are those the engine module defines. `read`, `search`, `edit` and `run` are the common ones, and `run` runs commands under the step's `needs.network`. |
+| `tools` | no | The tools the specialist can use. It narrows what the specialist does. The limit that code enforces is `writes`. The values are those the engine module defines. `read`, `search`, `edit` and `run` are the common ones, and `run` runs commands. |
 | `delegates` | no | Other specialists this one can hand part of its step to. |
 | `writes` | no | Area references. What the specialist can write, in a step that produces `daggry/change`. In any other step the workspace is read-only. |
 | `timeout` | no | The longest one try of a step can run, in seconds. At most the tenant's `limits.timeout`. |
 | `max_spend` | no | The most one try of a step can spend, as a whole number in the tenant's `limits.unit`. At most the tenant's `limits.max_spend`. |
-| `needs.network` | no | `none`, `engine`, a list of hosts or `open`, from least to most. A specialist that names hosts reaches the engine and those hosts. The repository's [permit](/reference/tenant-config#network) must allow the value, except that `engine` is always allowed. Absent: `engine`. |
 
 A specialist follows these rules.
 
@@ -148,6 +169,8 @@ A specialist follows these rules.
 
 A command is a program, defined once. A command step names it in `runs`, and so does a command validator. `commands` is a map from a command name to its definition. Write the reference `project/<name>`.
 
+How to build, test and lint the project is defined here and nowhere else. A workflow holds only the reference, such as `runs: project/build`. Use the names `build`, `test` and `lint` for these commands, and add others, such as `export_data`, as the project needs them. A command and a validator cannot share a name, so name a validator for what it decides, such as `tests_pass`. Daggry and the agents of your team find the commands of the project in this section, so a command that is not here is not part of how the project is built or checked.
+
 ```yaml
 commands:
   export_data: { run: [sh, scripts/export.sh], writes: [project/exports], timeout: 600 }
@@ -160,9 +183,8 @@ Only `run` is required.
 | `run` | command | What runs: the program and its arguments. The files it names are protected paths. |
 | `writes` | array of area references | What the command can write, in a step that produces `daggry/change`. Ignored when a validator runs the command. |
 | `timeout` | integer | The longest the command can run, in seconds. At most the tenant's `limits.timeout`. A command that runs longer is stopped: in a step, the step fails; in a validator, the measurement is `fail`. |
-| `env` | array of names | The environment variables Daggry can pass to the command. The file holds names, never values. |
-| `needs.tools` | array of labels | The tools the command needs, by the labels of [`tools`](#tools-and-setup). |
-| `needs.network` | `none`, `engine`, an array of hosts or `open` | From least to most: `none` (no network), `engine` (only the hosts of the engine, for an agent step), a list of hosts, `open` (any host). The repository's [permit](/reference/tenant-config#network) must allow the value: a permit allows a need that is not above it, and a list of hosts that is a subset of its own list. Absent: `none`. A run that needs more than the permit is refused at the first job: it ends `failed` with `run-refused` and the reason `network-not-permitted`. |
+| `env` | array of names | The secrets that the command receives, as names of variables in the control plane's environment. The file holds names, never values. See [Secrets](#secrets). |
+| `needs.services` | array of service names | The services the command needs, by the names of [`services`](#services). Daggry starts them before the command. A command of a catalog can name a service, and the project that uses it must declare it. |
 
 `runs` is a reference, and `run` is the program. A command that exits with a code other than 0 fails its step. See [A command step](/reference/workflow-schema#a-command-step). A validator that needs another timeout names another command.
 
@@ -178,11 +200,58 @@ Daggry sets three variables for a command. They hold paths, never secrets.
 
 Other variables reach a command only when `env` names them.
 
+### Secrets {#secrets}
+
+A command gets the variables its `env` names, with the values of the control plane. Nothing else. Use it for a private package token that `setup` or a test needs.
+
+```yaml
+commands:
+  install: { run: [npm, ci], env: [NPM_TOKEN] }
+```
+
+`NPM_TOKEN` is a variable of the control plane, set at install time. See [Secrets](/reference/helm-chart#secrets). A name that is not set, or that starts with `DAGGRY_` or is an engine or registry `credential`, refuses the run at the first job (`secret-unavailable`). Three things follow.
+
+- **An agent can read a secret of a command that it runs.** With open egress it can send the secret to any host. Name a secret on `setup` and on validator commands, and avoid it on a command that an agent step's specialist can run.
+- **Daggry does not scrub output.** A command must not print a secret, and a secret in a report is sealed with it.
+- **Every project of the tenant can name any variable.** No setting limits a project to some of them.
+
 ### The form of a command
 
 A command line has one form: the `run` of a command. It is a list of strings. The first is the program, and the rest are its arguments.
 
 No shell reads the list, so no quoting, pipe or variable applies. A command that needs a shell names it: `[sh, -c, "make test > out.txt"]`. The working directory is the workspace root.
+
+## `services` {#services}
+
+Declare the external services that your commands need, such as a database, a cache or a queue. A workflow never mentions a service: you declare it here, and a command asks for it in `needs.services`.
+
+```yaml
+services:
+  db:
+    image: docker.io/library/postgres:16
+    ready: [pg_isready, -U, test]
+    env: { POSTGRES_USER: test, POSTGRES_PASSWORD: test, POSTGRES_DB: app }
+commands:
+  test: { run: [sh, scripts/test.sh], needs: { services: [db] } }
+```
+
+`image` names the image of the service. See [Set up a project](/guide/how-to/set-up-a-project#add-a-service) for the whole example.
+
+| Key | Type | Required | Meaning |
+|---|---|---|---|
+| `image` | image reference | yes | The image of the service, such as `docker.io/library/postgres:16` or `acme/db` for a private registry. See [Image references](#image-references). |
+| `ready` | command | yes | The program that tells Daggry the service is ready, as an argv array. It runs in the service container, and the service is ready when it exits with 0. |
+| `ready_timeout` | integer | no | The longest Daggry waits for the service to be ready, in seconds, from 1 to 600. Absent: 60. |
+| `env` | map | no | The environment variables of the service container, as plain values that the repository declares, such as a throwaway test password. Never put a secret here: the file is public to everyone who can read the repository. |
+
+How a service runs:
+
+- **Beside the command.** Each service runs as a container in the same pod as the command, and the command reaches it on `localhost`, at the port the image listens on, such as 5432 for Postgres. Daggry sets no variable for it: the script of the command holds the address, for example `postgresql://test:test@localhost:5432/app`. Services share `localhost`, so each one needs a port of its own.
+- **Started and stopped by Daggry.** Daggry starts the services before the command, waits until each `ready` command exits with 0, runs the command and then stops the services. The wait does not count against the `timeout` of the command.
+- **Empty for every run.** Each run of a command gets new services, and no data survives from one run to the next. This holds for a command step, for a command validator (and for each rerun) and for a command that an agent runs in a step.
+- **`error` when a service is not ready.** If a service does not become ready within `ready_timeout`, the command does not start, and its outcome is `error`, not `fail`: Daggry could not run it. It is handled like a setup that fails. See [Reruns and flaky tests](/reference/validators#reruns-and-flaky-tests).
+
+A service has no volumes, no networks of its own and no dependency on another service. A service name is a name like any other in the project config. See [Unique names](/reference/names#unique-names).
 
 ## `validators`
 
@@ -266,7 +335,7 @@ The outcome is the command's decision. Findings and metrics explain it and do no
 
 ### Who runs a validator
 
-A command validator is declared once and can run in two ways. Only the first produces evidence. The clean copy is the workspace after `setup`, with no network, so everything a validator needs must be installed by `setup`.
+A command validator is declared once and can run in two ways. Only the first produces evidence. The clean copy is the workspace after `setup`. Install what a validator needs in `setup`.
 
 | Use | Where it runs | Evidence |
 |---|---|---|
@@ -327,7 +396,7 @@ Daggry protects the script a command names and not the files the script reads. P
 
 A config that lives inside a writable manifest, such as the `scripts` or `jest` key of `package.json`, or the `[tool.pytest.ini_options]` table of `pyproject.toml`, is not protected. Move it to a file of its own, and protect that file. A `conftest.py` can sit in any folder, so protect all of them with `**/conftest.py`. The limit: no run can then add one, so keep shared test fixtures in an ordinary module under `tests/`.
 
-A dependency is added in one of two ways: a specialist whose `needs.network` names the registry host changes the manifest and the lock file, or a person opens a pull request first. `setup` always installs from the lock file and stays frozen. See [Protected paths](/reference/protected-paths#enforcement).
+A dependency is added in one of two ways: a specialist changes the manifest and the lock file, or a person opens a pull request first. `setup` always installs from the lock file and stays frozen. See [Protected paths](/reference/protected-paths#enforcement).
 
 ## Workspaces and work items
 
@@ -355,7 +424,7 @@ Other sorts of work use the same names. A handbook or a dataset in a git reposit
 | Checked | The shape when Daggry reads the file, and every reference when a run starts. See [When each check runs](/reference/names#when-each-check-runs). |
 | Changed by | A person, through an ordinary pull request, outside every run. The next run reads it from the default branch. |
 
-A lower place can only narrow. See [Who can narrow what](/reference/tenant-config#who-can-narrow-what).
+A lower place can lower a limit and never raise it. See [What a lower place can narrow](/reference/tenant-config#what-a-lower-place-can-narrow).
 
 ## Examples
 
@@ -365,7 +434,7 @@ This is the project config of `example/shop-web`, the example project of the gui
 
 ```yaml
 format: daggry/project@1
-tools: [node-22]
+image: docker.io/library/node:22
 setup: [project/install]
 areas:
   app:        { paths: ["src/**"] }
@@ -374,7 +443,7 @@ areas:
   exports:    { paths: ["exports/**"] }
   migrations: { paths: ["db/migrations/**"] }
 commands:
-  install:           { run: [npm, ci], needs: { network: [registry.npmjs.org] } }
+  install:           { run: [npm, ci], env: [NPM_TOKEN] }
   run_tests:         { run: [sh, scripts/test.sh], timeout: 600 }
   scan_links:        { run: [sh, scripts/links.sh] }
   export_data:       { run: [sh, scripts/export.sh], writes: [project/exports], timeout: 600 }
@@ -413,7 +482,7 @@ This workspace holds documents. Its canonical validator reviews every page and w
 ```yaml
 format: daggry/project@1
 
-tools: [pandoc-3]
+image: docker.io/pandoc/core:3.5
 
 areas:
   handbook:
@@ -459,12 +528,12 @@ protect: [project/style]
 
 ### Software project: Python
 
-`pytest` writes a JUnit report. The area `config` holds the files that decide what a pass means, and `protect` lists it. `pyproject.toml` and the lock file are in the area `manifests`, which stays writable because a feature adds dependencies there. The validator `test` reruns the command up to twice after a fail, and a finding that passes on a rerun is marked `flaky`. `setup` is the only command with network, and only to the mirror host. Validators run on the workspace after `setup`, without network.
+`pytest` writes a JUnit report. The area `config` holds the files that decide what a pass means, and `protect` lists it. `pyproject.toml` and the lock file are in the area `manifests`, which stays writable because a feature adds dependencies there. The validator `test` reruns the command up to twice after a fail, and a finding that passes on a rerun is marked `flaky`. `setup` installs from the lock file.
 
 ```yaml
 format: daggry/project@1
 
-tools: [python-3.12, uv]
+image: ghcr.io/astral-sh/uv:python3.12-bookworm
 
 setup: [project/sync]
 
@@ -475,7 +544,7 @@ areas:
   manifests: { paths: ["pyproject.toml", "uv.lock"] }
 
 commands:
-  sync:       { run: [uv, sync, --frozen], needs: { network: [pypi.mirror.example.com] } }
+  sync:       { run: [uv, sync, --frozen] }
   run_pytest: { run: [sh, scripts/test.sh], timeout: 900 }
 
 validators:
@@ -493,7 +562,7 @@ canonical: project/test
 protect: [project/config]
 ```
 
-`scripts/test.sh` runs `uv run --frozen --no-sync pytest --junitxml=reports/junit.xml`. The script is protected as the file of a command. See [What to protect](#what-to-protect). The list `core` ends with `daggry/no_regression`, which reads the measurement of `project/test` before it. To add a code-coverage floor, define a second command that writes a Cobertura report, a validator with `report: cobertura`, and a limit on `metrics.line_coverage`: one command gives one report.
+`scripts/test.sh` runs `uv run --frozen --no-sync pytest --junitxml=reports/junit.xml`. The script is protected as the file of a command. See [What to protect](#what-to-protect). A workflow lists the shipped validator `daggry/no_regression` after `project/core`, so that it reads the measurement of `project/test` before it. To add a code-coverage floor, define a second command that writes a Cobertura report, a validator with `report: cobertura`, and a limit on `metrics.line_coverage`: one command gives one report.
 
 ### Software project: Rust
 
@@ -502,7 +571,7 @@ The `ci` profile of `cargo nextest` writes a JUnit report, and the `junit` forma
 ```yaml
 format: daggry/project@1
 
-tools: [rust-1.90]
+image: docker.io/library/rust:1.90
 
 areas:
   crates:
@@ -593,7 +662,7 @@ Daggry refuses these files, among others.
 | `setup: [[npm, ci]]`, an inline command | Schema. `setup` lists command references: `[project/install]`. |
 | `in: [docs]` on a limit | Schema. An area has an origin and is the project's: `project/docs`. |
 
-The schema checks shape only. The loader refuses the rows that name an error code or a reference that matches nothing: a `canonical` that names a validator `validators` lacks, a name used twice, a list that contains itself, an `else` that is not a person validator and an area that `protect` names and `areas` does not define. It refuses a command whose `needs.network` is above the repository's [permit](/reference/tenant-config#network), when the first job starts (`run-refused` with `network-not-permitted`). For when each check runs, see [When each check runs](/reference/names#when-each-check-runs).
+The schema checks shape only. The loader refuses the rows that name an error code or a reference that matches nothing: a `canonical` that names a validator `validators` lacks, a name used twice, a list that contains itself, an `else` that is not a person validator and an area that `protect` names and `areas` does not define. It refuses a project `catalogs` alias that the tenant config already holds (`alias-taken`), and an image whose registry alias is not in the tenant config (`unknown-origin`). For when each check runs, see [When each check runs](/reference/names#when-each-check-runs).
 :::
 
 ## Schemas
@@ -617,13 +686,9 @@ The project config and the result document each have a published JSON Schema (dr
       "const": "daggry/project@1",
       "description": "Always daggry/project@1."
     },
-    "tools": {
-      "type": "array",
-      "items": {
-        "$ref": "#/$defs/label"
-      },
-      "uniqueItems": true,
-      "description": "The tools a copy of the project needs, such as node-22."
+    "image": {
+      "$ref": "#/$defs/imageReference",
+      "description": "The runner image for the project's commands and setup. It holds every tool they need. Absent: the installation's runner image."
     },
     "setup": {
       "type": "array",
@@ -631,6 +696,16 @@ The project config and the result document each have a published JSON Schema (dr
         "$ref": "#/$defs/reference"
       },
       "description": "Commands that prepare a fresh copy, as references such as project/install, in order. Daggry runs them before the first validator."
+    },
+    "catalogs": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/catalog"
+      },
+      "propertyNames": {
+        "$ref": "#/$defs/alias"
+      },
+      "description": "Catalogs that only this project uses, keyed by alias. The alias is the origin of the entries of the catalog. An alias that the tenant config already holds refuses the run."
     },
     "areas": {
       "type": "object",
@@ -651,6 +726,16 @@ The project config and the result document each have a published JSON Schema (dr
         "$ref": "#/$defs/name"
       },
       "description": "Commands, keyed by command name. A step and a validator name one in runs."
+    },
+    "services": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/service"
+      },
+      "propertyNames": {
+        "$ref": "#/$defs/name"
+      },
+      "description": "The external services the project's commands need, such as a database, keyed by service name. A command asks for one in needs.services. Daggry starts it beside the command, empty, for every run of the command."
     },
     "validators": {
       "type": "object",
@@ -759,11 +844,6 @@ The project config and the result document each have a published JSON Schema (dr
       "minLength": 1,
       "description": "Text of at least one character."
     },
-    "label": {
-      "type": "string",
-      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
-      "description": "A label: letters, digits, ., _ and -, such as node-22."
-    },
     "path": {
       "type": "string",
       "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$))\\S+$",
@@ -843,46 +923,60 @@ The project config and the result document each have a published JSON Schema (dr
             "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
           },
           "uniqueItems": true,
-          "description": "The names of the environment variables Daggry can pass to the command. Never their values."
+          "description": "The names of variables of the control plane's environment that Daggry passes to the command, with their values. The file holds names, never values. A name that starts with DAGGRY_, or that an engine or a registry uses for its credential, is refused."
         },
         "needs": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "tools": {
+            "services": {
               "type": "array",
               "items": {
-                "$ref": "#/$defs/label"
+                "$ref": "#/$defs/name"
               },
               "uniqueItems": true,
-              "description": "The tools the command needs, by the labels in the project's tools."
-            },
-            "network": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "none",
-                    "engine",
-                    "open"
-                  ]
-                },
-                {
-                  "type": "array",
-                  "items": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "minItems": 1,
-                  "uniqueItems": true
-                }
-              ],
-              "description": "The network the command asks for, from least to most: none, engine (the hosts of the engine), a list of hosts, or open. The tenant permit must allow it: an agent step is always allowed engine. Absent: none for a command, engine for an agent step."
+              "description": "The services the command needs, by the names in the project's services. Daggry starts each one before the command and stops it after."
             }
           },
           "description": "What the command needs from its runner."
         }
       },
       "description": "One command."
+    },
+    "service": {
+      "type": "object",
+      "required": [
+        "image",
+        "ready"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "image": {
+          "$ref": "#/$defs/imageReference",
+          "description": "The image of the service, such as docker.io/library/postgres:16 or acme/db."
+        },
+        "ready": {
+          "$ref": "#/$defs/argv",
+          "description": "The command that tells Daggry the service is ready, as an argv array. It runs in the service container, and the service is ready when it exits with 0."
+        },
+        "ready_timeout": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 600,
+          "description": "The longest Daggry waits for ready, in seconds. A service that is not ready in time makes the command end error. Absent: 60."
+        },
+        "env": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "propertyNames": {
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+          },
+          "description": "Environment variables of the service container, as plain values that the repository declares. It is not a place for secrets."
+        }
+      },
+      "description": "One service."
     },
     "kind": {
       "type": "object",
@@ -1209,6 +1303,47 @@ The project config and the result document each have a published JSON Schema (dr
         }
       ],
       "description": "A limit. It seals a verdict. At least one of min and max."
+    },
+    "alias": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/name"
+        },
+        {
+          "not": {
+            "enum": [
+              "daggry",
+              "project",
+              "catalog"
+            ]
+          }
+        }
+      ],
+      "description": "An alias: a name that is not daggry, project or catalog. It is the origin of the entries of a catalog."
+    },
+    "catalog": {
+      "type": "object",
+      "required": [
+        "source",
+        "digest"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/text",
+          "description": "The workspace that holds the catalog."
+        },
+        "digest": {
+          "$ref": "#/$defs/text",
+          "description": "The commit id of the catalog's workspace that the catalog is pinned at. Runs read the catalog at this commit and at no other."
+        }
+      },
+      "description": "One catalog."
+    },
+    "imageReference": {
+      "type": "string",
+      "pattern": "^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]+)?/[a-z0-9]+([._-][a-z0-9]+)*(/[a-z0-9]+([._-][a-z0-9]+)*)*(:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127})?(@sha256:[0-9a-f]{64})?$",
+      "description": "An image reference, origin/name. The origin is a registry host such as ghcr.io, or an alias of a registry in the tenant config. A tag or a sha256 digest can follow the name. Always write the registry: docker.io/library/postgres:16, never postgres:16."
     }
   }
 }

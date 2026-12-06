@@ -53,7 +53,7 @@ run_export:
 | Key | Required | Meaning |
 |---|---|---|
 | `uses` | yes | `daggry/command`. |
-| `runs` | yes | The reference of a command: `project/<name>` for a key of `commands`. The command is an argv array, and it holds `timeout`, `env` and `needs`. `needs.network` takes `none`, `engine`, a list of hosts or `open`, and the repository's [permit](/reference/tenant-config#network) must allow it. Absent: `none`. A timeout stops the command and the measurement is `fail`. |
+| `runs` | yes | The reference of a command: `project/<name>` for a key of `commands`. The command is an argv array, and it holds `timeout`, `env` and `needs`. A timeout stops the command and the measurement is `fail`. |
 | `report` | no | How Daggry reads what the command reported: one of `exit-code`, `document`, `junit`, `tap`, `sarif` or `cobertura`. Default: `exit-code`. See [How Daggry reads the report](#how-daggry-reads-the-report). |
 | `report_file` | no | The file the command writes. Absent: Daggry reads standard output. Required for `junit` and `cobertura`. |
 | `reruns` | no | Project config only: the catalog schema does not take it. A whole number from 0 to 5. After a fail, the command runs up to this many more times. Default: `0`. See [Reruns and flaky tests](#reruns-and-flaky-tests). |
@@ -328,10 +328,10 @@ A validator you define counts as evidence by default, because an agent cannot ch
 |---|---|
 | Shipped | Always. Daggry ships it. |
 | In the project | Daggry reads it from the baseline. |
-| In a catalog | Your tenant allows the catalog and pins its digest. A new digest counts only after a person accepts it. A catalog list counts only when its `project/` members do. |
+| In a catalog | The tenant config pins the catalog at a digest. A catalog that the project config pins counts as the project's own. A new digest counts only after a person accepts it. A catalog list counts only when its `project/` members do. |
 | A model validator | The digest of its rubric is in the tenant's `rubrics`. Until then its verdict does not count. |
 
-A tenant can decide not to count what a project defines for itself, with `trust_project: false`. A catalog entry counts. A catalog list counts only when its `project/` members do. A named list of the project counts when all its members do, and `project/core` is such a list. See [`trust_project`](/reference/tenant-config#defaults).
+A tenant can decide not to count what a project defines for itself, with `trust_project: false`. A catalog entry counts when the tenant config pins its catalog. A catalog list counts only when its `project/` members do. A named list of the project counts when all its members do, and `project/core` is such a list. See [`trust_project`](/reference/tenant-config#defaults).
 
 A preview of a command validator on the agent's working copy is never evidence. See [Who runs a validator](/reference/project-config#who-runs-a-validator).
 

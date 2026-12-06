@@ -47,7 +47,7 @@ A part is a process of the deployment. A part runs modules, and no file names a 
 | Part | Runs | What it does |
 |---|---|---|
 | Conductor | No module | Decides which step runs next, and leases each job to one runner. |
-| Control plane | The effects, the trigger modules and `daggry/limit` | Holds the keys, checks results and seals the evidence trail. It also makes the calls of model validators, reads replies (the reader) and runs the egress proxy that every runner reaches the network through. |
+| Control plane | The effects, the trigger modules and `daggry/limit` | Holds the keys, checks results and seals the evidence trail. It also makes the calls of model validators, reads replies (the reader) and runs the egress proxy that holds the engine credential and measures spend. |
 | Runner | `daggry/agent`, `daggry/command` and the engine modules | Runs the steps of one job in a throwaway environment. |
 | Store | No module | Keeps the evidence trail and the files it points at. |
 
@@ -60,8 +60,8 @@ Some names have no key in any file, because the installation provides them. Each
 | Provided | What it covers | Where a file chooses |
 |---|---|---|
 | The forge | The repositories of the installation, who can write to each, the lookup of a login, the events that start triggers, the channel `github-issue` and the identity prefix `github:`. For software, the forge is a GitHub App. | `exclude`, `start`, `groups` and `channels` in the [tenant config](/reference/tenant-config) |
-| The runner | The network a command can reach and the default runner image. | `network` and `image` in the [tenant config](/reference/tenant-config), `needs.network` of a command |
-| Stored secrets | The credential of each engine, the key of the GitHub App and the signing key. A file names a secret and never holds its value. | `credential` of an entry of `engines` |
+| The runner | The default runner image and the services that run beside a command. | `image` and `services` in the [project config](/reference/project-config), `registries` in the [tenant config](/reference/tenant-config), `needs.services` of a command |
+| Secrets | The credential of each engine and registry, the secrets that a command names, the key of the GitHub App and the signing key. A secret is an environment variable of the control plane. A file names a variable and never holds its value. | `credential` of an entry of `engines` or `registries`, `env` of a command |
 | Engine cost | The cost of each provider request, which the engine module reports in `limits.unit`. | `limits.unit` in the [tenant config](/reference/tenant-config#limits) |
 
 No key names the forge. Identities are written `github:<login>`. Other forges are an [open point](/roadmap#open-points).

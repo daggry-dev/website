@@ -125,7 +125,7 @@ The control plane refuses the run with a 400 and a reason when:
 - the workflow is not allowed: no trigger of the workspace names it and `workflows` does not list it;
 - the request has neither an item nor an objective;
 - the item is not in the form of a work item, or is not a work item of that workspace;
-- the workflow does not load, and the reason names the load error. A check that only the first job can make, such as a tool the image lacks, ends an accepted run with `run-refused` instead: see [Start checks](/reference/workflow-rules#start-checks). To check that a specialist folder is found, see [Add the team](/guide/how-to/set-up-a-project#add-the-team);
+- the workflow does not load, and the reason names the load error. A check that only the first job can make, such as an image that cannot be resolved, ends an accepted run with `run-refused` instead: see [Start checks](/reference/workflow-rules#start-checks). To check that a specialist folder is found, see [Add the team](/guide/how-to/set-up-a-project#add-the-team);
 - the workspace or the work item is not found where it is kept, such as the git host.
 
 For `start` and `workflows`, see [defaults](/reference/tenant-config#defaults).
@@ -162,7 +162,7 @@ daggry status run-0123456789abcdef --json
 | `trigger` | string | The name of the trigger that started the run. Absent for a run that `daggry run` started. |
 | `workspace` | string | The repository the run works on, `owner/name`. |
 | `workflow` | string | The reference of the workflow the run follows. |
-| `reason` | string | Why a run is `failed` or `stopped`: the event that ended it, such as `attempts-exhausted`, `spend-exceeded`, `parking-expired`, `run-timeout` or `run-refused`, with its reason where it has one (`attempts-exhausted:code`, `run-refused:missing-tool`). Absent otherwise. |
+| `reason` | string | Why a run is `failed` or `stopped`: the event that ended it, such as `attempts-exhausted`, `spend-exceeded`, `parking-expired`, `run-timeout` or `run-refused`, with its reason where it has one (`attempts-exhausted:code`, `run-refused:image-unresolved`). Absent otherwise. |
 
 A run that belongs to another tenant reads as `unknown run`.
 

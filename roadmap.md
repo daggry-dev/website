@@ -83,6 +83,8 @@ Read the group that concerns what you build on. The design leaves these points u
 **The tenant config and catalogs**
 
 - **The catalog file.** The name `catalog.yaml` at the root of the catalog's workspace is a choice.
+- **Secret scoping per project.** Every project of a tenant can name any variable of the control plane that is not reserved. Whether a tenant can limit a project to some variables is not designed.
+- **Egress control.** A runner can reach any host. Whether a step can limit the hosts it reaches, and who sets the limit, is not designed.
 
 **Commands and records**
 
@@ -95,7 +97,7 @@ Read the group that concerns what you build on. The design leaves these points u
 **Names and modules**
 
 - **`else` on a limit.** A limit with `else` asks a person only when a change touches an area, such as a migration. It is the one conditional in the language. Whether it stays is open.
-- **Extensions.** Daggry ships every module. A tenant cannot add code, and a file cannot carry keys of its own. Whether and how a tenant registers modules and annotation keys is not designed.
+- **Extensions.** Daggry ships every module. A tenant cannot add code, and a file cannot carry keys of its own. Whether and how a tenant adds modules and annotation keys is not designed.
 - **Other forges.** A forge is a module that `uses` names, its identities are written `<forge>:<name>` as `github:<login>` is, and its events map to the same trigger modules. Not designed yet.
 - **The tool names of a specialist.** The tool names in `tools` belong to the engine module, and the loader refuses a name that the specialist's engine lacks. The site lists no tool names yet.
 - **The word "limit".** The entry `daggry/limit` shares its word with the tenant's `limits`. Whether `daggry/limit` gets another name is open.

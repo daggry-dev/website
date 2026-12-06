@@ -13,13 +13,9 @@
       "const": "daggry/project@1",
       "description": "Always daggry/project@1."
     },
-    "tools": {
-      "type": "array",
-      "items": {
-        "$ref": "#/$defs/label"
-      },
-      "uniqueItems": true,
-      "description": "The tools a copy of the project needs, such as node-22."
+    "image": {
+      "$ref": "#/$defs/imageReference",
+      "description": "The runner image for the project's commands and setup. It holds every tool they need. Absent: the installation's runner image."
     },
     "setup": {
       "type": "array",
@@ -27,6 +23,16 @@
         "$ref": "#/$defs/reference"
       },
       "description": "Commands that prepare a fresh copy, as references such as project/install, in order. Daggry runs them before the first validator."
+    },
+    "catalogs": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/catalog"
+      },
+      "propertyNames": {
+        "$ref": "#/$defs/alias"
+      },
+      "description": "Catalogs that only this project uses, keyed by alias. The alias is the origin of the entries of the catalog. An alias that the tenant config already holds refuses the run."
     },
     "areas": {
       "type": "object",
@@ -47,6 +53,16 @@
         "$ref": "#/$defs/name"
       },
       "description": "Commands, keyed by command name. A step and a validator name one in runs."
+    },
+    "services": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/service"
+      },
+      "propertyNames": {
+        "$ref": "#/$defs/name"
+      },
+      "description": "The external services the project's commands need, such as a database, keyed by service name. A command asks for one in needs.services. Daggry starts it beside the command, empty, for every run of the command."
     },
     "validators": {
       "type": "object",
@@ -155,11 +171,6 @@
       "minLength": 1,
       "description": "Text of at least one character."
     },
-    "label": {
-      "type": "string",
-      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
-      "description": "A label: letters, digits, ., _ and -, such as node-22."
-    },
     "path": {
       "type": "string",
       "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$))\\S+$",
@@ -239,46 +250,60 @@
             "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
           },
           "uniqueItems": true,
-          "description": "The names of the environment variables Daggry can pass to the command. Never their values."
+          "description": "The names of variables of the control plane's environment that Daggry passes to the command, with their values. The file holds names, never values. A name that starts with DAGGRY_, or that an engine or a registry uses for its credential, is refused."
         },
         "needs": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "tools": {
+            "services": {
               "type": "array",
               "items": {
-                "$ref": "#/$defs/label"
+                "$ref": "#/$defs/name"
               },
               "uniqueItems": true,
-              "description": "The tools the command needs, by the labels in the project's tools."
-            },
-            "network": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "none",
-                    "engine",
-                    "open"
-                  ]
-                },
-                {
-                  "type": "array",
-                  "items": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "minItems": 1,
-                  "uniqueItems": true
-                }
-              ],
-              "description": "The network the command asks for, from least to most: none, engine (the hosts of the engine), a list of hosts, or open. The tenant permit must allow it: an agent step is always allowed engine. Absent: none for a command, engine for an agent step."
+              "description": "The services the command needs, by the names in the project's services. Daggry starts each one before the command and stops it after."
             }
           },
           "description": "What the command needs from its runner."
         }
       },
       "description": "One command."
+    },
+    "service": {
+      "type": "object",
+      "required": [
+        "image",
+        "ready"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "image": {
+          "$ref": "#/$defs/imageReference",
+          "description": "The image of the service, such as docker.io/library/postgres:16 or acme/db."
+        },
+        "ready": {
+          "$ref": "#/$defs/argv",
+          "description": "The command that tells Daggry the service is ready, as an argv array. It runs in the service container, and the service is ready when it exits with 0."
+        },
+        "ready_timeout": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 600,
+          "description": "The longest Daggry waits for ready, in seconds. A service that is not ready in time makes the command end error. Absent: 60."
+        },
+        "env": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "propertyNames": {
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+          },
+          "description": "Environment variables of the service container, as plain values that the repository declares. It is not a place for secrets."
+        }
+      },
+      "description": "One service."
     },
     "kind": {
       "type": "object",
@@ -605,6 +630,47 @@
         }
       ],
       "description": "A limit. It seals a verdict. At least one of min and max."
+    },
+    "alias": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/name"
+        },
+        {
+          "not": {
+            "enum": [
+              "daggry",
+              "project",
+              "catalog"
+            ]
+          }
+        }
+      ],
+      "description": "An alias: a name that is not daggry, project or catalog. It is the origin of the entries of a catalog."
+    },
+    "catalog": {
+      "type": "object",
+      "required": [
+        "source",
+        "digest"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/text",
+          "description": "The workspace that holds the catalog."
+        },
+        "digest": {
+          "$ref": "#/$defs/text",
+          "description": "The commit id of the catalog's workspace that the catalog is pinned at. Runs read the catalog at this commit and at no other."
+        }
+      },
+      "description": "One catalog."
+    },
+    "imageReference": {
+      "type": "string",
+      "pattern": "^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]+)?/[a-z0-9]+([._-][a-z0-9]+)*(/[a-z0-9]+([._-][a-z0-9]+)*)*(:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127})?(@sha256:[0-9a-f]{64})?$",
+      "description": "An image reference, origin/name. The origin is a registry host such as ghcr.io, or an alias of a registry in the tenant config. A tag or a sha256 digest can follow the name. Always write the registry: docker.io/library/postgres:16, never postgres:16."
     }
   }
 }

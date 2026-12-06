@@ -11,8 +11,14 @@ const rows = [
     "code": "engines:\n  coder:\n    uses: daggry/claude-code\n    credential: model-credential\n    fallback: [...]",
     "tone": "cool",
     "chips": [],
-    "note": "The engine that specialists run on, the stored secret it uses and the engines to try when it does not answer."
+    "note": "The engine that specialists run on, the variable that holds its credential and the engines to try when it does not answer."
+  },  {
+    "code": "registries:\n  acme:\n    host: registry.acme.example\n    credential: registry-credential",
+    "tone": "cool",
+    "chips": [],
+    "note": "A private registry for images, and the variable that holds the credential that pulls from it."
   },
+
   {
     "code": "default_group: maintainers\ndefaults:\n  require_approval: [plan]",
     "tone": "warm",
@@ -27,7 +33,7 @@ const rows = [
     "code": "catalogs:\n  org:\n    source: example/factory-catalog\n    digest: \"<digest>\"\n    ...",
     "tone": "cool",
     "chips": [],
-    "note": "What projects share, such as the list devgate, pinned at a digest under an alias."
+    "note": "What every project shares, such as the list devgate, pinned at a digest under an alias."
   },
   {
     "code": "rubrics:\n  - \"<digest>\"",

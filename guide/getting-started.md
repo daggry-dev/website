@@ -85,7 +85,7 @@ A workflow holds no command line, only names. So you write two files in the scra
 
    `daggry/human` is the person validator that ships with Daggry. It asks your tenant's default group. For how a step's `approvals` run, see [Approvals](/reference/approvals).
 
-   **The origin says where a name is defined.** `daggry/command` ships with Daggry, `project/say_hello` is defined in your project, and `org/devgate` comes from a catalog your tenant allows.
+   **The origin says where a name is defined.** `daggry/command` ships with Daggry, `project/say_hello` is defined in your project, and `org/devgate` comes from a catalog that is pinned for your project.
 
 3. Inspect the workflow.
 

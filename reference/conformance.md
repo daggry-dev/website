@@ -68,7 +68,7 @@ A factory runs work and seals what the work produced.
 - Checks `limits.run_timeout` at each poll, in every state that is not final, from the start of the first job.
 - Measures the boundary scan and the limits on files and lines against the `base` of the change, and keeps the run lock's `baseline` for the baseline measurements.
 - Refuses a run at the first job when a check of [Start checks](/reference/workflow-rules#start-checks) fails: it seals `run-refused` with the reason, and spends no attempt.
-- Lets a lower place only narrow, as [Who can narrow what](/reference/tenant-config#who-can-narrow-what) says.
+- Lets a lower place lower a limit and never raise it, as [What a lower place can narrow](/reference/tenant-config#what-a-lower-place-can-narrow) says.
 - Takes a credential by reference only, and seals a record only after code has checked it.
 
 ## Part contracts
@@ -106,9 +106,9 @@ A runner claims a job, runs its step and reports.
 | Report | The runner hands in the step's records as drafts. The control plane checks and seals them. |
 | Release | The runner gives the job back when its step ends or when the step waits for a person. |
 
-A runner holds three things and nothing else: a read-only clone token for the workspace (Contents: read), the token of its one job, and the address of the egress proxy. The changes leave the runner as the sealed change, and the control plane pushes the branch `daggry/<run-id>`. The runner pod can reach only the control plane. Its NetworkPolicy allows the egress proxy of the control plane and nothing else.
+A runner holds four things and nothing else: a read-only clone token for the workspace (Contents: read), the token of its one job, the address of the egress proxy, and the variables that the commands of its job name in `env`. The changes leave the runner as the sealed change, and the control plane pushes the branch `daggry/<run-id>`. Egress from a runner pod is open: it can reach any host.
 
-The proxy checks the job token and the current step of the job. It allows only the hosts that the step's `needs.network` and the tenant's permit allow, resolves host names itself, and for an agent step adds the engine hosts. The engine credential lives in the proxy only. The agent calls the engine through the proxy with its job token, and the proxy rejects the call when the current step is not an agent step. A prompt-injected agent can therefore reach only the engine and the hosts its step names, and `run_max_spend` bounds what it can spend. A runner that runs a command step or a validator never holds a model credential. A call of a model validator, such as `daggry/rubric`, and a call of the reader run in the control plane. An effect runs in the control plane, never in a runner.
+The proxy checks the job token and the current step of the job. The engine credential lives in the proxy only. The agent calls the engine through the proxy with its job token, and the proxy rejects the call when the current step is not an agent step. The proxy measures spend where the model call passes it, and `run_max_spend` bounds what an agent can spend. It does not limit which other hosts a runner reaches. A runner that runs a command step or a validator never holds a model credential. A call of a model validator, such as `daggry/rubric`, and a call of the reader run in the control plane. An effect runs in the control plane, never in a runner.
 
 ### Engine interface
 

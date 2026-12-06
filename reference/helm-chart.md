@@ -2,7 +2,7 @@
 
 Install the Daggry chart with its defaults on a first cluster. Set a value from this page only when you must change it, or to run the launcher in its own pod. For the steps, follow [Install Daggry](/guide/how-to/deploy).
 
-The chart holds what is true of the installation. How a tenant's factory works is in the [Tenant config](/reference/tenant-config): the groups, the limits, the runner images and each engine's credential. A tenant cannot change how Daggry leases and retries jobs: those are the four job values below. The chart also decides where the signing key and the evidence trail are kept: both stay with the control plane, on its data volume, and never enter a runner.
+The chart holds what is true of the installation. How a tenant's factory works is in the [Tenant config](/reference/tenant-config): the groups, the limits, the private registries and each engine's credential. A tenant cannot change how Daggry leases and retries jobs: those are the four job values below. The chart also decides where the signing key and the evidence trail are kept: both stay with the control plane, on its data volume, and never enter a runner.
 
 ## Chart values
 
@@ -11,7 +11,7 @@ Set only the values you need to change. A retry of a job is a new runner that ta
 | Key | Default | Meaning |
 |---|---|---|
 | `images.controlPlane` | placeholder | Control-plane and launcher image, by digest |
-| `images.runnerInstall` | placeholder | Runner image, by digest |
+| `images.runner` | placeholder | Runner image, by digest. A project that names no `image` runs in it |
 | `imagePullSecrets` | `[]` | Names of the Secrets that the cluster uses to pull the chart's images from a private registry. The control plane, the launcher and every runner pod use them. The chart copies each Secret into the runner namespace |
 | `controlPlane.port` | `8080` | API port of the Service and probes |
 | `controlPlane.url` | `""` | In-cluster URL the runners use. Empty means the Service's cluster address |
@@ -28,6 +28,7 @@ Set only the values you need to change. A retry of a job is a new runner that ta
 | `tokens.readToken` | `""` | The read token, for readers: it can read runs, status, logs, show, usage, export and verify, and nothing else. Empty means generate one on first install |
 | `tokens.launcherToken` | `""` | Launcher token. Empty means generate one on first install |
 | `github.secret` | a Secret name | Secret that holds the GitHub App ID and key |
+| `secrets` | `{}` | A map from a variable name to its value. Every key becomes an environment variable of the control plane. See [Secrets](#secrets) |
 | `github.installation` | `""` | App installation ID. Empty means look it up per repository |
 | `github.pollSeconds` | `30` | How often Daggry reads GitHub for new events. The default needs no inbound port. See [Install Daggry](/guide/how-to/deploy#how-daggry-learns-what-happens-on-github) |
 | `github.api` | `""` | GitHub API root. Empty means the public GitHub API |
@@ -39,9 +40,21 @@ The `github.*` values are for software projects, where the workspace is a git re
 
 Give the tokens with `--set-string`, not `--set`. If you leave them empty, the chart generates 40-character tokens on first install and keeps them on upgrade. Hand the tenant token to the people who run `daggry tenant apply`, out of band, and hand the read token to everyone who only reads. Nobody needs the right to read a Kubernetes Secret to use Daggry: the people who install it read the tokens once and pass them on.
 
+## Secrets
+
+A secret is an environment variable of the control plane. Set it in the `secrets` map, from a variable name to its value. The chart builds one cluster Secret from the map and exposes every key to the control plane as an environment variable.
+
+```yaml
+secrets:
+  MODEL_CREDENTIAL: <value>
+  NPM_TOKEN: <value>
+```
+
+Configs name a variable and never hold a value: `credential` in the tenant config, and `env` of a command. The values file holds secrets, so keep it out of git and pass it with `--values` or `--set-file` from a protected place. To change a secret, change the map and run `helm upgrade`: the control plane restarts and reads the new value. Names that start with `DAGGRY_` are reserved. See [Secrets](/reference/project-config#secrets) for how a command receives one.
+
 ## What the chart creates
 
-The chart creates one control-plane Deployment with a single replica, a Service, a data volume and three token Secrets (tenant, read and launcher). It creates the runner namespace with a NetworkPolicy. It never creates the Secret that `github.secret` names. You create that Secret yourself.
+The chart creates one control-plane Deployment with a single replica, a Service, a data volume and three token Secrets (tenant, read and launcher). It creates the runner namespace. It never creates the Secret that `github.secret` names. You create that Secret yourself.
 
 ## Keep runners apart from the Secrets
 
@@ -49,9 +62,9 @@ A runner pod runs code that an agent wrote or that a project defines, so it must
 
 - **Another namespace.** Runner pods run in `runner.namespace`. The Secrets of the release stay in the release namespace.
 - **No service-account token, and a restricted profile.** Every runner pod runs as a non-root user with `automountServiceAccountToken: false`, under the profile that `runner.podSecurity` names. A runner cannot call the Kubernetes API.
-- **A NetworkPolicy.** In the runner namespace, a pod can dial out to the control plane and nothing else. The egress proxy of the control plane decides which hosts a step reaches, from the step's `needs.network` and the tenant's [`network`](/reference/tenant-config#network) permit. Nothing connects in.
+- **No inbound connections.** Nothing connects in to a runner pod. Egress is open, so a runner can reach any host.
 
-The runner namespace holds no Secret of the release. A runner holds a read-only clone token for its workspace, the token of its one job and the address of the proxy, and nothing else. See [The parts and where they run](/guide/concepts/parts#what-each-part-holds).
+The runner namespace holds no Secret of the release. A runner holds a read-only clone token for its workspace, the token of its one job, the address of the proxy and the variables that the commands of its job name in `env`, and nothing else. See [The parts and where they run](/guide/concepts/parts#what-each-part-holds).
 
 ## Run the launcher in its own pod
 

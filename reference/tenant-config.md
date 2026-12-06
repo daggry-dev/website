@@ -1,6 +1,6 @@
 # Tenant config
 
-The tenant config is one YAML document that holds what your organisation decides for its factory: who can say yes, what starts a run, and what every repository can use. It also holds every limit. Write it once, as the tenant admin. To write one, follow [Set up a tenant](/guide/how-to/set-up-a-tenant).
+The tenant config is one YAML document that holds what your organisation decides for its factory: who can say yes, what starts a run, which variables hold your credentials, and how much a run can spend. Write it once, as the tenant admin. To write one, follow [Set up a tenant](/guide/how-to/set-up-a-tenant).
 
 The control plane holds the document outside every runner, so no agent can change it. A run pins what it uses from it in the run lock, which Daggry seals when the first job starts: who started the run, the groups it can ask with their members, the digest of every catalog entry it names, and the digest of the whole resolved view (`view_digest`). So the evidence trail shows which rules a run ran under. A later change applies to new runs only. See [What a run pins](#what-a-run-pins).
 
@@ -31,14 +31,14 @@ Only `format`, always `daggry/tenant@1`, is required. An absent `defaults` means
 |---|---|
 | [`groups`](#groups) | The groups of people who can say yes, as GitHub logins. |
 | [`default_group`](#approval) | The group of `daggry/human`, and of every forced approval. |
-| [`catalogs`](#catalogs) | The catalogs the tenant allows, each pinned at a digest. |
+| [`catalogs`](#catalogs) | The catalogs that every project can use, each pinned at a digest. |
 | [`engines`](#engines) | The engines that specialists run on, their credentials and their fallbacks. |
+| [`registries`](#registries) | The private registries that images are pulled from, with their credentials. |
 | [`reader`](#reader) | The engine that reads what people write. |
 | [`rubrics`](#rubrics) | The rubrics that a tenant admin approved, as digests. |
-| [`images`](#images) | The runner images, by name. |
 | [`limits`](#limits) | The number for everything that repeats. |
 | [`exclude`](#exclude) | The repositories of the installation that are not projects. |
-| [`defaults`](#defaults) | The nine repository settings, for every repository. |
+| [`defaults`](#defaults) | The seven repository settings, for every repository. |
 | [`projects`](#projects) | An entry for each repository that needs another value of a setting. |
 
 The document holds no path of a project, no validator and no specialist. Those belong to a project or a catalog. See [The five places](/reference/names#the-five-places).
@@ -56,7 +56,7 @@ groups:
   database_admins: [github:ben]
 default_group: maintainers
 catalogs:
-  org:       { source: example/factory-catalog, digest: "<digest>", network: open }
+  org:       { source: example/factory-catalog, digest: "<digest>" }
   acme:      { source: acme/factory-catalog, digest: "<digest>" }
   acme_next: { source: acme/factory-catalog, digest: "<digest>" }
 engines:
@@ -80,7 +80,6 @@ defaults:
 projects:
   example/shop-web:
     workflows: [org/issue_to_pr]
-    network: open
     model_workflows:
       change_needs_one_of: [project/core, org/devgate]
       effect_needs_group_of: [maintainers]
@@ -161,11 +160,11 @@ A run whose workflow lists `daggry/human` is refused when it starts if the docum
 
 ## `catalogs`
 
-A catalog holds what several projects share, under names such as `devgate`. Allow each one under an alias, which is the origin of its entries: `org/devgate`. See [Catalog](/reference/catalog).
+A catalog holds what several projects share, under names such as `devgate`. Pin each one under an alias, which is the origin of its entries: `org/devgate`. A catalog here applies to every project. A project can also add a catalog of its own in its [project config](/reference/project-config#catalogs). See [Catalog](/reference/catalog).
 
 ```yaml
 catalogs:
-  org:       { source: example/factory-catalog, digest: "<digest>", network: open }
+  org:       { source: example/factory-catalog, digest: "<digest>" }
   acme:      { source: acme/factory-catalog, digest: "<digest>" }
   acme_next: { source: acme/factory-catalog, digest: "<digest>" }
 ```
@@ -174,17 +173,17 @@ catalogs:
 |---|---|---|
 | `source` | yes | The workspace that holds the catalog. |
 | `digest` | yes | The commit id of the catalog's workspace that the catalog is pinned at. Runs read the catalog at this commit and at no other. Copy the id from the repository of the catalog. |
-| `network` | no | The permit for the network that the catalog's entries can ask for with `needs.network`. The values are those of [Network](#network). Absent: `none`. |
 
-Keep three rules in mind.
+Keep four rules in mind.
 
 - **A new digest needs a person's yes.** A publisher can change a catalog at any time. Your runs use the new content only after a person changes `digest` here.
 - **The alias is the origin.** A workflow writes `org/devgate` for the entry `devgate` of the catalog `org`. No alias can be `daggry`, `project` or `catalog`.
 - **Two versions are two aliases.** To try a new version of a catalog beside the old one, pin both: `acme` and `acme_next`.
+- **The tenant's alias wins.** A project cannot reuse an alias of this list: the run is refused (`alias-taken`).
 
 ## `engines`
 
-An engine is the coding-agent program that specialists and model validators run on. Each entry names the engine module and the stored secret it uses. `daggry/claude-code` is the engine module that Daggry ships. Other engine modules can follow.
+An engine is the coding-agent program that specialists and model validators run on. Each entry names the engine module and the credential it uses. A credential is the name of an environment variable of the control plane, never a value. See [Secrets](/reference/helm-chart#secrets). `daggry/claude-code` is the engine module that Daggry ships. Other engine modules can follow.
 
 ```yaml
 engines:
@@ -195,7 +194,7 @@ engines:
 |---|---|
 | `engines.<name>` | Your name for the engine. A specialist names it in the `engine` setting of its `AGENT.md`, and the name resolves here and nowhere else. |
 | `engines.<name>.uses` | The engine module, as `daggry/claude-code`. Two entries can use one module with two credentials. See [The module rule](/reference/names#the-module-rule). |
-| `engines.<name>.credential` | The name of the stored secret the engine uses. The document never holds a secret value. |
+| `engines.<name>.credential` | The name of the environment variable of the control plane that holds the engine's credential. The document never holds a value. |
 | `engines.<name>.fallback` | Other engines, as names from `engines`, in the order to try when this one does not answer. Each try of a job goes through the engine list in order, and the retries are counted for the whole list. A name that is not an entry, or the entry itself, refuses the document. |
 
 ```yaml
@@ -235,21 +234,22 @@ rubrics:
 
 Daggry checks the list when the first job of a run starts. A run whose rubric digest is not listed ends `failed` with `run-refused` and the reason `rubric-not-approved`, before any attempt or engine spend. The digest is the sha256 of the rubric file at the baseline, in the area `rubrics`, which is protected by default. `daggry inspect` prints it. See [A model validator](/reference/validators).
 
-## `images`
+## `registries`
 
-An image is the environment a runner starts for a step. Register each one by name and digest, then choose one with the setting [`image`](#defaults).
+A private registry needs a credential. `registries` gives each one an alias and the name of the environment variable that holds the credential Daggry pulls with. A project writes the alias as the origin of an image: `acme/db`. A public registry needs no entry: a project writes its host, as in `ghcr.io/acme/db`.
 
 ```yaml
-images:
-  node: { image: "registry.example/runner-node@sha256:<digest>", tools: [node-22] }
+registries:
+  acme: { host: registry.acme.example, credential: registry-credential }
 ```
 
 | Key | Meaning |
 |---|---|
-| `images.<name>.image` | The image reference, by digest. |
-| `images.<name>.tools` | The tools the image holds, by the labels a project config uses in `tools`. |
+| `registries.<alias>` | The alias that an image reference uses as its origin. It follows the rules of a catalog alias: it is not `daggry`, `project` or `catalog`. |
+| `registries.<alias>.host` | The registry host. |
+| `registries.<alias>.credential` | The name of the environment variable of the control plane that holds the credential Daggry pulls with. The document never holds a value. |
 
-Absent `image`: the installation's runner image.
+With the entry above, `image: acme/db:2` in a project config means `registry.acme.example/db:2`. Daggry resolves the tag to a digest when the run starts, and pins the digest in the run lock. See [Image references](/reference/names#image-references) and [Build an image for your stack](/guide/how-to/prepare-images).
 
 ## `limits`
 
@@ -296,7 +296,7 @@ A repository that is not in the installation refuses the document (`unknown-repo
 
 ## `defaults`
 
-`defaults` holds the nine repository settings that apply to every repository of the installation. An entry in [`projects`](#projects) has the same nine keys and replaces a value of `defaults` for one repository, whole. Nothing merges, and an entry cannot revert a default: to give a setting to some repositories only, write it in those entries and not in `defaults`.
+`defaults` holds the seven repository settings that apply to every repository of the installation. An entry in [`projects`](#projects) has the same seven keys and replaces a value of `defaults` for one repository, whole. Nothing merges, and an entry cannot revert a default: to give a setting to some repositories only, write it in those entries and not in `defaults`.
 
 | Setting | Meaning |
 |---|---|
@@ -305,12 +305,10 @@ A repository that is not in the installation refuses the document (`unknown-repo
 | `workflows` | More workflows that can run, as references: `project/issue_to_pr` is the file `.daggry/workflows/issue_to_pr.yaml` of the project, and `org/issue_to_pr` is an entry of the catalog `org`. The workflows of the triggers are allowed already, so list only the others, such as one that a person starts with `daggry run`. |
 | `require_approval` | The forced approvals. See [Approval](#approval). |
 | `channels` | The channels of a run's thread, from `github-issue` and `cli`. The first is the place of record. Absent: `[github-issue, cli]`. A trigger can set its own `channels`, and the nearest one wins. See [Comments and approvals](/reference/conversation#one-thread-for-each-run). |
-| [`network`](#network) | The permit for the network that commands and specialists can ask for with `needs.network`: `none`, `engine`, `open` or a list of hosts. Absent: `none`. |
-| `image` | The runner image, by its name in [`images`](#images). Absent: the installation's runner image. |
 | `trust_project` | Absent: `true`. With `false`, the project's own validators do not count as evidence, except its person validators. |
 | [`model_workflows`](#model_workflows) | Limits on a workflow that a model writes. Absent: such a workflow is refused. |
 
-**`trust_project: false`.** Use it for a repository whose own validators you do not accept as proof. A workflow that names one of them is then refused when the run starts. A catalog entry counts. A catalog list counts only when its `project/` members do. The project's person validators, areas, commands, kinds and specialists still apply. See [When a validator counts as evidence](/reference/validators#when-a-validator-counts-as-evidence).
+**`trust_project: false`.** Use it for a repository whose own validators you do not accept as proof. A workflow that names one of them is then refused when the run starts. A catalog entry counts when the tenant config pins its catalog. A catalog list counts only when its `project/` members do. The project's person validators, areas, commands, kinds and specialists still apply. See [When a validator counts as evidence](/reference/validators#when-a-validator-counts-as-evidence).
 
 ### Who can start a run
 
@@ -321,23 +319,6 @@ A run starts only for a person who can write to the repository: the GitHub role 
 - **A person without write access starts nothing.** For a label, Daggry says so in one comment. For a pull request that such a person opens, Daggry says nothing.
 
 The run lock records how a run started: the person, and the rule (`write-access`, `group` or `schedule`). See [Starting, waiting and stopping](/reference/conversation#starting-waiting-and-stopping).
-
-### Network
-
-`network` is the permit for `needs.network`: a command or a specialist can ask for the network only up to it. A permit takes the same values as `needs.network`.
-
-| Value | Meaning |
-|---|---|
-| `none` | No network. The default for commands and validators. |
-| `engine` | Only the hosts of the engine, through the proxy of the control plane. The default for agent steps. |
-| A list of hosts | Only those hosts. |
-| `open` | Any host. |
-
-The values rise in this order: `none`, `engine`, a list of hosts, `open`. A permit allows a need that is not above it, and a list of hosts allows a list that is a subset. An agent step always has `engine`, whatever the permit is: it is Daggry's own channel. A specialist that names hosts reaches the engine and those hosts. A specialist and a command take all four values. Absent: `engine` for an agent step and `none` for a command.
-
-The runner pod can reach only the control plane. The control plane's egress proxy checks the job token and the current step, allows the hosts that the step's `needs.network` and the permit allow, and adds the engine hosts for an agent step. The engine credential stays in the proxy. See [What each part holds](/guide/concepts/parts#what-each-part-holds).
-
-The lower permit wins. A project command is bounded by the repository permit only (`network` of the entry, else of `defaults`). A catalog entry, whether its command, validator or workflow, is bounded by the permit of its catalog (`catalogs.<alias>.network`) and by the repository permit. A need above the permit refuses the run when its first job starts (`network-not-permitted`).
 
 ### Triggers
 
@@ -429,10 +410,9 @@ A repository is a project of the tenant when the GitHub App is installed on it a
 projects:
   example/shop-web:
     workflows: [org/issue_to_pr]
-    network: open
 ```
 
-The key of an entry is the repository, as `owner/name`. An entry has the nine keys of [`defaults`](#defaults) and no other. Each value replaces the value in `defaults`, whole:
+The key of an entry is the repository, as `owner/name`. An entry has the seven keys of [`defaults`](#defaults) and no other. Each value replaces the value in `defaults`, whole:
 
 - An entry with `triggers` uses its own triggers and none of the `defaults` ones.
 - `triggers: {}` gives the repository no trigger.
@@ -446,25 +426,24 @@ A repository that is not in the installation refuses the document (`unknown-repo
 
 Some names depend on the repository, so Daggry checks them when a run starts and refuses the run if one fails. The others it checks when you save the document. The checks of a run are in [Start checks](/reference/workflow-rules#start-checks).
 
-- **When you save:** a group in `start`; `default_group`; a group in `effect_needs_group_of`; an `image` setting that names an entry of `images`; a repository that the installation holds; the `uses` of an engine, which must be an engine module of Daggry.
-- **When the first job of a run starts:** the `engine` of a specialist, which must name an entry of `engines` (specialists live in the repository); the `group` of a person validator, which must name a group; an area the project config lacks; a tool that no image holds; a `needs.network` above the [permit](#network).
+- **When you save:** a group in `start`; `default_group`; a group in `effect_needs_group_of`; a repository that the installation holds; the `uses` of an engine, which must be an engine module of Daggry.
+- **When the first job of a run starts:** the `engine` of a specialist, which must name an entry of `engines` (specialists live in the repository); the `group` of a person validator, which must name a group; an area the project config lacks; an image that cannot be resolved to a digest (`image-unresolved`), or that names a registry alias the document lacks (`unknown-origin`).
 
 A catalog workflow with a requirement that the repository lacks is not checked at all: see [Triggers](#triggers).
 
-## Who can narrow what
+## What a lower place can narrow
 
-A lower place can only narrow what a higher place allows.
+A lower place can lower a limit and never raise it. The tenant sets who can start a run, who can say yes and every limit, and a lower place can narrow those. A project does not need the tenant's leave to name its image, its services or its catalogs.
 
 <FivePlaces />
 
 For what each place holds, see [The five places](/reference/names#the-five-places).
 
-| Who grants | What | Who narrows it, and with what |
+| Who sets it | What | Who narrows it, and with what |
 |---|---|---|
 | GitHub: the installation | Which repositories can be projects | The project: no `.daggry/project.yaml`, no project. The tenant: `exclude`. |
 | GitHub: write access | Who can start a run | The tenant: `start`. |
 | The tenant: `groups` | Who can say yes | The project: `group` of a person validator. |
-| The tenant: `network`, and `catalogs.<alias>.network` | The network permit | `needs.network` of a command or a specialist. |
 | The tenant: `limits` | Every number | The key of the same name on a step, a person validator, a specialist or a command. |
 | The tenant: `require_approval` | Forced approvals | Nothing below the tenant config. |
 
@@ -512,7 +491,7 @@ See [`daggry tenant apply`](/reference/cli#daggry-tenant-apply).
 
 ### What a run pins
 
-A run pins `view_digest`, the digest of the stored resolved view: engines and fallbacks, `reader`, network permits, `require_approval`, `limits` but not `max_jobs`, `channels`, `images`, `rubrics`, catalog pins, `groups` and `start`. It does not pin `triggers` or `exclude`.
+A run pins `view_digest`, the digest of the stored resolved view: engines and fallbacks, `reader`, `require_approval`, `limits` but not `max_jobs`, `channels`, `registries`, `rubrics`, catalog pins, `groups` and `start`. It does not pin `triggers` or `exclude`.
 
 - **An apply during a run changes nothing for it.** The run keeps working from its pin.
 - **Removing an engine mid-run does not stop the run.** The run works from its pin.
@@ -539,20 +518,19 @@ The control plane holds the document outside every runner and every repository. 
 | `start: []` | `start` lists at least one group. Leave it out for everyone who can write. | Schema |
 | `default_group: owners` with no group `owners` | An unknown group. | Loader, when saved |
 | `effect_needs_group_of: [owners]` with no group `owners` | An unknown group. | Loader, when saved |
-| `image: gpu` with no `images.gpu` | An unknown image. | Loader, when saved |
+| `registries` with the key `daggry`, `project` or `catalog` | A reserved origin. | Schema |
+| A `registries` entry with `credential: {value: ...}`, or with no `host` | A registry names a host and the name of a variable. | Schema |
 | A specialist with `engine: fast` and no `engines.fast` | An unknown engine. | Loader, at the first job of a run |
 | A person validator with `group: owners` and no group `owners` | An unknown group. | Loader, at the first job of a run |
 | `require_approval: [plan]` or `model_workflows: {}`, and no `default_group` | A forced approval and a model's workflow need a group to ask. | Schema |
 | A workflow that lists `daggry/human`, and no `default_group` | The run is refused when it starts. | Loader |
 | `catalogs` with the key `daggry`, `project` or `catalog` | A reserved origin. | Schema |
 | `triggers:` or `start:` at the top level | A repository setting belongs in `defaults`. | Schema |
-| An entry in `projects` with `groups`, `engines`, `limits` or `areas` | An entry has the nine settings and no other key. | Schema |
+| An entry in `projects` with `groups`, `engines`, `limits` or `areas` | An entry has the seven settings and no other key. | Schema |
 | A trigger with `uses: daggry/schedule` and no `objective` | A scheduled run needs an objective. | Schema |
 | `channels: [slack]` | A channel is `github-issue` or `cli`. | Schema |
-| An `engines` entry with no `uses`, or with `credential: {value: ...}` | An engine names a module and the name of a secret. | Schema |
+| An `engines` entry with no `uses`, or with `credential: {value: ...}` | An engine names a module and the name of a variable. | Schema |
 | An `engines` entry with `uses: daggry/command` | A module that is not an engine (`wrong-sort`). | Loader, when saved |
-| A project command with `needs.network: open` where the repository permit is `none` | `network-not-permitted`. | Loader, at the first job of a run |
-| A catalog entry with `needs.network: open` where its catalog permit is `none`, whatever the repository permit | `network-not-permitted`. | Loader, at the first job of a run |
 | `retries: 3` at the top level | An unknown key. | Schema |
 | A `catalogs` digest that is not a commit of the source | The catalog does not load. | Loader, when saved |
 | `rubrics: [abc]` | A rubric digest is 64 lowercase hexadecimal digits. | Schema |
@@ -616,10 +594,6 @@ The tenant config has a published JSON Schema (draft 2020-12): [daggry-tenant-v1
           "digest": {
             "$ref": "#/$defs/text",
             "description": "The commit id of the catalog's workspace that the catalog is pinned at. Runs read the catalog at this commit and at no other."
-          },
-          "network": {
-            "$ref": "#/$defs/network",
-            "description": "The network permit for the catalog's entries. Absent: none."
           }
         },
         "description": "One catalog."
@@ -627,7 +601,7 @@ The tenant config has a published JSON Schema (draft 2020-12): [daggry-tenant-v1
       "propertyNames": {
         "$ref": "#/$defs/alias"
       },
-      "description": "The catalogs the tenant allows, keyed by alias. The alias is the origin of every entry of the catalog."
+      "description": "The catalogs that every project can use, keyed by alias, each pinned at a digest. The alias is the origin of every entry of the catalog. A project can add its own in its project config."
     },
     "engines": {
       "type": "object",
@@ -646,7 +620,7 @@ The tenant config has a published JSON Schema (draft 2020-12): [daggry-tenant-v1
           },
           "credential": {
             "$ref": "#/$defs/text",
-            "description": "The name of the stored secret. The document never holds its value."
+            "description": "The name of the environment variable of the control plane that holds the credential. The document never holds its value."
           },
           "fallback": {
             "type": "array",
@@ -658,12 +632,38 @@ The tenant config has a published JSON Schema (draft 2020-12): [daggry-tenant-v1
             "description": "Other engines, as names from engines, in the order to try when this engine does not answer. A specialist uses the first that answers."
           }
         },
-        "description": "One engine: the module that runs it and the stored secret it uses."
+        "description": "One engine: the module that runs it and the credential it uses."
       },
       "propertyNames": {
         "$ref": "#/$defs/text"
       },
       "description": "The engines, keyed by the tenant's name for each. A specialist and a model validator name one in engine."
+    },
+    "registries": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "host",
+          "credential"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "host": {
+            "$ref": "#/$defs/text",
+            "description": "The registry host, such as registry.acme.example."
+          },
+          "credential": {
+            "$ref": "#/$defs/text",
+            "description": "The name of the environment variable of the control plane that holds the credential Daggry pulls with. The document never holds its value."
+          }
+        },
+        "description": "One private registry."
+      },
+      "propertyNames": {
+        "$ref": "#/$defs/alias"
+      },
+      "description": "The private registries, keyed by alias. An image reference writes the alias as its origin, as acme/db. A public registry needs no entry: write its host."
     },
     "reader": {
       "$ref": "#/$defs/text",
@@ -677,35 +677,6 @@ The tenant config has a published JSON Schema (draft 2020-12): [daggry-tenant-v1
       },
       "uniqueItems": true,
       "description": "The digests of the rubrics that a tenant admin approved. A model validator counts only when the digest of its rubric is listed."
-    },
-    "images": {
-      "type": "object",
-      "additionalProperties": {
-        "type": "object",
-        "required": [
-          "image"
-        ],
-        "additionalProperties": false,
-        "properties": {
-          "image": {
-            "$ref": "#/$defs/text",
-            "description": "The image reference, by digest."
-          },
-          "tools": {
-            "type": "array",
-            "items": {
-              "$ref": "#/$defs/label"
-            },
-            "uniqueItems": true,
-            "description": "The tools the image holds, by the labels a project config uses in tools."
-          }
-        },
-        "description": "One runner image."
-      },
-      "propertyNames": {
-        "$ref": "#/$defs/text"
-      },
-      "description": "The runner images, keyed by image name. The setting image names one."
     },
     "limits": {
       "type": "object",
@@ -819,11 +790,6 @@ The tenant config has a published JSON Schema (draft 2020-12): [daggry-tenant-v1
       "type": "string",
       "minLength": 1,
       "description": "Text of at least one character."
-    },
-    "label": {
-      "type": "string",
-      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
-      "description": "A label: letters, digits, ., _ and -, such as node-22."
     },
     "channel": {
       "enum": [
@@ -969,14 +935,6 @@ The tenant config has a published JSON Schema (draft 2020-12): [daggry-tenant-v1
           "uniqueItems": true,
           "description": "The channels of a run's thread. The first is the place of record. Absent: github-issue, cli."
         },
-        "network": {
-          "$ref": "#/$defs/network",
-          "description": "The permit for the network that commands and specialists can ask for with needs.network. A request above it refuses the run when it starts. Absent: none."
-        },
-        "image": {
-          "$ref": "#/$defs/text",
-          "description": "The runner image, by its name in images. Absent: the installation's runner image."
-        },
         "trust_project": {
           "type": "boolean",
           "description": "false: the project's own validators do not count as evidence, except its person validators. A named list counts when all its members do. Absent: true."
@@ -985,7 +943,7 @@ The tenant config has a published JSON Schema (draft 2020-12): [daggry-tenant-v1
           "$ref": "#/$defs/modelWorkflows"
         }
       },
-      "description": "The nine repository settings. In defaults they hold for every repository; in a projects entry they hold for one and replace the value of defaults, whole."
+      "description": "The seven repository settings. In defaults they hold for every repository; in a projects entry they hold for one and replace the value of defaults, whole."
     },
     "trigger": {
       "oneOf": [
@@ -1203,26 +1161,6 @@ The tenant config has a published JSON Schema (draft 2020-12): [daggry-tenant-v1
         }
       ],
       "description": "One trigger: uses names its module, and the other keys are that module's."
-    },
-    "network": {
-      "anyOf": [
-        {
-          "enum": [
-            "none",
-            "engine",
-            "open"
-          ]
-        },
-        {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/text"
-          },
-          "minItems": 1,
-          "uniqueItems": true
-        }
-      ],
-      "description": "The network that commands and specialists can ask for with needs.network, in this order: none, then engine, then a list of hosts, then open. A permit allows a need that is not above it. A list of hosts allows a list that is a subset. engine means only the hosts of the engine, through the proxy of the control plane; an agent step always has it."
     }
   },
   "allOf": [

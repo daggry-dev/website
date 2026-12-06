@@ -47,9 +47,9 @@ A catalog is one file, `catalog.yaml`, at the root of a repository, with the fol
 
 A catalog can also hold workflows and kinds. It never holds groups, triggers, credentials or the paths of a project, so it holds no person validator. For every section, see [Catalog](/reference/catalog).
 
-## Allow it in the tenant config
+## Pin it
 
-No project can use a catalog until the tenant allows it. The tenant admin adds the catalog to `catalogs` of the tenant config.
+No project can use a catalog until it is pinned at a digest. To offer it to every project, the tenant admin adds it to `catalogs` of the tenant config. To use it in one project, add it to `catalogs` of the project config.
 
 ```yaml
 # the tenant config (excerpt)
@@ -62,11 +62,10 @@ catalogs:
 | `org` | The alias you give the catalog. It is the origin of every entry: `org/devgate`. |
 | `source` | The repository that holds it. |
 | `digest` | The one version of the catalog that your runs use. |
-| `network` | Optional. The permit for the catalog's entries: `none` (the default), `engine`, a list of hosts or `open`, from least to most. An entry runs only when its need is within this permit and within the repository permit. See [Network](/reference/tenant-config#network). |
 
-See [catalogs](/reference/tenant-config#catalogs).
+The project config takes the same two keys under `catalogs`. An alias of the tenant config cannot be used again there. See [catalogs](/reference/tenant-config#catalogs) and [catalogs](/reference/project-config#catalogs).
 
-Daggry checks the digest when you run `daggry tenant apply`: the commit must exist in `source` and its `catalog.yaml` must load. A digest that fails either check refuses the whole apply, and nothing changes.
+Daggry checks a tenant digest when you run `daggry tenant apply`: the commit must exist in `source` and its `catalog.yaml` must load. A digest that fails either check refuses the whole apply, and nothing changes.
 
 ## Use a catalog entry
 

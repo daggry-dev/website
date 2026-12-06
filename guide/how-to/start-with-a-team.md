@@ -204,7 +204,7 @@ maintainer do. Hand in the review with `submit`. Do not write to the repository.
 
 ## Use the team
 
-Name the engines, allow the catalog, then start a run with the label.
+Name the engines, pin the catalog, then start a run with the label.
 
 The specialists use two engines. `coder` runs the product manager, the architect, the test engineer and the developer. `reviewer` runs the code reviewer. 
 
@@ -217,7 +217,7 @@ engines:
 
 `daggry/claude-code` is the engine module. See [engines](/reference/tenant-config#engines).
 
-1. In the tenant config, add the catalog under an alias and pin its digest. See [Share a team and its validators across projects](/guide/how-to/use-a-catalog#allow-it-in-the-tenant-config). The alias `org` in the examples of this site is the alias of your own catalog. Where this page writes `catalog/`, the project writes the alias, such as `org/issue_to_pr`.
+1. In the tenant config, add the catalog under an alias and pin its digest. See [Share a team and its validators across projects](/guide/how-to/use-a-catalog#pin-it). The alias `org` in the examples of this site is the alias of your own catalog. Where this page writes `catalog/`, the project writes the alias, such as `org/issue_to_pr`.
 2. Add a trigger for the workflow `org/issue_to_pr`, with the label that starts it. See [Set up a tenant](/guide/how-to/set-up-a-tenant).
 3. Label an issue. Follow the flow in [From a labelled issue to a merged pull request](/guide/how-to/issue-to-pr).
 

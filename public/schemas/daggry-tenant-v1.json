@@ -49,10 +49,6 @@
           "digest": {
             "$ref": "#/$defs/text",
             "description": "The commit id of the catalog's workspace that the catalog is pinned at. Runs read the catalog at this commit and at no other."
-          },
-          "network": {
-            "$ref": "#/$defs/network",
-            "description": "The network permit for the catalog's entries. Absent: none."
           }
         },
         "description": "One catalog."
@@ -60,7 +56,7 @@
       "propertyNames": {
         "$ref": "#/$defs/alias"
       },
-      "description": "The catalogs the tenant allows, keyed by alias. The alias is the origin of every entry of the catalog."
+      "description": "The catalogs that every project can use, keyed by alias, each pinned at a digest. The alias is the origin of every entry of the catalog. A project can add its own in its project config."
     },
     "engines": {
       "type": "object",
@@ -79,7 +75,7 @@
           },
           "credential": {
             "$ref": "#/$defs/text",
-            "description": "The name of the stored secret. The document never holds its value."
+            "description": "The name of the environment variable of the control plane that holds the credential. The document never holds its value."
           },
           "fallback": {
             "type": "array",
@@ -91,12 +87,38 @@
             "description": "Other engines, as names from engines, in the order to try when this engine does not answer. A specialist uses the first that answers."
           }
         },
-        "description": "One engine: the module that runs it and the stored secret it uses."
+        "description": "One engine: the module that runs it and the credential it uses."
       },
       "propertyNames": {
         "$ref": "#/$defs/text"
       },
       "description": "The engines, keyed by the tenant's name for each. A specialist and a model validator name one in engine."
+    },
+    "registries": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "host",
+          "credential"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "host": {
+            "$ref": "#/$defs/text",
+            "description": "The registry host, such as registry.acme.example."
+          },
+          "credential": {
+            "$ref": "#/$defs/text",
+            "description": "The name of the environment variable of the control plane that holds the credential Daggry pulls with. The document never holds its value."
+          }
+        },
+        "description": "One private registry."
+      },
+      "propertyNames": {
+        "$ref": "#/$defs/alias"
+      },
+      "description": "The private registries, keyed by alias. An image reference writes the alias as its origin, as acme/db. A public registry needs no entry: write its host."
     },
     "reader": {
       "$ref": "#/$defs/text",
@@ -110,35 +132,6 @@
       },
       "uniqueItems": true,
       "description": "The digests of the rubrics that a tenant admin approved. A model validator counts only when the digest of its rubric is listed."
-    },
-    "images": {
-      "type": "object",
-      "additionalProperties": {
-        "type": "object",
-        "required": [
-          "image"
-        ],
-        "additionalProperties": false,
-        "properties": {
-          "image": {
-            "$ref": "#/$defs/text",
-            "description": "The image reference, by digest."
-          },
-          "tools": {
-            "type": "array",
-            "items": {
-              "$ref": "#/$defs/label"
-            },
-            "uniqueItems": true,
-            "description": "The tools the image holds, by the labels a project config uses in tools."
-          }
-        },
-        "description": "One runner image."
-      },
-      "propertyNames": {
-        "$ref": "#/$defs/text"
-      },
-      "description": "The runner images, keyed by image name. The setting image names one."
     },
     "limits": {
       "type": "object",
@@ -252,11 +245,6 @@
       "type": "string",
       "minLength": 1,
       "description": "Text of at least one character."
-    },
-    "label": {
-      "type": "string",
-      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
-      "description": "A label: letters, digits, ., _ and -, such as node-22."
     },
     "channel": {
       "enum": [
@@ -402,14 +390,6 @@
           "uniqueItems": true,
           "description": "The channels of a run's thread. The first is the place of record. Absent: github-issue, cli."
         },
-        "network": {
-          "$ref": "#/$defs/network",
-          "description": "The permit for the network that commands and specialists can ask for with needs.network. A request above it refuses the run when it starts. Absent: none."
-        },
-        "image": {
-          "$ref": "#/$defs/text",
-          "description": "The runner image, by its name in images. Absent: the installation's runner image."
-        },
         "trust_project": {
           "type": "boolean",
           "description": "false: the project's own validators do not count as evidence, except its person validators. A named list counts when all its members do. Absent: true."
@@ -418,7 +398,7 @@
           "$ref": "#/$defs/modelWorkflows"
         }
       },
-      "description": "The nine repository settings. In defaults they hold for every repository; in a projects entry they hold for one and replace the value of defaults, whole."
+      "description": "The seven repository settings. In defaults they hold for every repository; in a projects entry they hold for one and replace the value of defaults, whole."
     },
     "trigger": {
       "oneOf": [
@@ -636,26 +616,6 @@
         }
       ],
       "description": "One trigger: uses names its module, and the other keys are that module's."
-    },
-    "network": {
-      "anyOf": [
-        {
-          "enum": [
-            "none",
-            "engine",
-            "open"
-          ]
-        },
-        {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/text"
-          },
-          "minItems": 1,
-          "uniqueItems": true
-        }
-      ],
-      "description": "The network that commands and specialists can ask for with needs.network, in this order: none, then engine, then a list of hosts, then open. A permit allows a need that is not above it. A list of hosts allows a list that is a subset. engine means only the hosts of the engine, through the proxy of the control plane; an agent step always has it."
     }
   },
   "allOf": [

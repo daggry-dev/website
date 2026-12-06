@@ -1361,7 +1361,7 @@ Something that happened in a run or in the tenant, kept in the trail for the rec
 | `key_id` | string | by event | derived | Non-empty. For `key-rotated`: the `key_id` of the new signing key. |
 | `public_key` | string | by event | derived | 64 lowercase hex digits. For `key-rotated`: the new Ed25519 public key. |
 | `as` | string | by event | derived | Non-empty. The GitHub login of the caller, as the caller named it. For a `run-stopped` by a person. |
-| `detail` | string | by event | derived | Non-empty. For `run-refused`: what failed, such as the name of the tool or the model. For `merge-blocked`: what GitHub reported, when it says. |
+| `detail` | string | by event | derived | Non-empty. For `run-refused`: what failed, such as the name of the image, the variable or the model, never a value. For `merge-blocked`: what GitHub reported, when it says. |
 
 Each record holds the fields in its row and no other.
 
@@ -1378,7 +1378,7 @@ Each record holds the fields in its row and no other.
 | `parking-expired` | `event` | A run that was parked waited `jobs.parkingTimeoutSeconds` and ends `failed`. |
 | `run-timeout` | `event`, `limit` | A run passes `limits.run_timeout` and ends `failed`. A call in flight completes first, and its `usage` is sealed. |
 | `run-stopped` | `event`, `reason`, and `as` for the first and last reason | A run stops. `reason` is one of `stopped-by-person` (`daggry stop`), `label-removed`, `closed` (the issue or the pull request was closed) and `trigger-stopped` (`daggry stop --trigger`). `as` is the caller, for the two reasons that a person causes. See [`daggry stop`](/reference/cli#daggry-stop). |
-| `run-refused` | `event`, `reason`, `detail` | A check at the start of the first job fails, and the run ends `failed`. `reason` is a load error code or one of `rubric-not-approved`, `network-not-permitted`, `missing-tool` and `missing-requirement`. No attempt is spent. See [Start checks](/reference/workflow-rules#start-checks). |
+| `run-refused` | `event`, `reason`, `detail` | A check at the start of the first job fails, and the run ends `failed`. `reason` is a load error code or one of `rubric-not-approved`, `image-unresolved`, `secret-unavailable` and `missing-requirement`. No attempt is spent. See [Start checks](/reference/workflow-rules#start-checks). |
 | `spend-exceeded` | `event`, optional `step`, `reason` | A call makes the run reach `run_max_spend`, and the run ends `failed`. The try that was working seals no half result. Its `usage` is sealed. See [Cost](/reference/workflow-rules#cost). |
 | `usage` | `event`, optional `step`, `amount` | A try of a step, a call of a model validator or a call of the reader ends. The record is stamped with the engine and the model. The `usage` of the reader has no step. |
 | `asked` | `event`, `step`, `group`, `request`, `posted_at` | Daggry asks a group in the thread, or an agent asks a question. `request` is the id of the post, so that an answer has something to refer to, and `posted_at` is the time GitHub gives it. |
@@ -1566,7 +1566,7 @@ A run that ends seals exactly one run-ending observation, so one record answers 
       "type": "string",
       "minLength": 1,
       "x-fact-class": "derived",
-      "description": "Why it happened. With attempts-exhausted: stuck, failed or code. With engine-unavailable: the cause, such as a rate limit or a credential the provider refused. With run-stopped: stopped-by-person, label-removed, closed or trigger-stopped. With run-refused: a load error code or rubric-not-approved, network-not-permitted, missing-tool or missing-requirement. With merge-blocked: head, checks, protection or scan. With start-skipped: previous-run-open or max-prs. With start-refused: the load error code, such as unresolved-reference."
+      "description": "Why it happened. With attempts-exhausted: stuck, failed or code. With engine-unavailable: the cause, such as a rate limit or a credential the provider refused. With run-stopped: stopped-by-person, label-removed, closed or trigger-stopped. With run-refused: a load error code or rubric-not-approved, image-unresolved, secret-unavailable or missing-requirement. With merge-blocked: head, checks, protection or scan. With start-skipped: previous-run-open or max-prs. With start-refused: the load error code, such as unresolved-reference."
     },
     "path": {
       "type": "string",
@@ -1690,7 +1690,7 @@ A run that ends seals exactly one run-ending observation, so one record answers 
       "type": "string",
       "minLength": 1,
       "x-fact-class": "derived",
-      "description": "With run-refused: what failed, in words, such as the name of the tool or the model. With merge-blocked: what GitHub reported, when it says."
+      "description": "With run-refused: what failed, in words, such as the name of the image, the variable or the model, never a value. With merge-blocked: what GitHub reported, when it says."
     }
   },
   "allOf": [
@@ -2130,8 +2130,8 @@ A run that ends seals exactly one run-ending observation, so one record answers 
               "attempts-over-limit",
               "workflow-limit",
               "rubric-not-approved",
-              "network-not-permitted",
-              "missing-tool",
+              "image-unresolved",
+              "secret-unavailable",
               "missing-requirement"
             ]
           },
@@ -2780,7 +2780,7 @@ A run that ends seals exactly one run-ending observation, so one record answers 
 
 ## `daggry/run_lock` {#daggry-run-lock}
 
-What a run pins when its first job starts: the workflow and the order of its steps, every reference it resolved, the validators, the specialists, the named lists, the groups with their members, how the run was started, the baseline, the limits, the boundary rules and the image. It follows the work item and comes before any step's work, so the trail shows which rules and which instructions the run worked under, who could approve and who started it.
+What a run pins when its first job starts: the workflow and the order of its steps, every reference it resolved, the validators, the specialists, the named lists, the groups with their members, how the run was started, the baseline, the limits, the boundary rules and the images. It follows the work item and comes before any step's work, so the trail shows which rules and which instructions the run worked under, who could approve and who started it.
 
 | Field | Type | Req | Class | Constraints |
 |---|---|---|---|---|
@@ -2803,9 +2803,10 @@ What a run pins when its first job starts: the workflow and the order of its ste
 | `boundary_rules` | array of strings | yes | derived | Each non-empty. The write limits of the run. |
 | `baseline` | string | yes | derived | Non-empty. The commit id of the head of the default branch when the first job started. Every trigger takes its baseline from there, and the run reads `.daggry/` from it. The baseline measurements and `daggry/fails_on_baseline` use it. See [Where a workflow comes from](/reference/workflow-rules#where-a-workflow-comes-from). |
 | `limits` | object | yes | derived | The limits of the tenant config as they held when the run started, with Daggry's defaults filled in: `attempts`, `wait`, `timeout`, `body_bytes`, and `max_spend`, `run_max_spend`, `unit`, `run_timeout` where the tenant sets them. `max_jobs` is not pinned. A later change applies to new runs only. |
-| `view_digest` | string | yes | derived | 64 lowercase hex digits. The digest of the resolved tenant view that the run started under, stored as a blob: engines, fallback, reader, network permits, `require_approval`, limits, channels, images, rubrics, catalog pins, groups and `start`. Triggers and `exclude` are not in it. A `daggry tenant apply` during the run changes nothing for it. |
+| `view_digest` | string | yes | derived | 64 lowercase hex digits. The digest of the resolved tenant view that the run started under, stored as a blob: engines, fallback, reader, `require_approval`, limits, channels, registries, rubrics, catalog pins, groups and `start`. Triggers and `exclude` are not in it. A `daggry tenant apply` during the run changes nothing for it. |
 | `urgent` | boolean | no | derived | Present and `true` when the run was started urgent: it goes first among the runs that wait. |
-| `image_digest` | string | yes | derived | Non-empty. The digest of the job image. |
+| `image_digest` | string | yes | derived | Non-empty. The digest of the runner image. Daggry resolves the project's `image`, a tag or a digest, when the run starts, and pins the digest. |
+| `services` | array of objects | no | derived | Present when the project declares a service. Each is a `service` (its name in the project config) and an `image_digest`, the digest of its image, resolved when the run started. |
 | `workflow_digest` | string | yes | derived | Non-empty. SHA-256 hex of the exact bytes of the workflow file. |
 
 `boundary_rules` holds one string for each rule, in two groups.
@@ -2947,7 +2948,32 @@ In the example, `org` is the alias the tenant config gives the organisation's ca
       "type": "string",
       "minLength": 1,
       "x-fact-class": "derived",
-      "description": "The digest of the job image."
+      "description": "The digest of the runner image. Daggry resolves the project's image, a tag or a digest, when the run starts and pins the digest."
+    },
+    "services": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "service",
+          "image_digest"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "service": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The name of the service in the project config."
+          },
+          "image_digest": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The digest of the service image, resolved when the run started."
+          }
+        }
+      },
+      "x-fact-class": "derived",
+      "description": "The services the run can use, each with the digest of its image. Absent when the project declares no service."
     },
     "order": {
       "type": "array",
@@ -3245,7 +3271,7 @@ In the example, `org` is the alias the tenant config gives the organisation's ca
       "type": "string",
       "pattern": "^[0-9a-f]{64}$",
       "x-fact-class": "derived",
-      "description": "The digest of the stored resolved tenant view the run was started under: engines, fallback, reader, network permits, require_approval, limits, channels, images, rubrics, catalog pins, groups and start. Not triggers or exclude. A later tenant apply changes nothing for the run."
+      "description": "The digest of the stored resolved tenant view the run was started under: engines, fallback, reader, require_approval, limits, channels, registries, rubrics, catalog pins, groups and start. Not triggers or exclude. A later tenant apply changes nothing for the run."
     },
     "urgent": {
       "type": "boolean",
@@ -3533,7 +3559,7 @@ Every field has one class or none, and a pass rests on `derived` fields and on a
 | | `revision`, `paths` | claimed |
 | `daggry/observation` | `event`, `step`, `attempt`, `reason`, `path`, `effect`, `kind`, `version`, `ref`, `revision`, `approved_change`, `engine`, `group`, `request`, `posted_at`, `limit`, `config_digest`, `changes`, `trigger`, `workspace`, `key_id`, `public_key`, `as`, `detail` | derived |
 | | `amount`: claimed by the engine module, summed by code | claimed |
-| `daggry/run_lock` | `workflow_digest`, `workflow_author`, `image_digest`, `order`, `references`, `validators`, `lists`, `specialists`, `groups`, `start`, `boundary_rules`, `baseline`, `limits`, `view_digest`, `urgent` | derived |
+| `daggry/run_lock` | `workflow_digest`, `workflow_author`, `image_digest`, `services`, `order`, `references`, `validators`, `lists`, `specialists`, `groups`, `start`, `boundary_rules`, `baseline`, `limits`, `view_digest`, `urgent` | derived |
 | `daggry/work_item` | `objective`, `workspace`, `request`, `repository`, `issue` | claimed |
 | | `origin`, `trigger`, `event`, `author`, `tier`, `related`, `related_revision` | derived |
 | A body of a kind of your own | Every field | claimed |

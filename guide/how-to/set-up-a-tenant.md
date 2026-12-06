@@ -25,7 +25,7 @@ defaults:
 
 1. **Install the App on the repository.** The cluster admin does that once: see [Connect GitHub](/guide/how-to/deploy#install-daggry). A repository with the App and a `.daggry/project.yaml` is a project of the tenant, and you do not list it.
 2. **Name who can say yes.** `groups` lists people as GitHub logins, `github:<login>`. Daggry looks up each login when you apply the file and stores the account id. A workflow asks a group, never a person, and any one member can say yes.
-3. **Give the engine a credential.** `engines` names your engine, the module that runs it (`uses`) and a stored secret (`credential`). The file never holds the secret.
+3. **Give the engine a credential.** `engines` names your engine, the module that runs it (`uses`) and the name of a variable of the control plane that holds the credential (`credential`). The file never holds the value.
 4. **Add one trigger.** `triggers` connects a label to a workflow. It sits in `defaults`, so it holds for every repository of the installation.
 
 Apply the file with `daggry tenant apply tenant.yaml`. Daggry validates it, asks GitHub, checks each catalog digest, stores the resolved view, seals its digest and what changed, and answers with the resolved view. Read it to find a mistyped login. For what the view holds, see [What Daggry stores when it saves the document](/reference/tenant-config#what-daggry-stores-when-it-saves-the-document).
@@ -93,13 +93,13 @@ Every other key is optional. Add one when you need it.
 | Choose where the conversation of a run can happen | `channels` | [defaults](/reference/tenant-config#defaults) |
 | Let Daggry read a reply in words as a yes | `reader` | [`reader`](/reference/tenant-config#reader) |
 | Keep work going when an engine is down | `fallback` on an engine | [`engines`](/reference/tenant-config#engines) |
-| Let commands reach the network | `network: open`, or a list of hosts | [network](/reference/tenant-config#network) |
+| Pull an image from a private registry | `registries` | [`registries`](/reference/tenant-config#registries) |
 | Count a model's verdict | The digest of an approved rubric in `rubrics` | [`rubrics`](/reference/tenant-config#rubrics) |
 | Bound the time of a run | `limits.run_timeout` | [limits](/reference/tenant-config#limits) |
 | Pause a trigger | `enabled: false` on it | [Triggers](/reference/tenant-config#triggers) |
 | Let people watch runs without changing anything | The read token, `tokens.readToken` in the chart values | [HTTP API](/reference/api#conventions) |
 
-A catalog, a project and a workflow can only narrow what the tenant config allows. See [The five places](/reference/names#the-five-places).
+A project, a step and a command can lower a limit of the tenant config and never raise it. See [What a lower place can narrow](/reference/tenant-config#what-a-lower-place-can-narrow).
 
 A run keeps the tenant config it started under. When you apply a change while a run works, the run does not see it.
 
