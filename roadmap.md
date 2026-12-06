@@ -14,8 +14,8 @@ A wave is a milestone, accepted when its exit test passes. The exit test is writ
 
 ### Exit tests
 
-- **Wave 1.** For a software project, a real issue becomes a pull request with no human input beyond approving the plan, a step cannot tamper with the log, the stored files or a protected path, the validator measures exactly the version that is delivered, and a runner that is killed mid-run is replaced by a retry of the job.
-- **Wave 2.** A real work item runs with a lead and one delegate, and a plan dialogue of several turns ends in an approval bound to the plan's digest.
+- **Wave 1.** For a software project, a real issue becomes a pull request with no human input beyond approving the plan, a step cannot tamper with the log, the stored files or a protected path, the validator measures exactly the version that is delivered, and a runner that is killed mid-run is replaced by a new try of the job.
+- **Wave 2.** A real work item runs with a lead and one delegate, and a plan dialogue of several rounds ends in an approval bound to the plan's digest.
 - **Wave 3.** A model validator decides one criterion of an approved plan on a delivered change, and a review of a finished run opens a work item whose citations code confirms.
 
 ::: details What does the design hold beyond the three waves?
@@ -30,11 +30,11 @@ The design holds more than the three waves build. No item in the table belongs t
 | Deciding from the size of a change | Limits, and a merge with no person where one holds. See [A limit](/reference/validators#a-limit). |
 | Workflows a model writes | A workflow file that a model writes for one request, held to the tenant's `model_workflows`. See [Workflows a model writes](/reference/workflow-rules#workflows-a-model-writes). |
 | Replaceable parts | Each part behind a published contract with published tests. See [Part contracts](/reference/conformance#part-contracts). |
-| Signed head | A signed chain head kept outside the cluster, so that dropping entries from the end of a chain is visible. |
-| Revocation and tombstoning | Revoking an approval as its own artifact. Removing a transcript blob without breaking the chain. |
+| Signed head | A chain head that Daggry signs and publishes outside the cluster. A team can keep the head that `daggry verify` prints. |
+| Revocation and tombstoning | Revoking an approval as its own artifact. Removing a transcript blob without breaking the chain. See [Plans for later waves](#plans-for-later-waves). |
 | Decoding an older version | A reader decodes an older envelope format for audit only. |
 | Validators from outside Daggry | A way for a party outside Daggry to ship validators that read sealed records. |
-| `stop` and `retry` | CLI commands to stop a run and to retry one. |
+| `retry` | A CLI command to retry a run. |
 | `doctor` and `update` | Commands to repair an installation and to update it with a health-gated rollback. |
 | `harness_change` workflow | The one path for changing agent instruction and tool-setting files. |
 | More approval reasons | `answer-to-question` and `review-of-handover`, the second being a review of what one step passes to the next. |
@@ -51,6 +51,14 @@ See [What a workflow cannot say](/reference/workflow-schema#what-a-workflow-cann
 The design lists these as non-goals: a web interface, a policy language, a code index, agent memory, evaluations and a plugin marketplace.
 :::
 
+## Plans for later waves
+
+Daggry plans these for a later wave. Until then, the pages state the limit where it matters.
+
+- **A login for each person on the command line.** A person signs in with a GitHub device login, and each approval or stop from the command line is recorded as that person. Until then, see the limit in [CLI](/reference/cli#environment-variables).
+- **A read area.** Daggry has no way to keep a path from the model: a step can read the whole workspace. A read area names paths that a step cannot read. Until then, keep secrets and personal data out of the repositories Daggry works on. See [What a seal does not prove](/guide/concepts/trust#what-a-seal-does-not-prove).
+- **Erasing personal data.** A way to remove personal data from a comment or an objective without breaking the chain. Until then a sealed record cannot be erased, so keep personal data out of issues, pull requests and comments.
+
 ## Open points
 
 Read the group that concerns what you build on. The design leaves these points undecided.
@@ -58,40 +66,22 @@ Read the group that concerns what you build on. The design leaves these points u
 **Workflows and runs**
 
 - **Two amenders with no order.** Two steps that amend one kind and share no other kind are refused, and the order they are written in does not count. Whether file order could settle it is open.
-- **The `turns` bound.** An agent that has used its turns is stuck. Which observation is sealed then, and whether a grant gives more turns or more attempts, is not defined.
-- **What the run lock pins.** It pins the order, the named lists, every reference with its digest, the groups, `start` and the author of the workflow. Whether it pins the rest of the resolved view is open.
 - **The cost of a put-back.** Whether a write that Daggry puts back should cost the step anything beyond the try it happened in is open.
 - **Run inputs other than a spec.** Whether a person can hand in a plan or a change as a run input, and how, is not defined.
-- **The baseline of a run that starts again.** A new run for the same issue works from the last sealed change of the earlier run. Which version is then its baseline, and whether a step that writes the tests first still passes when the earlier work is in it, is not defined.
+- **A run that starts again.** A new run for the same issue works from the last sealed change of the earlier run, and its baseline is the head of the default branch. Whether a step that writes the tests first still passes when the earlier work is in it is not defined.
 - **An absent `writes`.** Whether a specialist or a command with no `writes` can write nothing, or anything the other limits allow, is not defined.
 - **A write outside `writes`.** It is put back and sealed with the event `protected-restored`. The `reason` the observation carries is not defined.
-- **`$DAGGRY_HANDIN` and `$DAGGRY_ARTIFACTS`.** The two variables are proposed names.
-- **A model validator in a catalog.** A catalog can hold one. Who approves its rubric is not defined.
-- **How a person approves a rubric.** A model validator counts once a person approved its rubric. How the person approves it, and what a step does with a `pass` verdict that does not count yet, is not defined.
 - **When an `else` person is asked.** A limit with `else` that does not hold is answered by a person. Whether that person is also asked when another entry of the same pass failed is not defined.
-- **The rubric approval and the model in the trail.** A model validator uses a rubric that a person approves, and a model. The run lock holds neither, so the trail does not show them.
-- **The update before a merge.** `daggry/merge_pull_request` brings the branch up to date before it merges. Whether that update is sealed as a change of its own, which would supersede the approval of the change before it, is not defined.
-- **What the merge runs.** `daggry/merge_pull_request` runs validators on the result before it merges. Which ones, such as the list `project/core`, the canonical validator or the entries of the step that produced the change, is not defined.
-- **The link to an earlier run.** A new run for the same issue links to the trail of the earlier run. The field that holds the link is not defined.
 
 **People and the thread**
 
-- **The caller on the command line.** `daggry approve` records the caller's GitHub account as the author of the approval. How the CLI proves that account is not defined.
 - **Replies on the channel `cli`.** `daggry approve` says yes. No command is defined for a reply that is not a yes or for an answer to an agent's question.
-- **Opening a frozen path.** In the thread, a member of a pinned group can open a frozen path without being asked. On the command line, `--unfreeze` is valid only while the run waits for a person. Whether the difference is intended is open.
-- **Stopping a run with no issue.** A run stops when its label is removed or its issue or pull request is closed. How a run that has neither is stopped is not defined.
-- **How GitHub events reach the control plane.** Whether the events of a run are delivered by the App's webhook or fetched without one is not defined: a label added or removed, a comment, a review, a reaction such as a thumbs-up, and an issue or a pull request closed.
-- **The permission for required status checks.** Which permission lets Daggry read the repository's own required status checks is not defined.
-- **Tiers on other channels.** The tiers `member` and `writer` rest on the permission to write to the repository. What replaces that check on a channel other than `github-issue` is not defined.
-- **A reply by an agent.** An agent's post in the thread is sealed as an input, and a question that makes the run wait seals nothing. Whether a turn is sealed as an input is open.
-- **A scheduled run on `cli`.** On `github-issue`, Daggry opens an issue for each scheduled run. Whether a run whose only channel is `cli` opens one is not defined.
+- **Tiers on other channels.** The tier `writer` rests on the permission to write to the repository, and an approval rests on membership of the asked group. What replaces the write check on a channel other than `github-issue` is not defined.
+- **A reply by an agent.** An agent's post in the thread is sealed as an input, and a question that makes the run wait is sealed as an `asked` observation.
 - **A disagreement about a frozen path.** The design has the unfreeze grant. Wave 2 names more: a way to settle a disagreement. Its form is open.
 
 **The tenant config and catalogs**
 
-- **Loading the tenant config.** The control plane holds the document. How a tenant admin loads it there, and changes it, is not defined. The load includes a save that asks GitHub: it resolves each login and checks each repository of an entry.
-- **A step with no network.** A step with `needs.network: none` has no network. What an agent step then can reach, such as its engine, is not defined.
-- **A catalog's digest.** How a tenant admin obtains the digest to pin is not defined.
 - **The catalog file.** The name `catalog.yaml` at the root of the catalog's workspace is a choice.
 
 **Commands and records**
@@ -99,7 +89,7 @@ Read the group that concerns what you build on. The design leaves these points u
 - **Handing in a run input.** A member of a pinned group hands it in, through the thread. No command for it is defined.
 - **`daggry inspect` and the tenant.** The resolved view holds forced approvals and digests, which depend on the tenant config and the workspace. It also shows each login with its id, each repository as a project, excluded or without a project config, who can start a run in each project, each trigger as live or "no workflow", and what fixes each module that a `uses` names. How the command names the workspace, and the route behind it, are not defined.
 - **The states of a step in `daggry status`.** Each step has a state with a reason. The field that carries them in a status report is not defined.
-- **New fields of records.** The field names of the new observation events, of the order, the references, the named lists, the groups and the start in a run lock, and of the validator, the group, the channel and the step in an approval are proposed.
+- **New fields of records.** The field names of the observation events, of the order, the references, the named lists, the groups, the start, the baseline and the limits in a run lock, and of the validator, the group, the channel, the route, the request and the step in an approval are proposed.
 - **The attempt of a step in a record.** No stamped key carries it. `daggry/attempt` counts the tries of a job.
 
 **Names and modules**
@@ -121,13 +111,12 @@ Where the design gives a direction and no detail, Daggry makes a choice. Each ch
 - **The lineage of a record.** A version names the versions its step consumed, the version before it and every input sealed since. A reply from the group that is asked names the version it was asked about. See [What points at what](/reference/evidence-trail#what-points-at-what).
 - **How a verdict is bound to a version.** The version a verdict decides on is the first of its `parents`. See [daggry/verdict](/reference/kinds#daggry-verdict).
 - **The ids of records.** `spec-<n>` and `plan-<n>`, counted for each kind in a run, `<kind>-<n>` for a body of a kind of your own and `<step>-delivered-<n>` for a delivery. See [Who seals what](/reference/kinds#who-seals-what).
-- **The fields of the observation events.** `kind` and `version` on `effect-delivered`, and `step` and `reason` on `attempts-exhausted`, `step-stale` and `wait-expired`. See [daggry/observation](/reference/kinds#daggry-observation).
+- **The fields of the observation events.** `kind`, `version`, `revision` and `approved_change` on `effect-delivered`, `step` and `reason` on `attempts-exhausted`, `step-stale` and `wait-expired`, and the closed lists of `reason` on `run-stopped` and `start-skipped`. See [daggry/observation](/reference/kinds#daggry-observation).
 - **The baseline proof in a record.** The `validator` of the verdict is `daggry/fails_on_baseline`, and its fact is `red`. See [Baseline proof](/reference/validators#baseline-proof).
-- **The tiers of an input and how a yes is read.** Four tiers. A thumbs-up, an approving review or a clear yes in words. See [Comments and approvals](/reference/conversation#who-daggry-listens-to).
+- **The tiers of an input and how a yes is read.** Four tiers. Three routes count as a yes: an approving review, a reply to Daggry's latest request and `daggry approve` with the digest. At a step with an effect, only a review or the command counts. A reply is read as yes, not-yes or unclear. See [What counts as a yes](/reference/conversation#what-counts-as-a-yes).
+- **The reader.** The engine that reads replies is named in `reader`. See [`reader`](/reference/tenant-config#reader).
 - **How a run starts by name.** `daggry run --workflow <reference>`. See [CLI](/reference/cli).
-- **What the merge does beyond marking the pull request ready.** It brings the branch up to date, runs validators on the result, waits for the repository's own required status checks and squashes. See [Effects](/reference/platform#effects).
 - **Defaults for a key a tenant config leaves out.** The defaults Daggry ships for `limits` and for each repository setting. See [Tenant config](/reference/tenant-config).
-- **The unit of `max_spend`.** The unit your installation bills in. See [Project config](/reference/project-config#specialists).
 - **How a reader shows a superseded approval.** `daggry logs` prints `superseded-by:<id>`. No field records it. See [Superseded approvals](/reference/evidence-trail#superseded-approvals).
 
 ## Next steps

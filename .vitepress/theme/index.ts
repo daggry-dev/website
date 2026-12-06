@@ -35,7 +35,7 @@ import WorkflowAnatomy from './WorkflowAnatomy.vue'
 import StepTrail from './StepTrail.vue'
 import NameShapes from './NameShapes.vue'
 import ReworkRound from './ReworkRound.vue'
-import Missions from './Missions.vue'
+import WorkKinds from './WorkKinds.vue'
 import SpecialistReceives from './SpecialistReceives.vue'
 import AttemptRounds from './AttemptRounds.vue'
 import IssueThread from './IssueThread.vue'
@@ -83,7 +83,7 @@ export default {
     app.component('StepTrail', StepTrail)
     app.component('NameShapes', NameShapes)
     app.component('ReworkRound', ReworkRound)
-    app.component('Missions', Missions)
+    app.component('WorkKinds', WorkKinds)
     app.component('SpecialistReceives', SpecialistReceives)
     app.component('AttemptRounds', AttemptRounds)
     app.component('IssueThread', IssueThread)

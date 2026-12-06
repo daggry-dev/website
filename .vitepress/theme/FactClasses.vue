@@ -3,7 +3,7 @@ import DgGrid from './DgGrid.vue'
 const cols = [
   {
     "who": "claimed",
-    "t": "An agent or a person wrote it",
+    "t": "An agent, a person or an engine module reported it",
     "tone": "rose",
     "items": [
       "an agent's statement that the tests pass",

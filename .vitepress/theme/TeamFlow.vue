@@ -7,14 +7,14 @@ const stages = [
   { lane: 0, t: 'Approve the spec', d: 'product_owner: a yes, or a reply.', rec: 'input, approval' },
   { lane: 1, t: 'architect: the software architect writes the plan', d: 'Asks when something is unclear.', rec: 'plan' },
   { lane: 0, t: 'Approve the plan', d: 'product_owner: a yes, or a reply.', rec: 'input, approval' },
-  { lane: 1, t: 'test_writer: the test engineer writes a test for each criterion', d: 'The tests are frozen when the step passes.', rec: 'change' },
+  { lane: 1, t: 'test_writer: the test engineer writes a test for each criterion', d: 'The whole area of tests is frozen when the step passes.', rec: 'change' },
   { lane: 2, t: 'daggry/fails_on_baseline decides', d: 'Each new test fails on the baseline.', rec: 'measurement, verdict' },
   { lane: 1, t: 'dev: the developer does the work', d: 'Tries again on what still fails.', rec: 'change' },
   { lane: 2, t: 'org/devgate and daggry/coverage decide', d: 'On a clean copy, after every try.', rec: 'measurement, verdict' },
   { lane: 2, t: 'open: a draft pull request', d: 'daggry/open_pull_request', rec: 'observation' },
   { lane: 1, t: 'code_review: the code reviewer writes a review', d: 'Reads the spec, the plan and the change.', rec: 'review' },
-  { lane: 0, t: 'Approve the change', d: 'maintainer: a yes, or a reply that goes back to dev.', rec: 'input, approval' },
-  { lane: 2, t: 'merge: the pull request is merged', d: 'daggry/merge_pull_request', rec: 'observation' },
+  { lane: 0, t: 'Approve the change', d: 'maintainer: an approving review or daggry approve. A reply goes back to dev.', rec: 'input, approval' },
+  { lane: 2, t: 'merge: the pull request is merged', d: 'daggry/merge_pull_request, for the approved head.', rec: 'observation' },
 ]
 </script>
 
@@ -40,7 +40,7 @@ const stages = [
       specialists work in turn: the product manager writes the spec, the software architect the plan, the test engineer
       a test for each criterion, the developer the work and the code reviewer a review. Validators decide on the tests and
       on the work: daggry/fails_on_baseline on the tests, then org/devgate and daggry/coverage on a clean copy after every try of
-      the developer. Two effects deliver: one opens a draft pull request, and one merges it after your yes. Every stage
+      the developer. Two effects deliver: one opens a draft pull request, and one merges the approved head after your approving review. Every stage
       seals records, named in the last column.
     </figcaption>
   </figure>

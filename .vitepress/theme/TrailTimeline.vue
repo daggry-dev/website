@@ -5,13 +5,13 @@ const lanes = ['A person', 'A specialist', 'Code']
 type Row = { stage?: string; gap?: string; lane?: number; kind?: string; id?: string; d?: string; p?: string[] }
 const rows: Row[] = [
   { stage: 'The run starts' },
-  { lane: 2, kind: 'run_lock', id: 'run-lock', d: 'Pins the workflow, the order of its steps, the five specialists, the validators, each named list a step names and each list inside it, and the groups with their members.', p: [] },
-  { lane: 2, kind: 'work_item', id: 'work-item', d: 'The objective: the issue Anna labelled.', p: [] },
+  { lane: 2, kind: 'work_item', id: 'work-item', d: 'The objective: the issue Anna labelled, with her as author at the tier member. Sealed when the run is accepted.', p: [] },
+  { lane: 2, kind: 'run_lock', id: 'run-lock', d: 'Sealed when the first job starts. Pins the workflow, the order of its steps, the five specialists, the validators, each named list a step names and each list inside it, the groups with their members, the baseline, the limits and the digest of the tenant view.', p: [] },
   { stage: 'pm' },
   { lane: 1, kind: 'spec', id: 'spec-1', d: 'product_manager: four acceptance criteria.', p: ['work-item'] },
   { lane: 0, kind: 'input', id: 'input-1', d: 'Anna, product owner: "Add status filtering, leave out PII."', p: ['spec-1'] },
   { lane: 1, kind: 'spec', id: 'spec-2', d: 'product_manager: five criteria.', p: ['work-item', 'spec-1', 'input-1'] },
-  { lane: 0, kind: 'approval', id: 'approval-1', d: 'Anna: a thumbs-up.', p: ['spec-2'] },
+  { lane: 0, kind: 'approval', id: 'approval-1', d: 'Anna: a yes to the latest request.', p: ['spec-2'] },
   { stage: 'architect' },
   { lane: 0, kind: 'input', id: 'input-2', d: "Anna answers the software architect's question.", p: ['spec-2'] },
   { lane: 1, kind: 'plan', id: 'plan-1', d: 'software_architect: the first plan.', p: ['spec-2', 'input-2'] },
@@ -19,7 +19,7 @@ const rows: Row[] = [
   { lane: 1, kind: 'plan', id: 'plan-2', d: 'software_architect: the second plan, with six criteria.', p: ['spec-2', 'plan-1', 'input-3'] },
   { lane: 0, kind: 'approval', id: 'approval-2', d: 'Anna: "Looks good, go ahead."', p: ['plan-2'] },
   { stage: 'test_writer' },
-  { lane: 1, kind: 'change', id: 'change-1', d: 'test_engineer: one test for each criterion. The files it wrote in the area tests are frozen.', p: ['plan-2'] },
+  { lane: 1, kind: 'change', id: 'change-1', d: 'test_engineer: one test for each criterion. The whole area tests is frozen from the end of the step.', p: ['plan-2'] },
   { lane: 2, kind: 'measurement', id: 'test_writer-red', d: 'One for each criterion: the frozen test fails on the baseline.', p: ['change-1'] },
   { lane: 2, kind: 'verdict', id: 'verdict-1', d: 'daggry/fails_on_baseline: pass.', p: ['change-1', 'test_writer-red', 'plan-2'] },
   { stage: 'dev, attempt 1' },
@@ -48,7 +48,7 @@ const rows: Row[] = [
   { lane: 1, kind: 'review', id: 'review-2', d: 'code_reviewer: the review of the new change.', p: ['spec-2', 'plan-2', 'change-5', 'review-1', 'input-5'] },
   { stage: 'merge' },
   { lane: 0, kind: 'approval', id: 'approval-3', d: 'Ben: an approving review.', p: ['change-5'] },
-  { lane: 2, kind: 'observation', id: 'merge-delivered-1', d: 'effect-delivered: merged as one commit. Version 1 of daggry/merge_commit.', p: ['change-5', 'open-delivered-2', 'review-2'] },
+  { lane: 2, kind: 'observation', id: 'merge-delivered-1', d: 'effect-delivered: merged as one commit. Version 1 of daggry/merge_commit, with the commit and the digest of change-5 as the approved change.', p: ['change-5', 'open-delivered-2', 'review-2'] },
 ]
 const tone = ['warm', 'cool', 'rose']
 </script>
@@ -78,7 +78,7 @@ const tone = ['warm', 'cool', 'rose']
     <figcaption class="cap">
       Read the run of <code>issue_to_pr</code> from top to bottom, in the order of the trail. The column
       says who caused each record: a person, a specialist or code. Code seals all of them. Follow the last column to
-      the record's parents. The run lock and the work item open the run. Spec 2 names the work item, spec 1 and Anna's
+      the record's parents. The work item and the run lock open the run. Spec 2 names the work item, spec 1 and Anna's
       reply, and her approval is bound to spec 2. The plan goes the same way. The test engineer's change 1 holds the
       frozen tests, and a verdict confirms that each test fails on the baseline. The developer's changes 2 to 4 each
       get measurements and verdicts, and each names the plan and the change before it. Change 4 passes. The draft pull
@@ -86,7 +86,8 @@ const tone = ['warm', 'cool', 'rose']
       merge Ben replies with a request, which is sealed as an input. The developer seals change 5, which names change
       4 and both replies. Two observations record that two steps will run again: the pull request is updated and a
       second review is sealed. Ben's approval is bound to change 5, and the merge names change 5, the pull request and
-      the second review.
+      the second review. The merge record holds the commit of the merge and the digest of change 5, so the
+      approved version and the merged version are the same.
     </figcaption>
   </figure>
 </template>

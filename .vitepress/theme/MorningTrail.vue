@@ -8,7 +8,7 @@ const records = [
   { t: '23:17', h: 'Tests written and shown to fail', d: 'One for each criterion. Every new test fails on the code as it was, so each test tests something.', by: 'validated by code', fp: '4b7a', prev: '9c1e' },
   { gap: 'Tries 1 to 3: the agent works on what still fails and code re-runs every test, 23:40 to 05:30' },
   { t: '05:41', h: 'Tests pass on a clean copy', d: 'Code re-ran every test on a fresh copy of the code: 0 failures, all five criteria covered.', by: 'validated by code', fp: 'e0d3', prev: '2f6a' },
-  { t: '06:03', h: 'Pull request opened', d: 'Ready for your review on the pull request, with this trail beside it. Your comments there join the trail.', by: 'recorded by code', fp: 'a41f', prev: 'e0d3' },
+  { t: '06:03', h: 'Pull request opened', d: 'Opened as a draft, and marked ready now that the run has passed.', by: 'recorded by code', fp: 'a41f', prev: 'e0d3' },
 ] as const
 </script>
 

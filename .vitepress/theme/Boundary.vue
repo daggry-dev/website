@@ -41,7 +41,7 @@ const protectedItems = [
           </div>
         </div>
       </div>
-      <p class="outside">Never in the runner: the signing key and the forge key. The runner's token works for this one workspace only.</p>
+      <p class="outside">Never in the runner: the signing key and the forge key. The runner holds a read-only clone token for this one workspace, and the control plane pushes the sealed change.</p>
     </div>
     <figcaption class="cap">
       Inside its runner an agent can edit files in the areas its specialist can write,

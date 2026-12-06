@@ -48,7 +48,7 @@ const rows = [
 </script>
 
 <template>
-  <DgRows :rows="rows" left="the mission" right="the workflow and who works">
-    Four missions on one project. The label factory on an issue starts the workflow issue_to_pr with five specialists: a product owner approves the spec and the plan, and a maintainer approves the change before the merge. The label docs starts fix_docs with the technical writer, and a small change inside docs merges with no person. A schedule starts nightly_export every night with a standing objective: a command produces the export and a validator decides. The command daggry run starts fix_docs with the objective as text. Each run seals its objective, its work and what decided on it in the same kind of evidence trail.
+  <DgRows :rows="rows" left="the kind of work" right="the workflow and who works">
+    Four kinds of work on one project. The label factory on an issue starts the workflow issue_to_pr with five specialists: a product owner approves the spec and the plan, and a maintainer approves the change before the merge. The label docs starts fix_docs with the technical writer, and a small change inside docs merges with no person. A schedule starts nightly_export every night with a standing objective: a command produces the export and a validator decides. The command daggry run starts fix_docs with the objective as text. Each run seals its objective, its work and what decided on it in the same kind of evidence trail.
   </DgRows>
 </template>
