@@ -61,25 +61,29 @@ The control plane stamps the `daggry/*` keys from its own state. It never takes 
 | Key | Value | Stamped on |
 |---|---|---|
 | `daggry/tenant` | string, the tenant id | every artifact |
-| `daggry/run` | string, the run id | every artifact |
+| `daggry/run` | string, the run id | every artifact except a tenant observation |
 | `daggry/job` | string, the job id | an artifact sealed for a job |
 | `daggry/attempt` | integer, 1 or more: which try of the job this is | an artifact sealed while a runner works on a job |
 | `daggry/step` | string, the step name | an artifact sealed in a step |
 | `daggry/specialist` | string, the reference of the step's specialist, such as `project/developer` | an artifact an agent step sealed |
 | `daggry/specialist_digest` | string, the digest of that specialist's whole folder | an artifact an agent step sealed |
+| `daggry/engine` | string, the name of the engine entry that did the work, such as `coder` | an artifact an agent step sealed, a call of a model validator, and an approval that was read from words |
+| `daggry/model` | string, the id of the model that did the work | the same artifacts as `daggry/engine` |
 
 | Kinds | Keys |
 |---|---|
 | `run_lock`, `work_item` | tenant, run |
 | `spec`, `plan`, `change`, a body of a kind of your own, `measurement`, `verdict` | tenant, run, job, attempt, step |
-| Any of those, when an agent step sealed it | Also specialist and specialist_digest. |
+| Any of those, when an agent step sealed it | Also specialist, specialist_digest, engine and model. |
+| A `verdict` of a model validator, and an approval that was read from words | Also engine and model. |
 | An `approval`, and an `input` sealed while a step waits for a person | tenant, run, job, step. No `daggry/attempt`, because no runner works during the wait. |
 | Any other `input`, and a `spec` a person hands in as a run input | tenant, run |
-| `observation` | tenant, run, and the job, the attempt and the step it happened in, where there is one. An effect runs in the control plane, so the `observation` of an effect step carries the step and no attempt. |
+| `observation` | tenant, run, and the job, the attempt and the step it happened in, where there is one. An effect runs in the control plane, so the `observation` of an effect step carries the step and no attempt. A `usage` observation also carries engine and model. The `usage` of a call of the reader carries no step, because no step asked for it. |
+| A tenant `observation` (`tenant-applied`, `key-rotated`, `start-skipped`, `start-refused`) | tenant only. It belongs to no run. |
 
-`daggry/attempt` counts the tries of a job by a runner: a new runner that takes over after a crash is a retry of the job, and the number goes up. It does not count the attempts of a step, which `attempts` in a workflow bounds. To tell the tries of a step apart, read the ids of the versions it sealed: `change-2`, `change-3`. See [Bounds](/reference/workflow-rules#bounds).
+`daggry/attempt` counts the tries of a job by a runner, from 1 for the first start. A new runner that takes over after a crash is a retry of the job, and the number goes up. The key does not count the attempts of a step, which `attempts` in a workflow bounds. To tell the tries of a step apart, read the ids of the versions it sealed: `change-2`, `change-3`. See [Bounds](/reference/workflow-rules#bounds).
 
-The two specialist keys say who did the work: which specialist, and which version of its folder, with its instructions and skills. The same reference and digest are pinned in the [run lock](/reference/kinds#daggry-run-lock). Trace ids and a retention class are not stamped.
+The two specialist keys say who did the work: which specialist, and which version of its folder, with its instructions and skills. The same reference and digest are pinned in the [run lock](/reference/kinds#daggry-run-lock). The two engine keys say which engine entry and which model did it. When an engine falls back to another, the record of each try names the one that answered. See [Engine failure](/reference/workflow-rules#engine-failure). Trace ids and a retention class are not stamped.
 
 ## Canonical JSON
 
@@ -160,7 +164,7 @@ One Ed25519 key, held by the control plane, signs every artifact. The signature 
 |---|---|
 | Signature | 64 Ed25519 bytes, as 128 lowercase hex digits. Checked with strict verification. |
 | Key id | The text `ed25519-` followed by the first 16 hex digits of the SHA-256 of the 32-byte public key. |
-| Public key | Served by key id. A request `{ "key_id" }` answers `{ "key_id", "public_key" }`, the key as 64 lowercase hex digits. See [HTTP API](/reference/api). |
+| Public key | Served by key id, for every key that ever signed an entry. After a [key rotation](/reference/cli#daggry-key-rotate) each entry names the key that signed it, and a verifier takes the public key by that `key_id`. The `key-rotated` record is signed by the old key and carries the new public key in its body. From then on every entry must be signed by the key it names, and the old key must not sign again. A request `{ "key_id" }` answers `{ "key_id", "public_key" }`, the key as 64 lowercase hex digits. See [HTTP API](/reference/api). |
 
 ## Log entry
 
@@ -206,7 +210,8 @@ A log entry holds the previous link and one sealed artifact. Replace each `<...>
 |---|---|
 | `entry <i>: prev does not match the link of the entry before it` | The chain is broken or reordered. An entry was removed, reordered or replaced. |
 | `entry <i>: digest does not match the content` | A covered field changed after the entry was sealed. |
-| `entry <i>: no public key for key id <id>` | The key id is unknown, so the signature cannot be checked. |
+| `entry <i>: no public key for key id <id>` | The key id is unknown: it is not in the key file and no `key-rotated` record that a trusted key signed introduced it. The signature cannot be checked. |
+| `entry <i>: signed by a retired key` | An entry after a `key-rotated` record that the earlier key signed again. After a rotation every entry must be signed by the key the rotation names. |
 | `entry <i>: signature does not verify` | The signature is wrong for this link and key. The entry was not sealed by the control plane's key. |
 | `entry <i>: <canonicalisation failure>` | A field cannot be written as canonical JSON. |
 | `blob <digest> does not hash to its digest` | A referenced blob changed: a stored file that the log references. |

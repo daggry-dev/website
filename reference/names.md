@@ -22,13 +22,13 @@ Three rules apply to every reference.
 
 An origin that is not `daggry`, `project` or an alias of your tenant, or `catalog/` outside a catalog file, refuses the run (`unknown-origin`). A known origin that does not define the name is `unresolved-reference`.
 
-Daggry resolves every reference when the run starts and pins its digest in the run lock.
+Daggry resolves every reference when the first job of the run starts and pins its digest in the run lock.
 
 These values are not references: `default_group`, `label`, `group`, `engine`, `needs.network`, `needs.tools`, `report`, `image`, a channel, a step name, a group in `start`, an identity such as `github:anna`, the `credential` of an engine and the keys of `meta`, such as `daggry/run`.
 
 ## Slots
 
-The place where a reference is written fixes what sort of thing it must be. A reference of another sort is refused (`wrong-sort`).
+The place where a reference is written fixes what sort of thing it must be. A reference of another sort is refused (`wrong-sort`). `daggry/claude-code` is the engine module that Daggry ships. Other engine modules can follow.
 
 | Slot | Sort | Origins |
 |---|---|---|
@@ -72,9 +72,9 @@ Everything a run uses is defined in one of five places, and each place answers o
 |---|---|---|---|---|
 | Workflow file (`.daggry/workflows/<name>.yaml`, or a catalog entry) | What happens in this piece of work, and what depends on what? | The workflow's author | `format`; `workflow.name`, `purpose`, `inputs`, `outputs`, `steps`; for each step `uses`, `lead` or `runs`, `consumes`, `produces`, `approvals`, `freeze`, `attempts` | A path, a command line, a person, a channel, text for an agent, a number other than `attempts` |
 | Project config (`.daggry/project.yaml`, `.daggry/specialists/`, `.daggry/workflows/`) | What is true of this repository, and what does `project/` mean in it? | The project owner | `tools`, `setup`, `areas`, `commands`, `validators`, `canonical`, `kinds`, `protect`; specialist folders | Which workflow runs, groups and their members, triggers, forced approvals, credentials |
-| Catalog (a workspace at a pinned digest) | What do several projects share and pin by digest? | A publisher: the organisation or a third party | `workflows`, `specialists`, `commands`, `validators`, `kinds`, each key a plain name | People, groups, triggers, credentials, areas |
+| Catalog (a workspace at a pinned commit id) | What do several projects share and pin by commit id? | A publisher: the organisation or a third party | `workflows`, `specialists`, `commands`, `validators`, `kinds`, each key a plain name | People, groups, triggers, credentials, areas |
 | What Daggry ships | What has behaviour that needs code? | A release | The modules `daggry/agent`, `daggry/command`, `daggry/rubric`, `daggry/human`, `daggry/limit`, the trigger modules and the engine modules; `daggry/open_pull_request`, `daggry/merge_pull_request`; `daggry/coverage`, `daggry/no_regression`, `daggry/fails_on_baseline`; the record kinds; the output formats; the loader and `daggry inspect`; the defaults; the states | Anything of yours |
-| Tenant config (in the control plane) | Who can approve, what starts a run, what is allowed, what are the limits, where are the secrets? | The tenant admin | `groups`, `default_group`, `catalogs`, `engines`, `images`, `limits`, `exclude`; in `defaults` and in an entry of `projects`, the nine settings `triggers`, `start`, `workflows`, `require_approval`, `channels`, `network`, `image`, `trust_project` and `model_workflows` | A path of a project, a validator, a specialist |
+| Tenant config (in the control plane) | Who can approve, what starts a run, what is allowed, what are the limits, where are the secrets? | The tenant admin | `groups`, `default_group`, `catalogs`, `engines`, `images`, `rubrics`, `limits`, `exclude`; in `defaults` and in an entry of `projects`, the nine settings `triggers`, `start`, `workflows`, `require_approval`, `channels`, `network`, `image`, `trust_project` and `model_workflows` | A path of a project, a validator, a specialist |
 
 **A lower place can only narrow.** The order is what Daggry ships, tenant config, catalog, project config, workflow file. See [Who can narrow what](/reference/tenant-config#who-can-narrow-what).
 
@@ -92,21 +92,23 @@ A name means one thing, so Daggry refuses anything that would give it two meanin
 
 ## When each check runs
 
-A file is checked twice: for its shape when it is read, and for its names when a run starts. The tenant config is checked when it is saved, because only then can Daggry ask GitHub.
+A file is checked twice: for its shape when it is read, and for its names at the trigger and again when the first job of a run starts. The tenant config is checked when it is saved, because only then can Daggry ask GitHub. For each cause and its record, see [Start checks](/reference/workflow-rules#start-checks).
 
 | File | What is checked | When |
 |---|---|---|
 | Workflow file, project config, catalog | The shape: the keys, the closed values and the strict YAML subset. | The file is read |
-| Workflow file, project config, catalog | The names: every reference resolves in its origin, in the sort its slot needs, and every `project/` requirement of a catalog entry is met. | A run starts |
+| Workflow file, project config, catalog | The names: every reference resolves in its origin, in the sort its slot needs. | The trigger or request, and the first job of the run |
+| Workflow file, project config, catalog | Every `project/` requirement of a catalog entry is met. A trigger skips a repository that fails this, and says nothing. | `daggry run`, and the first job of the run |
 | Tenant config | The shape and the rules inside the document: the groups that `start`, `default_group` and `effect_needs_group_of` name, an `image` that `images` holds, a `default_group` where `require_approval` or `model_workflows` appears. See [Names that resolve in the tenant config, and when](/reference/tenant-config#names-that-resolve-in-the-tenant-config-and-when). | The document is saved |
 | Tenant config | The names at GitHub: each login in a group (`unknown-login`) and each repository in `exclude` and `projects` (`unknown-repository`). Daggry stores the id of each, so a rename keeps its meaning. | The document is saved |
-| Tenant config | A workflow that lists `daggry/human` when the document has no `default_group`; a command or catalog entry that needs more network than the [permit](/reference/tenant-config#network) gives (`network-not-permitted`); a specialist `engine` that the tenant config lacks; the `group` of a person validator. | A run starts |
+| Tenant config | Each catalog digest: the commit must exist in `source` and its `catalog.yaml` must load. A failure refuses the save. | The document is applied |
+| Tenant config | A workflow that lists `daggry/human` when the document has no `default_group`; a command or catalog entry that needs more network than the [permit](/reference/tenant-config#network) gives (`network-not-permitted`); a specialist `engine` that the tenant config lacks; the `group` of a person validator; a tool that the image lacks; a rubric whose digest is not in `rubrics`. | The first job of the run |
 
-For the errors, see [Load errors](/reference/workflow-rules#load-errors).
+A trigger that cannot start a run seals `start-refused` with the error code, and posts one line where a thread exists. A run that is accepted is checked again when its lock is sealed, and ends `failed` with `run-refused` and the reason. For the errors, see [Load errors](/reference/workflow-rules#load-errors).
 
 ## Pinning
 
-A catalog can change its content under the same alias. Your runs use it only after a person accepts the new digest in `catalogs` of the [Tenant config](/reference/tenant-config#catalogs). To use two versions of one catalog, give them two aliases: `acme` and `acme_next`.
+A catalog can change its content under the same alias. Your runs use it only after a person accepts the new digest in `catalogs` of the [Tenant config](/reference/tenant-config#catalogs). A run pins the digest of the stored tenant view, `view_digest`, with the catalog pins in it, so a `daggry tenant apply` during a run changes nothing for that run. To use two versions of one catalog, give them two aliases: `acme` and `acme_next`.
 
 ## Requirements of a catalog entry
 

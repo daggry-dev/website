@@ -37,12 +37,12 @@ The result document a validator you define writes is not a sealed kind. Its sche
 | `daggry/plan` | How the work is built and proved: the criteria a specialist plans. | Control plane, from the body an agent step hands in. |
 | `daggry/measurement` | What a validator reported on one version. | Control plane, from the runner's record of a validator's run. |
 | `daggry/verdict` | What a validator decided from the evidence trail. | Control plane, from the validator's verdict body. |
-| `daggry/approval` | A person's yes, bound to one digest. | Control plane, when a member of the group that is asked says yes: a thumbs-up, an approving review, a clear yes in words or `daggry approve`. |
+| `daggry/approval` | A person's yes, bound to one digest. | Control plane, when a member of the group that is asked says yes: an approving review, a reply or `daggry approve`. |
 | `daggry/input` | Something said in the thread of a run. | Control plane, when a comment arrives, an agent posts in the thread or Daggry reports something, such as the reason a merge failed. |
 | `daggry/change` | A version of the workspace, the paths it changed and the frozen set. | Control plane, after it accepts the work of a step that produces `daggry/change`. |
-| `daggry/observation` | Something that happened in a run: an effect delivered its result, a protected path was restored, a step will run again, a step used its attempts or failed, or a wait expired. | Control plane, from the runner's report or from its own state. |
-| `daggry/run_lock` | What a run pins. | Control plane, at run start. |
-| `daggry/work_item` | The objective of a run, and the workspace and request it is for. | Control plane, at run start. |
+| `daggry/observation` | Something that happened in a run or in the tenant: an effect delivered its result, a protected path was restored, a step will run again, a try failed, a step used its attempts, a wait expired, an engine did not answer, a run was parked, stopped or refused, a try or call spent something, a group was asked, the head of a branch changed, a merge was blocked, a tenant config was applied, a signing key was rotated or a start was skipped or refused. | Control plane, from the runner's report or from its own state. |
+| `daggry/run_lock` | What a run pins. | Control plane, when the first job of the run starts. |
+| `daggry/work_item` | The objective of a run, and the workspace and request it is for. | Control plane, when the run is accepted. |
 
 Each kind is a JSON Schema (draft 2020-12) for the artifact's `body`. Every object in every schema refuses unknown fields. The `$id` of a schema is the kind and the format version: `daggry/plan@1`.
 
@@ -57,7 +57,7 @@ Each field table has these two columns besides the name, the type and the constr
 | Column | Meaning |
 |---|---|
 | Req | Whether the schema requires the field. |
-| Class | The field's fact class: `claimed` (an agent or a person wrote it), `derived` (code computed it from sealed records), `assessed` (a model validator's answer) or `-` (no class). A pass rests on `derived` fields, and on `assessed` fields once a person has approved the rubric. See [Fact classes](/reference/evidence-trail#fact-classes). |
+| Class | The field's fact class: `claimed` (an agent, a person or an engine module reported it), `derived` (code computed it from sealed records), `assessed` (a model validator's answer) or `-` (no class). A pass rests on `derived` fields, and on `assessed` fields once a person has approved the rubric. See [Fact classes](/reference/evidence-trail#fact-classes). |
 
 ### Who seals what
 
@@ -65,8 +65,8 @@ The control plane seals every kind.
 
 | Kind | Artifact id | `parents` |
 |---|---|---|
-| `run_lock` | `run-lock` | None. It starts the run. |
-| `work_item` | `work-item` | None. It starts the run. |
+| `work_item` | `work-item` | None. It is the first record of the run. |
+| `run_lock` | `run-lock` | None. The first job starts the lock. |
 | `spec` | `spec-<n>` | The latest version of each kind its step consumes. Then the spec before it, if there is one. Then every input sealed since. For a spec a person hands in as a run input: the work item. |
 | `plan` | `plan-<n>` | The same, with the plan before it. |
 | `change` | `change-<n>` | The same. For a step that amends the change, the change before it is one of the versions it consumes. |
@@ -75,7 +75,7 @@ The control plane seals every kind.
 | `verdict` | `verdict-<n>` | The version it decides on, first. Then the measurements it decided from, and the version of each kind its validator also reads: the plan for `daggry/coverage` and `daggry/fails_on_baseline`. |
 | `approval` | `approval-<n>` | The one version it approves. For a person's answer to a limit that did not hold: that version, then the limit's verdict. For a grant to a stuck step: the version the step last failed on. For an unfreeze grant: the latest change. For a yes to a workflow that a model wrote: the run lock. |
 | `input` | `input-<n>` | The version it answers. For a reply from the group that is asked: the version it was asked about. For any other input: the latest sealed spec, plan or change when it arrived, or the work item before the first. |
-| `observation` | `<step>-delivered-<n>` for a delivery, `<step>-restored-<n>` for a path put back, `observation-<n>` for any other | For a delivery: the versions its effect step consumes. For any other: what it concerns, such as the new version that made a step stale, or the latest change for a path put back. |
+| `observation` | `<step>-delivered-<n>` for a delivery, `<step>-restored-<n>` for a path put back, `observation-<n>` for any other. A tenant observation (`tenant-applied`, `key-rotated`, `start-skipped`, `start-refused`) is `observation-<n>`, counted in the tenant. | For a delivery: the versions its effect step consumes. For `usage`: the version the try produced, or the one it was asked about. For `asked`: the version it is asked about. For any other: what it concerns, such as the new version that made a step stale, or the latest change for a path put back. A tenant observation has none. |
 
 Read the table with these rules.
 
@@ -158,7 +158,7 @@ Follow the kind through the run.
 
 | Point | What happens |
 |---|---|
-| `model` hands in the body | The agent hands in the model with its hand-in tool. Daggry seals it as `tla_spec-1`. A command step hands in a body by writing the file `$DAGGRY_HANDIN/<kind>`. |
+| `model` hands in the body | The agent hands in the model with its hand-in tool. Daggry seals it as `tla_spec-1`. A command step hands in a body by writing the file `<kind>` in the directory `$DAGGRY_ARTIFACTS`. |
 | `tlc` decides on it | The validator `tlc` has `subjects: [project/tla_spec]`, so it measures the model and not a change. It finds the version it decides on under `$DAGGRY_ARTIFACTS/tla_spec`. |
 | `product_owner` approves it | The approval is bound to the digest of `tla_spec-1`. |
 | `implement` consumes it | The developer gets the body from the trail. The change names `tla_spec-1` as a parent. |
@@ -171,7 +171,7 @@ For `subjects` and `reads` on a validator, see [What a validator decides on](/re
 | A work product only | A kind of your own is something a step produces. It is never a decision, a fact kind or the work item. |
 | A body, not a file | A body is sealed in the trail. It is not a file in the workspace, and it reaches the repository only when a step writes it there as part of a change. |
 | Size | Daggry refuses a body larger than the tenant's `limits.body_bytes`. See [Limits](/reference/tenant-config#limits). |
-| In the trail | A record of its own, with the id `<kind>-<n>`. Every field of the body is `claimed`: an agent wrote it. |
+| In the trail | A record of its own, with the id `<kind>-<n>`. Every field of the body is `claimed`: an agent reported it. |
 | One lineage for each kind | Versions are counted for the exact reference. `consumes` and `produces` match a kind by its exact reference. A workflow that names two kinds with one name and two origins, such as `project/review` and `acme/review`, is refused (`ambiguous-read`), because ids and paths use the name alone. |
 | `extends` | The fields of the base kind stay as they are, and stay required. The kind of your own only adds fields, described by its own `schema`. Every added field is `claimed`. |
 | `extends`, and what decides on it | A validator whose `subjects` or `reads` names the base kind also matches the kind of your own. So `daggry/coverage` reads a `migration_plan` that extends `daggry/plan`, and a forced approval of the plan applies to it. |
@@ -184,7 +184,7 @@ An effect step delivers something outside the workspace, such as a pull request.
 | Fact kind | Delivered by | What the record names |
 |---|---|---|
 | `daggry/pull_request` | `daggry/open_pull_request` | The pull request. |
-| `daggry/merge_commit` | `daggry/merge_pull_request` | The commit of the merge. |
+| `daggry/merge_commit` | `daggry/merge_pull_request` | The commit of the merge (`revision`) and the digest of the approved change that it delivers (`approved_change`). |
 
 Follow these rules for a fact kind.
 
@@ -363,6 +363,7 @@ Each command validator in a step's `approvals` seals one measurement of the vers
 | `findings[].locator` | string | no | - | Non-empty when present. Where the finding is, as the result document gives it. |
 | `findings[].path` | string | no | - | Non-empty when present. The path part of the locator, when the locator names a file of the workspace. |
 | `findings[].message` | string | yes | - | Any string, can be empty. |
+| `findings[].flaky` | boolean | no | derived | `true` when the finding failed in an earlier run of the command and passed on a rerun of a validator with `reruns`. Absent otherwise. Daggry sets it, never the validator. See [Reruns and flaky tests](/reference/validators#reruns-and-flaky-tests). |
 | `metrics` | map | no | derived | From a name to a number. A name starts with a lowercase letter and holds lowercase letters, digits and `_`. |
 
 The control plane fills `validator`, `report`, `outcome`, `findings` and `metrics` on every measurement it seals. The findings and the metrics come from the [result document](/reference/project-config#result-document) of the validator, unchanged.
@@ -380,7 +381,7 @@ A measurement has one of three labels.
 
 | Label | What was measured |
 |---|---|
-| `base` | The baseline: the version of the workspace the run starts from. `daggry/no_regression` makes Daggry take it, once in a run. |
+| `base` | The baseline. `daggry/no_regression` makes Daggry take it, once in a run. |
 | `head` | The version the step produced, by a command validator in its `approvals`. |
 | `red` | The baseline with the newly frozen paths of a change overlaid, by the canonical validator. It carries the criterion id it proves. Daggry takes it for a step with `freeze`. See [Baseline proof](/reference/validators#baseline-proof). |
 
@@ -588,6 +589,10 @@ The third is of a validator that a catalog holds:
         "message": {
           "type": "string",
           "description": "What the validator said. It can be empty."
+        },
+        "flaky": {
+          "type": "boolean",
+          "description": "true when the finding failed in an earlier run of the command and passed on a rerun. Absent otherwise. Set only by Daggry, for a validator with reruns."
         }
       },
       "description": "One finding."
@@ -604,7 +609,7 @@ What a validator decided from the evidence trail: an outcome, findings and facts
 | Field | Type | Req | Class | Constraints |
 |---|---|---|---|---|
 | `validator` | string | yes | - | The validator that returned the verdict, as a reference: `daggry/coverage`, `daggry/no_regression`, `daggry/fails_on_baseline`, or a limit or model validator, such as `project/no_skips`. |
-| `version` | string | yes | - | Non-empty. The version of the validator. See [Versioning](/reference/validators#versioning). |
+| `version` | string | yes | - | Non-empty. The version of the validator. |
 | `outcome` | string | yes | derived | `pass`, `fail` or `error`. `error` when an input is missing or malformed. See [Verdict rules](/reference/validators#verdict-rules). |
 | `findings` | array of objects | yes | - | The same fields as the findings of a measurement: `id`, `outcome`, `message`, and optionally `locator` and `path`. Can be empty. |
 | `facts` | array of objects | yes | derived or assessed | Each fact has a `name`, a `class` and a `value`. |
@@ -613,6 +618,8 @@ What a validator decided from the evidence trail: an outcome, findings and facts
 | `facts[].value` | boolean, integer or string | yes | - | A float is refused. |
 
 A verdict is bound to one version: the first of its `parents` is the version it decides on. The measurements it decided from follow. A verdict counts only for the digest of that version, so a new version of the kind has no verdict until the validators have run on it. See [What passed means](/reference/evidence-trail#what-passed-means).
+
+A model validator whose rubric is not approved never runs: at the first job the run ends `failed` with `run-refused` and the reason `rubric-not-approved`, and Daggry seals no verdict. See [A model validator](/reference/validators#a-model-validator).
 
 The facts say why the verdict came out as it did, for a person who reads the trail. No key of a workflow and no limit reads a fact of a verdict. For every fact and the validator that emits it, see [Facts a validator emits](/reference/validators#facts-a-validator-emits).
 
@@ -800,12 +807,17 @@ A person's yes, bound to the digest of one artifact. An approval stays in the tr
 | `step` | string or null | yes | derived | The step that a grant to a stuck step gives one more allowance. `null` for any other approval. |
 | `path` | string or null | yes | derived | The frozen path that an unfreeze grant opens. Explicit `null` for any other approval. |
 | `author` | string | yes | derived | Non-empty. The person who said yes, as `github:<id>` on every channel, the command line included: `github:4411`. The run lock holds the same ids for each member of a group. |
+| `login` | string | yes | derived | Non-empty. The GitHub login of the person when they said yes, such as `anna`, so that a reader sees a name. The id in `author` is the key. From the command line, the login that the caller named. |
 | `channel` | string | yes | derived | Non-empty. The channel the yes came through, such as `github-issue` or `cli`. |
+| `route` | string | yes | derived | `review`, `reply` or `command`: an approving review, a reply to Daggry's latest request, or `daggry approve`. See [What counts as a yes](/reference/conversation#what-counts-as-a-yes). |
+| `request_ref` | string or null | yes | derived | Policy: `null`, or a non-empty string of ASCII decimal digits. The id of the request post that a reply answered. `null` for a review and for the command line, which name the version themselves. |
 | `source_ref` | string or null | yes | derived | Policy: `null`, or a non-empty string of ASCII decimal digits. |
 | `cited_phrase` | string or null | yes | derived | Explicit `null` when none. |
 | `intent_read` | string or null | yes | derived | Explicit `null` when none. |
+| `replied_at` | integer or null | yes | derived | The time GitHub gives the review or the reply, in Unix milliseconds. `null` on the command line. |
+| `posted_at` | integer or null | yes | derived | The time GitHub gives the request post that a reply answered, in Unix milliseconds. `null` when `request_ref` is `null`. |
 
-All eleven fields are required. Write an absent value as `null`; do not omit the field. `channel` is never `null`. A `source_ref` that is neither `null` nor decimal digits is refused at `/source_ref` with `` `source_ref` is null or the decimal id of a comment ``.
+All sixteen fields are required. Write an absent value as `null`; do not omit the field. `channel` is never `null`. A `source_ref` that is neither `null` nor decimal digits is refused at `/source_ref` with `` `source_ref` is null or the decimal id of a comment ``.
 
 An approval records one of five acts. Each act fills the body differently.
 
@@ -819,7 +831,7 @@ An approval records one of five acts. Each act fills the body differently.
 
 For the limit's `else`, see [A limit](/reference/validators#a-limit). For the last act, see [Workflows a model writes](/reference/workflow-rules#workflows-a-model-writes).
 
-An approval from the thread carries the id of the comment, the reaction or the review in `source_ref`. When the person wrote words, it also carries the phrase that was read as the yes and how it was read. On the command line, `source_ref`, `cited_phrase` and `intent_read` are `null`, `channel` is `cli` and `author` is the identity of the caller. How the command line identifies its caller is an [open point](/roadmap#open-points).
+An approval from the thread carries the id of the comment or the review in `source_ref`, and the id of the request post that a reply answered in `request_ref`. When the person wrote words, it also carries the phrase that was read as the yes and how it was read, and the record is stamped with the engine and the model that read it. On the command line, `source_ref`, `request_ref`, `cited_phrase` and `intent_read` are `null`, `channel` is `cli`, `route` is `command` and `author` is the account that the caller named. Daggry cannot check that the caller is that person: see [CLI](/reference/cli#environment-variables).
 
 Daggry seals an approval only when its author is a member of the group the approval names, as the [run lock](#daggry-run-lock) pinned it. For an approval that names no group, such as an unfreeze grant, the author must be a member of a group the run pinned. `daggry verify` checks the same. Daggry refuses an `--unfreeze` of a path that the change does not freeze (`` `<path>` is not a frozen path ``), and a `daggry approve` when the run's `waiting_for` is not `approval`, `stuck` or `workflow`. See [daggry approve](/reference/cli#daggry-approve).
 
@@ -834,10 +846,15 @@ Examples: a yes to a plan in words on the issue, a grant to the stuck step `pm`,
   "cited_phrase": "Looks good, go ahead.",
   "intent_read": "approval of the plan",
   "author": "github:4411",
+  "login": "anna",
   "validator": "project/product_owner",
   "group": "product_owners",
   "channel": "github-issue",
-  "step": null
+  "route": "reply",
+  "request_ref": "2290",
+  "step": null,
+  "replied_at": 1796115000000,
+  "posted_at": 1796114400000
 }
 ```
 
@@ -850,10 +867,15 @@ Examples: a yes to a plan in words on the issue, a grant to the stuck step `pm`,
   "cited_phrase": "Give it another go.",
   "intent_read": "grant of one more allowance",
   "author": "github:4411",
+  "login": "anna",
   "validator": "project/product_owner",
   "group": "product_owners",
   "channel": "github-issue",
-  "step": "pm"
+  "route": "reply",
+  "request_ref": "2303",
+  "step": "pm",
+  "replied_at": 1796118600000,
+  "posted_at": 1796118000000
 }
 ```
 
@@ -866,10 +888,15 @@ Examples: a yes to a plan in words on the issue, a grant to the stuck step `pm`,
   "cited_phrase": null,
   "intent_read": null,
   "author": "github:4411",
+  "login": "anna",
   "validator": null,
   "group": null,
   "channel": "cli",
-  "step": null
+  "route": "command",
+  "request_ref": null,
+  "step": null,
+  "replied_at": null,
+  "posted_at": null
 }
 ```
 
@@ -889,10 +916,15 @@ Examples: a yes to a plan in words on the issue, a grant to the stuck step `pm`,
     "step",
     "path",
     "author",
+    "login",
     "channel",
     "source_ref",
     "cited_phrase",
-    "intent_read"
+    "intent_read",
+    "route",
+    "request_ref",
+    "replied_at",
+    "posted_at"
   ],
   "additionalProperties": false,
   "properties": {
@@ -956,7 +988,13 @@ Examples: a yes to a plan in words on the issue, a grant to the stuck step `pm`,
       "type": "string",
       "minLength": 1,
       "x-fact-class": "derived",
-      "description": "The person who said yes, by their GitHub id, such as github:4411. The same on every channel, the command line included."
+      "description": "The person who said yes, by their GitHub id, such as github:4411. From the command line, the account that the caller named: Daggry cannot check that the caller is that person."
+    },
+    "login": {
+      "type": "string",
+      "minLength": 1,
+      "x-fact-class": "derived",
+      "description": "The GitHub login of the person at the time of the yes, such as anna. The id in author is the key. From the command line, the login that the caller named."
     },
     "channel": {
       "$ref": "#/$defs/channel",
@@ -969,7 +1007,7 @@ Examples: a yes to a plan in words on the issue, a grant to the stuck step `pm`,
         "null"
       ],
       "x-fact-class": "derived",
-      "description": "The id of the comment, the reaction or the review that holds the yes, as decimal digits. null from the command line."
+      "description": "The id of the comment or the review that holds the yes, as decimal digits. null from the command line."
     },
     "cited_phrase": {
       "type": [
@@ -986,6 +1024,49 @@ Examples: a yes to a plan in words on the issue, a grant to the stuck step `pm`,
       ],
       "x-fact-class": "derived",
       "description": "How the phrase was read. null when there is none."
+    },
+    "route": {
+      "enum": [
+        "review",
+        "reply",
+        "command"
+      ],
+      "x-fact-class": "derived",
+      "description": "How the yes arrived: an approving review, a reply to Daggry's latest request, or daggry approve."
+    },
+    "request_ref": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "x-fact-class": "derived",
+      "description": "The id of Daggry's request post that a reply answered, as decimal digits. null for a review and for the command line, which name the version themselves."
+    },
+    "replied_at": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "x-fact-class": "derived",
+      "description": "The time GitHub gives the review or the reply, in Unix milliseconds. null on the command line."
+    },
+    "posted_at": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "x-fact-class": "derived",
+      "description": "The time GitHub gives the request post that a reply answered, in Unix milliseconds. null when request_ref is null."
     }
   },
   "$defs": {
@@ -1015,14 +1096,15 @@ Examples: a yes to a plan in words on the issue, a grant to the stuck step `pm`,
 
 Something said in the thread of a run: a comment on the issue, a review comment on the pull request, a post by an agent, or the reason a merge failed. Daggry seals it when it arrives, at any time in the run, and the specialist that works next reads it. An input never approves anything. For who is heard, see [Who Daggry listens to](/reference/conversation#who-daggry-listens-to).
 
-For what an agent's post seals, see [A reply is a yes or it is input](/reference/conversation#a-reply-is-a-yes-or-it-is-input). A review that later steps use is not an input: the reviewing step produces it as a [kind of your own](#kinds-of-your-own), such as `project/review`.
+For what an agent's post seals, see [What counts as a yes](/reference/conversation#what-counts-as-a-yes). A review that later steps use is not an input: the reviewing step produces it as a [kind of your own](#kinds-of-your-own), such as `project/review`.
 
 | Field | Type | Req | Class | Constraints |
 |---|---|---|---|---|
 | `run` | string | yes | derived | Non-empty. The run id. |
 | `digest` | string | yes | derived | Non-empty. The digest of the version the input answers. For a reply from the group that is asked: the version it was asked about. For any other input: the latest sealed spec, plan or change when it arrived, or the work item before the first. |
-| `author` | string | yes | derived | Non-empty. Who said it. |
+| `author` | string | yes | derived | Non-empty. Who said it: `github:<id>` for a person, on every channel. |
 | `tier` | string | yes | derived | Who said it: `member`, `writer`, `specialist` or `code`. See [Who can write an input](/reference/evidence-trail#who-can-write-an-input). |
+| `source` | string | yes | derived | Where it came from: `comment`, `review`, `issue-edit` or `code`. For `issue-edit`, `text` holds the full new body of the issue. |
 | `channel` | string | no | derived | Non-empty when present. The channel the reply came through, such as `github-issue` or `cli`. |
 | `source_ref` | string or null | yes | derived | The id of the comment, as decimal digits. `null` for an input from code. |
 | `locator` | string | no | derived | For a review comment: the file and line, as `<path>:<line>`. |
@@ -1032,11 +1114,11 @@ For what an agent's post seals, see [A reply is a yes or it is input](/reference
 Examples: a reply on the issue from a product owner, and a review comment from a person who is in no group of the run.
 
 ```json
-{"run": "run-0123456789abcdef", "digest": "ab", "source_ref": "2284", "author": "github:4411", "tier": "member", "channel": "github-issue", "text": "Add status filtering, leave out PII."}
+{"run": "run-0123456789abcdef", "digest": "ab", "source_ref": "2284", "author": "github:4411", "tier": "member", "source": "comment", "channel": "github-issue", "text": "Add status filtering, leave out PII."}
 ```
 
 ```json
-{"run": "run-0123456789abcdef", "digest": "cd", "source_ref": "881", "author": "github:7302", "tier": "writer", "locator": "src/orders/export.ts:42", "review_state": "comment", "channel": "github-issue", "text": "Dates should be ISO 8601."}
+{"run": "run-0123456789abcdef", "digest": "cd", "source_ref": "881", "author": "github:7302", "tier": "writer", "source": "review", "locator": "src/orders/export.ts:42", "review_state": "comment", "channel": "github-issue", "text": "Dates should be ISO 8601."}
 ```
 
 ::: details Schema: daggry/input@1
@@ -1053,6 +1135,7 @@ Examples: a reply on the issue from a product owner, and a review comment from a
     "author",
     "tier",
     "source_ref",
+    "source",
     "text"
   ],
   "additionalProperties": false,
@@ -1098,6 +1181,16 @@ Examples: a reply on the issue from a product owner, and a review comment from a
       "x-fact-class": "derived",
       "description": "The id of the comment, as decimal digits. null for an input from code."
     },
+    "source": {
+      "enum": [
+        "comment",
+        "review",
+        "issue-edit",
+        "code"
+      ],
+      "x-fact-class": "derived",
+      "description": "Where it came from: a comment, a pull request review, an edit of the issue (the full new body is in text), or Daggry itself (code)."
+    },
     "locator": {
       "type": "string",
       "minLength": 1,
@@ -1134,7 +1227,7 @@ Examples: a reply on the issue from a product owner, and a review comment from a
 
 ## `daggry/change` {#daggry-change}
 
-A change is a set of differences made to the workspace. The record holds the version of the workspace the change ends at, the paths it changed and the run's frozen set at that seal.
+A change is a set of differences made to the workspace. The record holds the version of the workspace the change ends at, the paths it changed, the run's frozen set at that seal and the default-branch head it was last merged with.
 
 | Field | Type | Req | Class | Constraints |
 |---|---|---|---|---|
@@ -1143,10 +1236,14 @@ A change is a set of differences made to the workspace. The record holds the ver
 | `frozen` | array of objects | yes | derived | Can be empty. |
 | `frozen[].path` | string | yes | - | Non-empty. |
 | `frozen[].digest` | string | yes | - | Non-empty. The digest of the file's content, as the workspace store names it. |
+| `diff_digest` | string | yes | derived | Non-empty. The digest of the diff against `base`. The diff is stored as a blob with the change. A rubric without a `criterion` reads it, and code confirms each quote against it. |
+| `base` | string | yes | derived | Non-empty. The commit id of the default-branch head that the change was last merged with: the baseline at first, and the new head after each update. |
 
-The frozen set holds each file that the step wrote inside the areas in its `freeze`, with its file digest. The set carries forward: each new `change` holds the previous frozen set plus new frozen paths. An unfrozen path is re-entered at its new digest, or dropped if the file is gone. The set is frozen for every later step of the run. See [Frozen paths](/reference/protected-paths#frozen-paths).
+The frozen set holds every file in the areas in its `freeze`, with its file digest, from the end of the step, and not only the files that the step wrote. A new or changed file in a frozen area is put back. The set carries forward: each new `change` holds the previous frozen set plus new frozen paths. An unfrozen path is re-entered at its new digest, or dropped if the file is gone. The set is frozen for every later step of the run. See [Frozen paths](/reference/protected-paths#frozen-paths).
 
-The control plane seals a `change` after it accepts the work of an agent step or a command step that produces `daggry/change`. No other step can write the workspace, so no other step seals one.
+The control plane seals a `change` after it accepts the work of an agent step or a command step that produces `daggry/change`. The merge step also seals one when it updates the branch with the default branch and the result differs. No other step can write the workspace, so no other step seals one.
+
+**`base` and the run's own delta.** The boundary scan and the limits on `files` and `lines` measure what the run changed against `base`, not against the baseline. A path that came in from the default branch is never a violation, a frozen path included. The run lock keeps `baseline` for the baseline measurements. See [What the merge does](/reference/platform#effects).
 
 Example: the change of a step with `freeze: [project/tests]` that wrote one test.
 
@@ -1154,7 +1251,9 @@ Example: the change of a step with `freeze: [project/tests]` that wrote one test
 {
   "revision": "2f6c1e0b9a7d4c3e8f5a1b2c3d4e5f6a7b8c9d0e",
   "paths": ["tests/orders/export.test.ts"],
-  "frozen": [{"path": "tests/orders/export.test.ts", "digest": "5ba93c9db0cff93f52b521d7420e43f6eda2784f"}]
+  "frozen": [{"path": "tests/orders/export.test.ts", "digest": "5ba93c9db0cff93f52b521d7420e43f6eda2784f"}],
+  "diff_digest": "9a8f3c71e0d24b5a6c7d8e9f0a1b2c3d4e5f60718293a4b5c6d7e8f9a0b1c2d3",
+  "base": "7c1e5a90b3d24f68a0c9e1d3b5f7a2c4e6081b3d"
 }
 ```
 
@@ -1164,12 +1263,14 @@ Example: the change of a step with `freeze: [project/tests]` that wrote one test
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "daggry/change@1",
   "title": "daggry/change@1: a version of the workspace, the paths it changed and the frozen set",
-  "description": "The body of a change. A step hands in the revision and the paths, and Daggry adds the frozen set.",
+  "description": "The body of a change. A step hands in the revision and the paths, and Daggry adds the frozen set, the digest of the diff and the base.",
   "type": "object",
   "required": [
     "revision",
     "paths",
-    "frozen"
+    "frozen",
+    "diff_digest",
+    "base"
   ],
   "additionalProperties": false,
   "properties": {
@@ -1212,6 +1313,18 @@ Example: the change of a step with `freeze: [project/tests]` that wrote one test
       },
       "x-fact-class": "derived",
       "description": "The frozen set: every frozen file and its digest. It can be empty."
+    },
+    "diff_digest": {
+      "type": "string",
+      "minLength": 1,
+      "x-fact-class": "derived",
+      "description": "The digest of the diff against base, stored as a blob with the change. A rubric validator without a criterion reads it, and code confirms each quote against it."
+    },
+    "base": {
+      "type": "string",
+      "minLength": 1,
+      "x-fact-class": "derived",
+      "description": "The commit id of the default-branch head that the change was last merged with: the baseline at first, and the new head after each update. The boundary scan and the limits on files and lines measure the run's own delta against it."
     }
   }
 }
@@ -1220,28 +1333,63 @@ Example: the change of a step with `freeze: [project/tests]` that wrote one test
 
 ## `daggry/observation` {#daggry-observation}
 
-Something that happened in a run, kept in the trail for the record. No validator decides from it. One schema admits six records, selected by `event`.
+Something that happened in a run or in the tenant, kept in the trail for the record. No validator decides from it. One schema admits twenty-three records, selected by `event`.
 
 | Field | Type | Req | Class | Constraints |
 |---|---|---|---|---|
-| `event` | string | yes | derived | `protected-restored`, `step-failed`, `effect-delivered`, `attempts-exhausted`, `step-stale` or `wait-expired`. |
-| `reason` | string | by event | derived | Non-empty. Required for `protected-restored`, `step-failed`, `attempts-exhausted`, `step-stale` and `wait-expired`. Refused for the others. For `attempts-exhausted`: `stuck` or `failed`. |
-| `path` | string | by event | derived | Non-empty. Required for `protected-restored`. Refused for the others. |
-| `step` | string | by event | derived | Non-empty. The name of the step. Required for every event except `protected-restored`, which refuses it. |
-| `attempt` | integer | by event | derived | 1 or more. Which try of the job failed. Required for `step-failed`. Refused for the others. |
-| `effect` | string | by event | derived | The effect, as a reference, such as `daggry/open_pull_request`. Required for `effect-delivered`. Refused for the others. |
-| `ref` | string | by event | derived | Non-empty. What names the delivered result, such as the URL of a pull request. Required for `effect-delivered`. Refused for the others. |
-| `kind` | string | by event | derived | The fact kind the effect delivered, as a reference, such as `daggry/pull_request`. Required for `effect-delivered`. Refused for the others. |
-| `version` | integer | by event | derived | 1 or more. The version of the fact kind. Required for `effect-delivered`. Refused for the others. |
+| `event` | string | yes | derived | One of the twenty-three events in the table below. |
+| `reason` | string | by event | derived | Non-empty. Why it happened. The closed lists are in the table below. |
+| `path` | string | by event | derived | Non-empty. The path that was put back. |
+| `step` | string | by event | derived | Non-empty. The name of the step. Refused for `protected-restored`, `run-stopped`, `run-refused`, `run-parked`, `parking-expired`, `run-timeout`, `tenant-applied`, `key-rotated`, `start-skipped` and `start-refused`. |
+| `attempt` | integer | by event | derived | 1 or more. Which try of the job failed, counted from 1 for the first start. |
+| `effect` | string | by event | derived | The effect, as a reference, such as `daggry/open_pull_request`. |
+| `ref` | string | by event | derived | Non-empty. For `effect-delivered`: what names the delivered result, such as the URL of a pull request. For the three `head-` events: the id of the commit that is not Daggry's. |
+| `kind` | string | by event | derived | The fact kind the effect delivered, as a reference, such as `daggry/pull_request`. |
+| `version` | integer | by event | derived | 1 or more. The version of the fact kind. |
+| `revision` | string | by kind | derived | Non-empty. For a delivery of `daggry/merge_commit`: the commit of the merge. |
+| `approved_change` | string | by kind | derived | Non-empty. For a delivery of `daggry/merge_commit`: the digest of the change that the merge delivers, the version that the approval is bound to. |
+| `engine` | string | no | derived | For `engine-unavailable`: the engine that did not answer, by its name in the tenant config. |
+| `amount` | integer | by event | claimed | 0 or more. For `usage`: what the call or the try spent, as a whole number in the unit of the run lock. The engine module reports it. |
+| `group` | string | by event | derived | For `asked`: the group that is asked. |
+| `request` | string | by event | derived | Decimal digits. For `asked`: the id of the post that holds the question. |
+| `posted_at` | integer | by event | derived | 0 or more. For `asked`: the time GitHub gives the post, in Unix milliseconds. |
+| `limit` | integer | by event | derived | 1 or more. For `run-timeout`: the limit that the run passed, in seconds. |
+| `config_digest` | string | by event | derived | Non-empty. For `tenant-applied`: the digest of the config. |
+| `changes` | array of strings | by event | derived | For `tenant-applied`: one string for each change, for every top-level key of the config. |
+| `trigger` | string | by event | derived | For `start-skipped` and `start-refused`: the name of the trigger. |
+| `workspace` | string | by event | derived | Non-empty. For `start-skipped` and `start-refused`: the repository, as `owner/name`. |
+| `key_id` | string | by event | derived | Non-empty. For `key-rotated`: the `key_id` of the new signing key. |
+| `public_key` | string | by event | derived | 64 lowercase hex digits. For `key-rotated`: the new Ed25519 public key. |
+| `as` | string | by event | derived | Non-empty. The GitHub login of the caller, as the caller named it. For a `run-stopped` by a person. |
+| `detail` | string | by event | derived | Non-empty. For `run-refused`: what failed, such as the name of the tool or the model. For `merge-blocked`: what GitHub reported, when it says. |
+
+Each record holds the fields in its row and no other.
 
 | Record | Fields | Sealed when |
 |---|---|---|
-| `protected-restored` | `event`, `path`, `reason` | A step wrote a path it cannot write, and the runner put the path back and reported it. |
-| `step-failed` | `event`, `step`, `attempt`, `reason` | A step fails the run. `reason` names the cause, such as `the command exited with 2` or `the lease lapsed on the last allowed retry`. A try of an agent step that runs out of time is an attempt, and it fails the run only when the step has used its attempts. `attempt` counts the tries of the job by a runner, not the attempts of the step. |
-| `effect-delivered` | `event`, `step`, `effect`, `ref`, `kind`, `version` | An effect step delivers its result. The record is the version of the [fact kind](#fact-kinds). Its parents are the versions the step consumed, so the trail shows which sealed change went out. An effect that is applied again because its step is stale seals the next version. |
-| `attempts-exhausted` | `event`, `step`, `reason` | A step has used its attempts. `reason` is `stuck` when the step's `approvals` name a person and the run waits for a grant, and `failed` when they name none and the run ends. See [Bounds](/reference/workflow-rules#bounds). |
+| `protected-restored` | `event`, `path`, `reason` | A path that a step cannot write was put back. The run reports every path with its reason. |
+| `step-failed` | `event`, `step`, `attempt`, `reason` | One try of a job fails. `reason` names the cause, such as `the command exited with 2` or `the lease lapsed on the last allowed retry`. `attempt` counts the tries of the job from 1. It ends a run only in the cases of [How a run ends](#how-a-run-ends). |
+| `effect-delivered` | `event`, `step`, `effect`, `ref`, `kind`, `version`, and for a merge `revision` and `approved_change` | An effect step delivers its result. The record is the version of the [fact kind](#fact-kinds). Its parents are the versions the step consumed, so the trail shows which sealed change went out. An effect that is applied again because its step is stale seals the next version. |
+| `attempts-exhausted` | `event`, `step`, `reason` | A step has used its attempts. `reason` is `stuck` when the step's `approvals` name a person: the run waits for a grant. It is `failed` when they name none, and `code` when a code or limit entry did not pass and no step can take the work back. `failed` and `code` end the run at once. See [Bounds](/reference/workflow-rules#bounds). |
 | `step-stale` | `event`, `step`, `reason` | A step will run again, because rework replaced a version it had used. Its parent is the version that caused it. See [Stale steps](/reference/workflow-rules#stale-steps). |
-| `wait-expired` | `event`, `step`, `reason` | Nobody answered before the wait ran out, and the run ends `stopped`. |
+| `wait-expired` | `event`, optional `step`, `reason` | Nobody answered before the wait ran out. The run ends `stopped`. |
+| `engine-unavailable` | `event`, optional `step`, `reason`, optional `engine` | The provider of an engine did not answer, or refused the credential, and the retries of the job are used. A model validator or the reader that has no step seals it without one. See [Engine failure](/reference/workflow-rules#engine-failure). |
+| `run-parked` | `event` | The run stops to wait for an engine that does not answer. The run is `parked`. |
+| `parking-expired` | `event` | A run that was parked waited `jobs.parkingTimeoutSeconds` and ends `failed`. |
+| `run-timeout` | `event`, `limit` | A run passes `limits.run_timeout` and ends `failed`. A call in flight completes first, and its `usage` is sealed. |
+| `run-stopped` | `event`, `reason`, and `as` for the first and last reason | A run stops. `reason` is one of `stopped-by-person` (`daggry stop`), `label-removed`, `closed` (the issue or the pull request was closed) and `trigger-stopped` (`daggry stop --trigger`). `as` is the caller, for the two reasons that a person causes. See [`daggry stop`](/reference/cli#daggry-stop). |
+| `run-refused` | `event`, `reason`, `detail` | A check at the start of the first job fails, and the run ends `failed`. `reason` is a load error code or one of `rubric-not-approved`, `network-not-permitted`, `missing-tool` and `missing-requirement`. No attempt is spent. See [Start checks](/reference/workflow-rules#start-checks). |
+| `spend-exceeded` | `event`, optional `step`, `reason` | A call makes the run reach `run_max_spend`, and the run ends `failed`. The try that was working seals no half result. Its `usage` is sealed. See [Cost](/reference/workflow-rules#cost). |
+| `usage` | `event`, optional `step`, `amount` | A try of a step, a call of a model validator or a call of the reader ends. The record is stamped with the engine and the model. The `usage` of the reader has no step. |
+| `asked` | `event`, `step`, `group`, `request`, `posted_at` | Daggry asks a group in the thread, or an agent asks a question. `request` is the id of the post, so that an answer has something to refer to, and `posted_at` is the time GitHub gives it. |
+| `head-diverged` | `event`, `step`, `ref` | The head of the run's branch is not the sealed change: a person pushed, or the branch fell behind. The question is asked at the next wait or at the merge. See [A head that Daggry did not make](/reference/conversation#a-head-that-daggry-did-not-make). |
+| `head-adopted` | `event`, `step`, `ref` | The group chose "adopt it". The commit becomes the next change. |
+| `head-set-aside` | `event`, `step`, `ref` | The group chose "keep Daggry's version". The commit is pushed to `daggry/<run-id>/set-aside-<n>`, and the thread names it. |
+| `merge-blocked` | `event`, `step`, `reason`, optional `detail` | The merge cannot go on. `reason` is one of `head` (a head that is not Daggry's, or one that fails a check), `checks` (a required status check failed), `protection` (a branch rule that Daggry cannot satisfy, or no merge method) and `scan` (the head touches a protected or frozen path). The run waits, with `waiting_for` `head` for `head` and `merge` for the others. |
+| `tenant-applied` | `event`, `config_digest`, `changes` | `daggry tenant apply` accepts a config. The tenant credential is the actor. It belongs to the tenant, not to a run. The resolved view is stored as a blob, and `config_digest` is its digest. See [Apply the config](/reference/tenant-config#apply-the-config). |
+| `key-rotated` | `event`, `key_id`, `public_key` | `daggry key rotate` makes a new signing key. The old key signs this record. `key_id` and `public_key` name the new key, and every later record is signed with it. A later record that the old key signs fails `daggry verify`. The tenant credential is the actor. It belongs to the tenant. See [`daggry key rotate`](/reference/cli#daggry-key-rotate). |
+| `start-skipped` | `event`, `trigger`, `workspace`, `reason` | A trigger did not start a run. `reason` is `previous-run-open` or `max-prs`. It belongs to the tenant. |
+| `start-refused` | `event`, `trigger`, `workspace`, `reason` | A trigger could not start a run because of a load error: the workflow does not load, a catalog digest does not load, or the repository's config is refused. `reason` is the load error code. It belongs to the tenant. A check that fails at the first job of an accepted run is a `run-refused` instead. See [Start checks](/reference/workflow-rules#start-checks). |
 
 Examples, one for each event:
 
@@ -1258,7 +1406,15 @@ Examples, one for each event:
 ```
 
 ```json
+{"event": "effect-delivered", "step": "merge", "effect": "daggry/merge_pull_request", "ref": "https://github.com/example/shop-web/pull/42", "kind": "daggry/merge_commit", "version": 1, "revision": "7d3b0c91a4e2f68b05c1d93e47a8b2f60c15d9e3", "approved_change": "5ba93c9db0cff93f52b521d7420e43f6eda2784f"}
+```
+
+```json
 {"event": "attempts-exhausted", "step": "pm", "reason": "stuck"}
+```
+
+```json
+{"event": "attempts-exhausted", "step": "dev", "reason": "code"}
 ```
 
 ```json
@@ -1269,13 +1425,97 @@ Examples, one for each event:
 {"event": "wait-expired", "step": "merge", "reason": "no reply from maintainers within 1209600 seconds"}
 ```
 
+```json
+{"event": "engine-unavailable", "step": "dev", "reason": "rate limit", "engine": "coder"}
+```
+
+```json
+{"event": "run-parked"}
+```
+
+```json
+{"event": "parking-expired"}
+```
+
+```json
+{"event": "run-timeout", "limit": 86400}
+```
+
+```json
+{"event": "run-stopped", "reason": "stopped-by-person", "as": "anna"}
+```
+
+```json
+{"event": "run-refused", "reason": "rubric-not-approved", "detail": "project/design_review"}
+```
+
+```json
+{"event": "spend-exceeded", "step": "dev", "reason": "run_max_spend 150 reached"}
+```
+
+```json
+{"event": "usage", "step": "dev", "amount": 3}
+```
+
+```json
+{"event": "usage", "amount": 1}
+```
+
+```json
+{"event": "asked", "step": "merge", "group": "maintainers", "request": "2291", "posted_at": 1796114400000}
+```
+
+```json
+{"event": "head-diverged", "step": "merge", "ref": "9f2c0d1e7a3b4c5d6e7f8091a2b3c4d5e6f70812"}
+```
+
+```json
+{"event": "head-adopted", "step": "merge", "ref": "9f2c0d1e7a3b4c5d6e7f8091a2b3c4d5e6f70812"}
+```
+
+```json
+{"event": "head-set-aside", "step": "merge", "ref": "9f2c0d1e7a3b4c5d6e7f8091a2b3c4d5e6f70812"}
+```
+
+```json
+{"event": "merge-blocked", "step": "merge", "reason": "protection", "detail": "the branch rule requires a review from a code owner"}
+```
+
+```json
+{"event": "tenant-applied", "config_digest": "3c1a9e0b5d7f4a62", "changes": ["groups.maintainers: added github:5207", "catalogs.org: pinned at 4e9d1c7a2b6f8035a1c9d7e2b4f60813a5c7e9d1"]}
+```
+
+```json
+{"event": "key-rotated", "key_id": "ed25519-5b0e7c91d2a4f368", "public_key": "3b6a27bcceb6a42d62a3a8d02a6f0d73653215771de243a63ac048a18b59da29"}
+```
+
+```json
+{"event": "start-skipped", "trigger": "nightly", "workspace": "example/shop-web", "reason": "previous-run-open"}
+```
+
+```json
+{"event": "start-refused", "trigger": "nightly", "workspace": "example/shop-web", "reason": "unresolved-reference"}
+```
+
+### How a run ends
+
+A run that ends seals exactly one run-ending observation, so one record answers how it ended.
+
+| The run ends | The observation |
+|---|---|
+| `failed` | One of `attempts-exhausted` (`reason` `failed` or `code`), `spend-exceeded`, `parking-expired`, `run-timeout` or `run-refused`. |
+| `stopped` | `run-stopped`, or `wait-expired` when a wait ran out. |
+| `succeeded` | None. The last step of the workflow seals its own records. |
+
+`step-failed` is the failure of one try of a job. Three more endings have no record of their own. They end the run `failed` with `attempts-exhausted` and the reason `failed`: a command step that exits non-zero, a job that uses up `jobs.maxAttempts` after crashes or lost leases, and an `error` that cannot be tried again. A repository that is removed from the installation ends its open runs the same way.
+
 ::: details Schema: daggry/observation@1
 ```json
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "daggry/observation@1",
-  "title": "daggry/observation@1: something that happened in a run, selected by event",
-  "description": "The body of an observation. Daggry seals one for each thing that happens in a run. The event selects the other fields.",
+  "title": "daggry/observation@1: something that happened in a run or in the tenant, selected by event",
+  "description": "The body of an observation. Daggry seals one for each thing that happens in a run, and a few for the tenant: a config applied, a signing key rotated and a start that was skipped or refused. The event selects the other fields. A run ends with exactly one of attempts-exhausted, spend-exceeded, parking-expired, run-timeout and run-refused for failed, and run-stopped and wait-expired for stopped.",
   "type": "object",
   "required": [
     "event"
@@ -1289,7 +1529,24 @@ Examples, one for each event:
         "effect-delivered",
         "attempts-exhausted",
         "step-stale",
-        "wait-expired"
+        "wait-expired",
+        "engine-unavailable",
+        "run-stopped",
+        "run-refused",
+        "run-parked",
+        "parking-expired",
+        "run-timeout",
+        "spend-exceeded",
+        "usage",
+        "asked",
+        "head-diverged",
+        "head-adopted",
+        "head-set-aside",
+        "merge-blocked",
+        "tenant-applied",
+        "start-skipped",
+        "start-refused",
+        "key-rotated"
       ],
       "x-fact-class": "derived",
       "description": "What happened."
@@ -1303,13 +1560,13 @@ Examples, one for each event:
       "type": "integer",
       "minimum": 1,
       "x-fact-class": "derived",
-      "description": "With step-failed: which try of the job failed."
+      "description": "With step-failed: which try of the job failed, counted from 1 for the first start."
     },
     "reason": {
       "type": "string",
       "minLength": 1,
       "x-fact-class": "derived",
-      "description": "Why it happened. With attempts-exhausted: stuck or failed."
+      "description": "Why it happened. With attempts-exhausted: stuck, failed or code. With engine-unavailable: the cause, such as a rate limit or a credential the provider refused. With run-stopped: stopped-by-person, label-removed, closed or trigger-stopped. With run-refused: a load error code or rubric-not-approved, network-not-permitted, missing-tool or missing-requirement. With merge-blocked: head, checks, protection or scan. With start-skipped: previous-run-open or max-prs. With start-refused: the load error code, such as unresolved-reference."
     },
     "path": {
       "type": "string",
@@ -1337,7 +1594,103 @@ Examples, one for each event:
       "type": "string",
       "minLength": 1,
       "x-fact-class": "derived",
-      "description": "With effect-delivered: what names the delivered result, such as the URL of a pull request."
+      "description": "With effect-delivered: what names the delivered result, such as the URL of a pull request. With head-diverged, head-adopted and head-set-aside: the id of the commit that is not Daggry's."
+    },
+    "engine": {
+      "$ref": "#/$defs/name_text",
+      "x-fact-class": "derived",
+      "description": "With engine-unavailable: the engine that did not answer, by its name in the tenant config."
+    },
+    "amount": {
+      "type": "integer",
+      "minimum": 0,
+      "x-fact-class": "claimed",
+      "description": "With usage: what one try of a step, one call of a model validator or one call of the reader spent, as a whole number in the unit of the run lock. The engine module reports the cost of each request in that unit, and code sums the requests of the try or call and rounds the sum up to one whole unit."
+    },
+    "config_digest": {
+      "type": "string",
+      "minLength": 1,
+      "x-fact-class": "derived",
+      "description": "With tenant-applied: the digest of the tenant config that was applied."
+    },
+    "changes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "x-fact-class": "derived",
+      "description": "With tenant-applied: what changed in the groups and in the catalog pins since the config before, one string for each change."
+    },
+    "trigger": {
+      "$ref": "#/$defs/name",
+      "x-fact-class": "derived",
+      "description": "With start-skipped and start-refused: the name of the trigger that did not start a run."
+    },
+    "workspace": {
+      "type": "string",
+      "minLength": 1,
+      "x-fact-class": "derived",
+      "description": "With start-skipped and start-refused: the repository, as owner/name."
+    },
+    "group": {
+      "$ref": "#/$defs/name",
+      "x-fact-class": "derived",
+      "description": "With asked: the group that is asked."
+    },
+    "request": {
+      "type": "string",
+      "pattern": "^[0-9]+$",
+      "x-fact-class": "derived",
+      "description": "With asked: the id of the post in the thread that holds the question, as decimal digits. An answer names this post."
+    },
+    "revision": {
+      "type": "string",
+      "minLength": 1,
+      "x-fact-class": "derived",
+      "description": "With effect-delivered of daggry/merge_commit: the commit of the merge."
+    },
+    "approved_change": {
+      "type": "string",
+      "minLength": 1,
+      "x-fact-class": "derived",
+      "description": "With effect-delivered of daggry/merge_commit: the digest of the change that the merge delivers, the version that the approval is bound to."
+    },
+    "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "x-fact-class": "derived",
+      "description": "With run-timeout: the limit that the run passed, in seconds (limits.run_timeout)."
+    },
+    "key_id": {
+      "type": "string",
+      "minLength": 1,
+      "x-fact-class": "derived",
+      "description": "With key-rotated: the key_id of the new signing key. Records sealed after it name this key_id."
+    },
+    "as": {
+      "type": "string",
+      "minLength": 1,
+      "x-fact-class": "derived",
+      "description": "With a run-stopped by a person (stopped-by-person, trigger-stopped): the GitHub login of the caller, as the caller named it. Daggry cannot check that the caller is that person."
+    },
+    "public_key": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "x-fact-class": "derived",
+      "description": "With key-rotated: the new Ed25519 public key, as 64 lowercase hex digits. The record is signed by the old key, so a verifier that trusts the old key trusts the new one."
+    },
+    "posted_at": {
+      "type": "integer",
+      "minimum": 0,
+      "x-fact-class": "derived",
+      "description": "With asked: the time GitHub gives the request post, in Unix milliseconds."
+    },
+    "detail": {
+      "type": "string",
+      "minLength": 1,
+      "x-fact-class": "derived",
+      "description": "With run-refused: what failed, in words, such as the name of the tool or the model. With merge-blocked: what GitHub reported, when it says."
     }
   },
   "allOf": [
@@ -1361,9 +1714,25 @@ Examples, one for each event:
           "step": false,
           "attempt": false,
           "effect": false,
-          "ref": false,
           "kind": false,
-          "version": false
+          "version": false,
+          "ref": false,
+          "engine": false,
+          "amount": false,
+          "config_digest": false,
+          "changes": false,
+          "trigger": false,
+          "workspace": false,
+          "group": false,
+          "request": false,
+          "revision": false,
+          "approved_change": false,
+          "limit": false,
+          "key_id": false,
+          "as": false,
+          "public_key": false,
+          "posted_at": false,
+          "detail": false
         }
       }
     },
@@ -1387,9 +1756,25 @@ Examples, one for each event:
         "properties": {
           "path": false,
           "effect": false,
-          "ref": false,
           "kind": false,
-          "version": false
+          "version": false,
+          "ref": false,
+          "engine": false,
+          "amount": false,
+          "config_digest": false,
+          "changes": false,
+          "trigger": false,
+          "workspace": false,
+          "group": false,
+          "request": false,
+          "revision": false,
+          "approved_change": false,
+          "limit": false,
+          "key_id": false,
+          "as": false,
+          "public_key": false,
+          "posted_at": false,
+          "detail": false
         }
       }
     },
@@ -1413,9 +1798,45 @@ Examples, one for each event:
           "version"
         ],
         "properties": {
-          "path": false,
+          "attempt": false,
           "reason": false,
-          "attempt": false
+          "path": false,
+          "engine": false,
+          "amount": false,
+          "config_digest": false,
+          "changes": false,
+          "trigger": false,
+          "workspace": false,
+          "group": false,
+          "request": false,
+          "limit": false,
+          "key_id": false,
+          "as": false,
+          "public_key": false,
+          "posted_at": false,
+          "detail": false
+        },
+        "if": {
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "const": "daggry/merge_commit"
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "revision",
+            "approved_change"
+          ]
+        },
+        "else": {
+          "properties": {
+            "revision": false,
+            "approved_change": false
+          }
         }
       }
     },
@@ -1439,15 +1860,32 @@ Examples, one for each event:
           "reason": {
             "enum": [
               "stuck",
-              "failed"
+              "failed",
+              "code"
             ]
           },
-          "path": false,
           "attempt": false,
+          "path": false,
           "effect": false,
-          "ref": false,
           "kind": false,
-          "version": false
+          "version": false,
+          "ref": false,
+          "engine": false,
+          "amount": false,
+          "config_digest": false,
+          "changes": false,
+          "trigger": false,
+          "workspace": false,
+          "group": false,
+          "request": false,
+          "revision": false,
+          "approved_change": false,
+          "limit": false,
+          "key_id": false,
+          "as": false,
+          "public_key": false,
+          "posted_at": false,
+          "detail": false
         }
       }
     },
@@ -1468,12 +1906,28 @@ Examples, one for each event:
           "reason"
         ],
         "properties": {
-          "path": false,
           "attempt": false,
+          "path": false,
           "effect": false,
-          "ref": false,
           "kind": false,
-          "version": false
+          "version": false,
+          "ref": false,
+          "engine": false,
+          "amount": false,
+          "config_digest": false,
+          "changes": false,
+          "trigger": false,
+          "workspace": false,
+          "group": false,
+          "request": false,
+          "revision": false,
+          "approved_change": false,
+          "limit": false,
+          "key_id": false,
+          "as": false,
+          "public_key": false,
+          "posted_at": false,
+          "detail": false
         }
       }
     },
@@ -1490,16 +1944,815 @@ Examples, one for each event:
       },
       "then": {
         "required": [
+          "reason"
+        ],
+        "properties": {
+          "attempt": false,
+          "path": false,
+          "effect": false,
+          "kind": false,
+          "version": false,
+          "ref": false,
+          "engine": false,
+          "amount": false,
+          "config_digest": false,
+          "changes": false,
+          "trigger": false,
+          "workspace": false,
+          "group": false,
+          "request": false,
+          "revision": false,
+          "approved_change": false,
+          "limit": false,
+          "key_id": false,
+          "as": false,
+          "public_key": false,
+          "posted_at": false,
+          "detail": false
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "event"
+        ],
+        "properties": {
+          "event": {
+            "const": "engine-unavailable"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "attempt": false,
+          "path": false,
+          "effect": false,
+          "kind": false,
+          "version": false,
+          "ref": false,
+          "amount": false,
+          "config_digest": false,
+          "changes": false,
+          "trigger": false,
+          "workspace": false,
+          "group": false,
+          "request": false,
+          "revision": false,
+          "approved_change": false,
+          "limit": false,
+          "key_id": false,
+          "as": false,
+          "public_key": false,
+          "posted_at": false,
+          "detail": false
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "event"
+        ],
+        "properties": {
+          "event": {
+            "const": "run-stopped"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "enum": [
+              "stopped-by-person",
+              "label-removed",
+              "closed",
+              "trigger-stopped"
+            ]
+          },
+          "step": false,
+          "attempt": false,
+          "path": false,
+          "effect": false,
+          "kind": false,
+          "version": false,
+          "ref": false,
+          "engine": false,
+          "amount": false,
+          "config_digest": false,
+          "changes": false,
+          "trigger": false,
+          "workspace": false,
+          "group": false,
+          "request": false,
+          "revision": false,
+          "approved_change": false,
+          "limit": false,
+          "key_id": false,
+          "public_key": false,
+          "posted_at": false,
+          "detail": false
+        },
+        "if": {
+          "required": [
+            "reason"
+          ],
+          "properties": {
+            "reason": {
+              "enum": [
+                "stopped-by-person",
+                "trigger-stopped"
+              ]
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "as"
+          ]
+        },
+        "else": {
+          "properties": {
+            "as": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "event"
+        ],
+        "properties": {
+          "event": {
+            "const": "run-refused"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "reason",
+          "detail"
+        ],
+        "properties": {
+          "reason": {
+            "enum": [
+              "invalid-document",
+              "unresolved-reference",
+              "unknown-origin",
+              "wrong-sort",
+              "always-readable-kind",
+              "never-produced",
+              "two-creators",
+              "parallel-amend",
+              "cycle",
+              "ambiguous-order",
+              "rubric-alone",
+              "amend-after-close",
+              "step-name-is-kind",
+              "module-requirement",
+              "effect-produces-mismatch",
+              "validator-matches-nothing",
+              "no-single-subject",
+              "validator-without-measurement",
+              "proof-without-freeze",
+              "reads-not-present",
+              "ambiguous-read",
+              "duplicate-validator",
+              "freeze-without-change",
+              "extends-not-allowed",
+              "attempts-over-limit",
+              "workflow-limit",
+              "rubric-not-approved",
+              "network-not-permitted",
+              "missing-tool",
+              "missing-requirement"
+            ]
+          },
+          "step": false,
+          "attempt": false,
+          "path": false,
+          "effect": false,
+          "kind": false,
+          "version": false,
+          "ref": false,
+          "engine": false,
+          "amount": false,
+          "config_digest": false,
+          "changes": false,
+          "trigger": false,
+          "workspace": false,
+          "group": false,
+          "request": false,
+          "revision": false,
+          "approved_change": false,
+          "limit": false,
+          "key_id": false,
+          "as": false,
+          "public_key": false,
+          "posted_at": false
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "event"
+        ],
+        "properties": {
+          "event": {
+            "const": "run-parked"
+          }
+        }
+      },
+      "then": {
+        "required": [],
+        "properties": {
+          "reason": false,
+          "step": false,
+          "attempt": false,
+          "path": false,
+          "effect": false,
+          "kind": false,
+          "version": false,
+          "ref": false,
+          "engine": false,
+          "amount": false,
+          "config_digest": false,
+          "changes": false,
+          "trigger": false,
+          "workspace": false,
+          "group": false,
+          "request": false,
+          "revision": false,
+          "approved_change": false,
+          "limit": false,
+          "key_id": false,
+          "as": false,
+          "public_key": false,
+          "posted_at": false,
+          "detail": false
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "event"
+        ],
+        "properties": {
+          "event": {
+            "const": "parking-expired"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "step": false,
+          "attempt": false,
+          "reason": false,
+          "path": false,
+          "effect": false,
+          "kind": false,
+          "version": false,
+          "ref": false,
+          "engine": false,
+          "amount": false,
+          "config_digest": false,
+          "changes": false,
+          "trigger": false,
+          "workspace": false,
+          "group": false,
+          "request": false,
+          "revision": false,
+          "approved_change": false,
+          "limit": false,
+          "key_id": false,
+          "as": false,
+          "public_key": false,
+          "posted_at": false,
+          "detail": false
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "event"
+        ],
+        "properties": {
+          "event": {
+            "const": "run-timeout"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "limit"
+        ],
+        "properties": {
+          "step": false,
+          "attempt": false,
+          "reason": false,
+          "path": false,
+          "effect": false,
+          "kind": false,
+          "version": false,
+          "ref": false,
+          "engine": false,
+          "amount": false,
+          "config_digest": false,
+          "changes": false,
+          "trigger": false,
+          "workspace": false,
+          "group": false,
+          "request": false,
+          "revision": false,
+          "approved_change": false,
+          "key_id": false,
+          "as": false,
+          "public_key": false,
+          "posted_at": false,
+          "detail": false
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "event"
+        ],
+        "properties": {
+          "event": {
+            "const": "spend-exceeded"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "attempt": false,
+          "path": false,
+          "effect": false,
+          "kind": false,
+          "version": false,
+          "ref": false,
+          "engine": false,
+          "amount": false,
+          "config_digest": false,
+          "changes": false,
+          "trigger": false,
+          "workspace": false,
+          "group": false,
+          "request": false,
+          "revision": false,
+          "approved_change": false,
+          "limit": false,
+          "key_id": false,
+          "as": false,
+          "public_key": false,
+          "posted_at": false,
+          "detail": false
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "event"
+        ],
+        "properties": {
+          "event": {
+            "const": "usage"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "amount"
+        ],
+        "properties": {
+          "attempt": false,
+          "reason": false,
+          "path": false,
+          "effect": false,
+          "kind": false,
+          "version": false,
+          "ref": false,
+          "engine": false,
+          "config_digest": false,
+          "changes": false,
+          "trigger": false,
+          "workspace": false,
+          "group": false,
+          "request": false,
+          "revision": false,
+          "approved_change": false,
+          "limit": false,
+          "key_id": false,
+          "as": false,
+          "public_key": false,
+          "posted_at": false,
+          "detail": false
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "event"
+        ],
+        "properties": {
+          "event": {
+            "const": "asked"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "step",
+          "group",
+          "request",
+          "posted_at"
+        ],
+        "properties": {
+          "attempt": false,
+          "reason": false,
+          "path": false,
+          "effect": false,
+          "kind": false,
+          "version": false,
+          "ref": false,
+          "engine": false,
+          "amount": false,
+          "config_digest": false,
+          "changes": false,
+          "trigger": false,
+          "workspace": false,
+          "revision": false,
+          "approved_change": false,
+          "limit": false,
+          "key_id": false,
+          "as": false,
+          "public_key": false,
+          "detail": false
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "event"
+        ],
+        "properties": {
+          "event": {
+            "const": "head-diverged"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "step",
+          "ref"
+        ],
+        "properties": {
+          "attempt": false,
+          "reason": false,
+          "path": false,
+          "effect": false,
+          "kind": false,
+          "version": false,
+          "engine": false,
+          "amount": false,
+          "config_digest": false,
+          "changes": false,
+          "trigger": false,
+          "workspace": false,
+          "group": false,
+          "request": false,
+          "revision": false,
+          "approved_change": false,
+          "limit": false,
+          "key_id": false,
+          "as": false,
+          "public_key": false,
+          "posted_at": false,
+          "detail": false
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "event"
+        ],
+        "properties": {
+          "event": {
+            "const": "head-adopted"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "step",
+          "ref"
+        ],
+        "properties": {
+          "attempt": false,
+          "reason": false,
+          "path": false,
+          "effect": false,
+          "kind": false,
+          "version": false,
+          "engine": false,
+          "amount": false,
+          "config_digest": false,
+          "changes": false,
+          "trigger": false,
+          "workspace": false,
+          "group": false,
+          "request": false,
+          "revision": false,
+          "approved_change": false,
+          "limit": false,
+          "key_id": false,
+          "as": false,
+          "public_key": false,
+          "posted_at": false,
+          "detail": false
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "event"
+        ],
+        "properties": {
+          "event": {
+            "const": "head-set-aside"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "step",
+          "ref"
+        ],
+        "properties": {
+          "attempt": false,
+          "reason": false,
+          "path": false,
+          "effect": false,
+          "kind": false,
+          "version": false,
+          "engine": false,
+          "amount": false,
+          "config_digest": false,
+          "changes": false,
+          "trigger": false,
+          "workspace": false,
+          "group": false,
+          "request": false,
+          "revision": false,
+          "approved_change": false,
+          "limit": false,
+          "key_id": false,
+          "as": false,
+          "public_key": false,
+          "posted_at": false,
+          "detail": false
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "event"
+        ],
+        "properties": {
+          "event": {
+            "const": "merge-blocked"
+          }
+        }
+      },
+      "then": {
+        "required": [
           "step",
           "reason"
         ],
         "properties": {
-          "path": false,
+          "reason": {
+            "enum": [
+              "head",
+              "checks",
+              "protection",
+              "scan"
+            ]
+          },
           "attempt": false,
+          "path": false,
           "effect": false,
-          "ref": false,
           "kind": false,
-          "version": false
+          "version": false,
+          "ref": false,
+          "engine": false,
+          "amount": false,
+          "config_digest": false,
+          "changes": false,
+          "trigger": false,
+          "workspace": false,
+          "group": false,
+          "request": false,
+          "revision": false,
+          "approved_change": false,
+          "limit": false,
+          "key_id": false,
+          "as": false,
+          "public_key": false,
+          "posted_at": false
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "event"
+        ],
+        "properties": {
+          "event": {
+            "const": "tenant-applied"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "config_digest",
+          "changes"
+        ],
+        "properties": {
+          "step": false,
+          "attempt": false,
+          "reason": false,
+          "path": false,
+          "effect": false,
+          "kind": false,
+          "version": false,
+          "ref": false,
+          "engine": false,
+          "amount": false,
+          "trigger": false,
+          "workspace": false,
+          "group": false,
+          "request": false,
+          "revision": false,
+          "approved_change": false,
+          "limit": false,
+          "key_id": false,
+          "public_key": false,
+          "posted_at": false,
+          "detail": false,
+          "as": false
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "event"
+        ],
+        "properties": {
+          "event": {
+            "const": "start-skipped"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "trigger",
+          "workspace",
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "enum": [
+              "previous-run-open",
+              "max-prs"
+            ]
+          },
+          "step": false,
+          "attempt": false,
+          "path": false,
+          "effect": false,
+          "kind": false,
+          "version": false,
+          "ref": false,
+          "engine": false,
+          "amount": false,
+          "config_digest": false,
+          "changes": false,
+          "group": false,
+          "request": false,
+          "revision": false,
+          "approved_change": false,
+          "limit": false,
+          "key_id": false,
+          "as": false,
+          "public_key": false,
+          "posted_at": false,
+          "detail": false
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "event"
+        ],
+        "properties": {
+          "event": {
+            "const": "start-refused"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "trigger",
+          "workspace",
+          "reason"
+        ],
+        "properties": {
+          "step": false,
+          "attempt": false,
+          "path": false,
+          "effect": false,
+          "kind": false,
+          "version": false,
+          "ref": false,
+          "engine": false,
+          "amount": false,
+          "config_digest": false,
+          "changes": false,
+          "group": false,
+          "request": false,
+          "revision": false,
+          "approved_change": false,
+          "limit": false,
+          "key_id": false,
+          "as": false,
+          "public_key": false,
+          "posted_at": false,
+          "detail": false
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "event"
+        ],
+        "properties": {
+          "event": {
+            "const": "key-rotated"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "key_id",
+          "public_key"
+        ],
+        "properties": {
+          "step": false,
+          "attempt": false,
+          "reason": false,
+          "path": false,
+          "effect": false,
+          "kind": false,
+          "version": false,
+          "ref": false,
+          "engine": false,
+          "amount": false,
+          "config_digest": false,
+          "changes": false,
+          "trigger": false,
+          "workspace": false,
+          "group": false,
+          "request": false,
+          "revision": false,
+          "approved_change": false,
+          "limit": false,
+          "posted_at": false,
+          "detail": false,
+          "as": false
         }
       }
     }
@@ -1514,6 +2767,11 @@ Examples, one for each event:
       "type": "string",
       "pattern": "^[a-z][a-z0-9_]*/[a-z][a-z0-9_]*$",
       "description": "A reference, origin/name. The origin is daggry, project or an alias of the tenant config."
+    },
+    "name_text": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A name from the tenant config."
     }
   }
 }
@@ -1522,12 +2780,12 @@ Examples, one for each event:
 
 ## `daggry/run_lock` {#daggry-run-lock}
 
-What a run pins at start: the workflow and the order of its steps, every reference it resolved, the validators, the specialists, the named lists, the groups with their members, how the run was started, the boundary rules and the image. It is the first record of a run, so the trail shows which rules and which instructions the run worked under, who could approve and who started it.
+What a run pins when its first job starts: the workflow and the order of its steps, every reference it resolved, the validators, the specialists, the named lists, the groups with their members, how the run was started, the baseline, the limits, the boundary rules and the image. It follows the work item and comes before any step's work, so the trail shows which rules and which instructions the run worked under, who could approve and who started it.
 
 | Field | Type | Req | Class | Constraints |
 |---|---|---|---|---|
 | `validators` | array of objects | yes | derived | The validators the run uses, including the shipped validators. |
-| `validators[].validator` | string | yes | - | Non-empty. The validator's reference. See [Versioning](/reference/validators#versioning). |
+| `validators[].validator` | string | yes | - | Non-empty. The validator's reference. |
 | `validators[].version` | string | yes | - | Non-empty. |
 | `specialists` | array of objects | yes | derived | Each a `specialist` (its reference) and a `digest` (the digest of its whole folder). |
 | `specialists[].specialist` | string | yes | - | Non-empty. The specialist's reference, such as `project/developer`. |
@@ -1543,6 +2801,10 @@ What a run pins at start: the workflow and the order of its steps, every referen
 | `order` | array of strings | yes | derived | At least one step name, none twice. The derived order of the steps. |
 | `workflow_author` | object | no | derived | Present only when a model wrote the workflow: `model` and `engine`, both non-empty strings. |
 | `boundary_rules` | array of strings | yes | derived | Each non-empty. The write limits of the run. |
+| `baseline` | string | yes | derived | Non-empty. The commit id of the head of the default branch when the first job started. Every trigger takes its baseline from there, and the run reads `.daggry/` from it. The baseline measurements and `daggry/fails_on_baseline` use it. See [Where a workflow comes from](/reference/workflow-rules#where-a-workflow-comes-from). |
+| `limits` | object | yes | derived | The limits of the tenant config as they held when the run started, with Daggry's defaults filled in: `attempts`, `wait`, `timeout`, `body_bytes`, and `max_spend`, `run_max_spend`, `unit`, `run_timeout` where the tenant sets them. `max_jobs` is not pinned. A later change applies to new runs only. |
+| `view_digest` | string | yes | derived | 64 lowercase hex digits. The digest of the resolved tenant view that the run started under, stored as a blob: engines, fallback, reader, network permits, `require_approval`, limits, channels, images, rubrics, catalog pins, groups and `start`. Triggers and `exclude` are not in it. A `daggry tenant apply` during the run changes nothing for it. |
+| `urgent` | boolean | no | derived | Present and `true` when the run was started urgent: it goes first among the runs that wait. |
 | `image_digest` | string | yes | derived | Non-empty. The digest of the job image. |
 | `workflow_digest` | string | yes | derived | Non-empty. SHA-256 hex of the exact bytes of the workflow file. |
 
@@ -1564,6 +2826,8 @@ What a run pins at start: the workflow and the order of its steps, every referen
 | `schedule` | `null` | Absent | A schedule started the run. No person is involved. |
 
 `daggry verify` checks a start by `group` against the pinned groups. A start by `write-access` is a fact that the control plane read from GitHub and sealed, and a verifier cannot check it offline.
+
+The work item is the first record of a run, sealed when the run is accepted. The lock is sealed when the run leaves `queued` and its first job starts. A run that is `queued`, or `parked` before its first job, pins nothing yet: only `run-parked`, `run-stopped` and `run-refused` can come before the lock. A run that is parked after its first job keeps its lock. The checks that apply at the start of the first job apply when the lock is sealed, and the run ends `failed` with `run-refused`. See [Start checks](/reference/workflow-rules#start-checks).
 
 The control plane reads the rules back when it rechecks a step. See [What a step can write](/reference/protected-paths#what-a-step-can-write).
 
@@ -1613,6 +2877,12 @@ Example: the run lock of a run of `issue_to_pr`, the workflow in [A worked examp
     "always **/.mcp.json",
     "writes test_writer: project/tests", "writes dev: project/app", "writes dev: project/tests"
   ],
+  "baseline": "7c1e5a90b3d24f68a0c9e1d3b5f7a2c4e6081b3d",
+  "view_digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "limits": {
+    "attempts": 8, "wait": 1209600,
+    "timeout": 3600, "body_bytes": 1048576, "run_max_spend": 150, "unit": "eur"
+  },
   "image_digest": "sha256:0f3c9a1d5e7b2468ace02468ace13579bdf02468ace13579bdf0246813579bdf",
   "workflow_digest": "c8618c0481c6ebedaee10fc75c0cc758a62cab3ddc8d62971ae9680fa73b3b55"
 }
@@ -1626,7 +2896,7 @@ In the example, `org` is the alias the tenant config gives the organisation's ca
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "daggry/run_lock@1",
   "title": "daggry/run_lock@1: what a run pins",
-  "description": "The body of a run lock, the first record of a run. Daggry seals in it everything the run pins.",
+  "description": "The body of a run lock. Daggry seals it when the first job of a run starts, and it holds everything the run pins.",
   "type": "object",
   "required": [
     "workflow_digest",
@@ -1638,7 +2908,10 @@ In the example, `org` is the alias the tenant config gives the organisation's ca
     "specialists",
     "groups",
     "start",
-    "boundary_rules"
+    "boundary_rules",
+    "baseline",
+    "view_digest",
+    "limits"
   ],
   "additionalProperties": false,
   "properties": {
@@ -1915,6 +3188,69 @@ In the example, `org` is the alias the tenant config gives the organisation's ca
       },
       "x-fact-class": "derived",
       "description": "The write limits of the run, one string for each rule: always <glob> for a protected path, writes <step>: project/<name> for what a step can write."
+    },
+    "baseline": {
+      "type": "string",
+      "minLength": 1,
+      "x-fact-class": "derived",
+      "description": "The commit id of the head of the default branch when the run's first job started. Every trigger takes its baseline from there, and the run reads .daggry/ from it. The baseline measurements and fails_on_baseline use it."
+    },
+    "limits": {
+      "type": "object",
+      "required": [
+        "attempts",
+        "wait",
+        "timeout",
+        "body_bytes"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "attempts": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "wait": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "timeout": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "body_bytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "max_spend": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "run_max_spend": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1
+        },
+        "run_timeout": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "x-fact-class": "derived",
+      "description": "The limits of the tenant config as they held when the run started, with Daggry's defaults filled in. max_spend, run_max_spend and unit are absent where the tenant sets none. max_jobs is not pinned. A later change applies to new runs only. run_timeout is absent where the tenant sets none."
+    },
+    "view_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "x-fact-class": "derived",
+      "description": "The digest of the stored resolved tenant view the run was started under: engines, fallback, reader, network permits, require_approval, limits, channels, images, rubrics, catalog pins, groups and start. Not triggers or exclude. A later tenant apply changes nothing for the run."
+    },
+    "urgent": {
+      "type": "boolean",
+      "x-fact-class": "derived",
+      "description": "Present and true when the run was started urgent: it went first among the runs that wait."
     }
   },
   "$defs": {
@@ -1935,15 +3271,19 @@ In the example, `org` is the alias the tenant config gives the organisation's ca
 
 ## `daggry/work_item` {#daggry-work-item}
 
-The objective of a run: what was asked, and where the request came from. The control plane seals it when the run starts, so the trail shows what the run was asked to do before any agent worked. Every agent step is given the objective, and the record never changes: later replies from a person are sealed as [`input`](#daggry-input) records.
+The objective of a run: what was asked, and where the request came from. The control plane seals it when the run is accepted, as the first record of the run, so the trail shows what the run was asked to do, by whom and at which tier, before any agent worked. Every agent step is given the objective, and the record never changes: later replies from a person are sealed as [`input`](#daggry-input) records.
 
 Every work item has these fields.
 
 | Field | Type | Req | Class | Constraints |
 |---|---|---|---|---|
-| `objective` | string | yes | claimed | Non-empty. What the run is asked to do. For an issue, its title and body when the run starts. For a trigger with an `objective`, that text. For `daggry run --objective`, the given text. |
+| `objective` | string | yes | claimed | Non-empty. What the run is asked to do. For an issue, its title and body when the run is accepted. For a trigger with an `objective`, that text. For `daggry run --objective`, the given text. |
 | `origin` | string | yes | derived | Where the objective came from: `issue`, `pull-request`, `trigger` or `command`. |
 | `trigger` | string | no | derived | The name of the trigger that started the run. |
+| `author` | string | no | derived | Who wrote the objective, as `github:<id>`: the author of the issue or the pull request, or the caller of `daggry run`. Absent for a schedule. |
+| `tier` | string | with `author` | derived | The tier of the author when the run started: `member`, `writer` or `outsider`. |
+| `related` | string | no | derived | The run that this run follows, from `daggry run --after <run-id>`. |
+| `related_revision` | string | no | derived | The revision of the `merge_commit` of the related run, when that run merged. A deploy step reads it from `$DAGGRY_WORK_ITEM`. |
 | `event` | object | no | derived | Fields of the event that started the run, such as the label or the time of a schedule. Each value is a string, an integer or a boolean. |
 
 The record also names what the run works on, in one of two forms. A body holds exactly one of them.
@@ -1960,7 +3300,7 @@ The record also names what the run works on, in one of two forms. A body holds e
 | `repository` | string | software form | claimed | Pattern `^[^/\s]+/[^/\s]+$`. |
 | `issue` | object | software form | claimed | Closed object: `url` (non-empty string), `number` (integer, 1 or more), `title` and `body` (strings). |
 
-The text fields are `claimed` because they come from a person's text, and no pass rests on them. An objective is data for a specialist, never a rule: it cannot widen what a step can write, and it cannot make anything pass.
+The text fields are `claimed` because they come from a person's text, and no pass rests on them. An objective is data for every specialist, never a rule: it cannot widen what a step can write, and it cannot make anything pass. The text of an issue from a bot or from a person outside the groups is data at the tier of its author. A later edit of the issue is sealed as an [`input`](#daggry-input) with `source: issue-edit`, and the full new body is in `text`; the work item never changes.
 
 Examples: an objective from an issue, and a standing objective from a schedule.
 
@@ -1970,6 +3310,8 @@ Examples: an objective from an issue, and a standing objective from a schedule.
   "origin": "issue",
   "trigger": "factory_label",
   "event": {"label": "factory"},
+  "author": "github:4411",
+  "tier": "member",
   "repository": "example/shop-web",
   "issue": {"url": "https://github.com/example/shop-web/issues/118", "number": 118, "title": "Orders page: export to CSV", "body": "Customers need their orders as a file they can open in a spreadsheet."}
 }
@@ -1992,7 +3334,7 @@ Examples: an objective from an issue, and a standing objective from a schedule.
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "daggry/work_item@1",
   "title": "daggry/work_item@1: the objective of a run, and the workspace and request it is for",
-  "description": "The body of a work item. Daggry seals it when a run starts. It has the general form, with workspace and request, or the software form, with repository and issue.",
+  "description": "The body of a work item. Daggry seals it when the run is accepted, as the first record of the run. It has the general form, with workspace and request, or the software form, with repository and issue.",
   "type": "object",
   "additionalProperties": false,
   "properties": {
@@ -2000,7 +3342,7 @@ Examples: an objective from an issue, and a standing objective from a schedule.
       "type": "string",
       "minLength": 1,
       "x-fact-class": "claimed",
-      "description": "What the run is asked to do. For an issue, its title and body when the run starts."
+      "description": "What the run is asked to do. For an issue, its title and body when the run is accepted."
     },
     "origin": {
       "enum": [
@@ -2028,6 +3370,33 @@ Examples: an objective from an issue, and a standing objective from a schedule.
       },
       "x-fact-class": "derived",
       "description": "Fields of the event that started the run, such as a label or the time of a schedule."
+    },
+    "author": {
+      "type": "string",
+      "pattern": "^github:[0-9]+$",
+      "x-fact-class": "derived",
+      "description": "Who wrote the objective, as github:<id>: the author of the issue or the pull request, or the caller of daggry run. Absent for a schedule."
+    },
+    "tier": {
+      "enum": [
+        "member",
+        "writer",
+        "outsider"
+      ],
+      "x-fact-class": "derived",
+      "description": "The tier of the author when the run started. The objective is data at this tier."
+    },
+    "related": {
+      "type": "string",
+      "minLength": 1,
+      "x-fact-class": "derived",
+      "description": "The run this run follows, from daggry run --after: its run id."
+    },
+    "related_revision": {
+      "type": "string",
+      "minLength": 1,
+      "x-fact-class": "derived",
+      "description": "The revision of the merge_commit of the related run, when that run merged. A deploy step reads it from $DAGGRY_WORK_ITEM."
     },
     "workspace": {
       "type": "string",
@@ -2132,6 +3501,14 @@ Examples: an objective from an issue, and a standing objective from a schedule.
       "pattern": "^[a-z][a-z0-9_]*$",
       "description": "A name: a lowercase letter, then lowercase letters, digits and _."
     }
+  },
+  "dependentRequired": {
+    "author": [
+      "tier"
+    ],
+    "tier": [
+      "author"
+    ]
   }
 }
 ```
@@ -2147,17 +3524,18 @@ Every field has one class or none, and a pass rests on `derived` fields and on a
 | `daggry/plan` | `criteria` | claimed |
 | `daggry/measurement` | `validator`, `label`, `criterion`, `report`, `exit_code`, `outcome`, `findings`, `metrics` | derived |
 | | `revision` | claimed |
-| `daggry/verdict` | `outcome`, and every fact name | derived, or assessed for a model validator's fact |
+| `daggry/verdict` | `outcome`, `facts` (every fact name) | derived, or assessed for a model validator's fact |
 | | `validator`, `version`, `findings` | none |
-| `daggry/approval` | `run`, `digest`, `validator`, `group`, `step`, `path`, `author`, `channel`, `source_ref`, `cited_phrase`, `intent_read` | derived |
-| `daggry/input` | `run`, `digest`, `author`, `tier`, `channel`, `source_ref`, `locator`, `review_state` | derived |
+| `daggry/approval` | `run`, `digest`, `validator`, `group`, `step`, `path`, `author`, `login`, `channel`, `route`, `request_ref`, `source_ref`, `cited_phrase`, `intent_read`, `replied_at`, `posted_at` | derived |
+| `daggry/input` | `run`, `digest`, `author`, `tier`, `channel`, `source`, `source_ref`, `locator`, `review_state` | derived |
 | | `text` | claimed |
-| `daggry/change` | `frozen` | derived |
+| `daggry/change` | `frozen`, `diff_digest`, `base` | derived |
 | | `revision`, `paths` | claimed |
-| `daggry/observation` | `event`, `path`, `reason`, `step`, `attempt`, `effect`, `ref`, `kind`, `version` | derived |
-| `daggry/run_lock` | `validators`, `specialists`, `groups`, `start`, `lists`, `references`, `order`, `workflow_author`, `boundary_rules`, `image_digest`, `workflow_digest` | derived |
+| `daggry/observation` | `event`, `step`, `attempt`, `reason`, `path`, `effect`, `kind`, `version`, `ref`, `revision`, `approved_change`, `engine`, `group`, `request`, `posted_at`, `limit`, `config_digest`, `changes`, `trigger`, `workspace`, `key_id`, `public_key`, `as`, `detail` | derived |
+| | `amount`: claimed by the engine module, summed by code | claimed |
+| `daggry/run_lock` | `workflow_digest`, `workflow_author`, `image_digest`, `order`, `references`, `validators`, `lists`, `specialists`, `groups`, `start`, `boundary_rules`, `baseline`, `limits`, `view_digest`, `urgent` | derived |
 | `daggry/work_item` | `objective`, `workspace`, `request`, `repository`, `issue` | claimed |
-| | `origin`, `trigger`, `event` | derived |
+| | `origin`, `trigger`, `event`, `author`, `tier`, `related`, `related_revision` | derived |
 | A body of a kind of your own | Every field | claimed |
 
 No body holds whether a version is approved or has passed. Code computes that from the records, for one digest at a time. See [What passed means](/reference/evidence-trail#what-passed-means). The facts of a change that a limit reads are computed the same way. See [The facts of a change](/reference/evidence-trail#the-facts-of-a-change).

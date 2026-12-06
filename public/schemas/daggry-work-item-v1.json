@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "daggry/work_item@1",
   "title": "daggry/work_item@1: the objective of a run, and the workspace and request it is for",
-  "description": "The body of a work item. Daggry seals it when a run starts. It has the general form, with workspace and request, or the software form, with repository and issue.",
+  "description": "The body of a work item. Daggry seals it when the run is accepted, as the first record of the run. It has the general form, with workspace and request, or the software form, with repository and issue.",
   "type": "object",
   "additionalProperties": false,
   "properties": {
@@ -10,7 +10,7 @@
       "type": "string",
       "minLength": 1,
       "x-fact-class": "claimed",
-      "description": "What the run is asked to do. For an issue, its title and body when the run starts."
+      "description": "What the run is asked to do. For an issue, its title and body when the run is accepted."
     },
     "origin": {
       "enum": [
@@ -38,6 +38,33 @@
       },
       "x-fact-class": "derived",
       "description": "Fields of the event that started the run, such as a label or the time of a schedule."
+    },
+    "author": {
+      "type": "string",
+      "pattern": "^github:[0-9]+$",
+      "x-fact-class": "derived",
+      "description": "Who wrote the objective, as github:<id>: the author of the issue or the pull request, or the caller of daggry run. Absent for a schedule."
+    },
+    "tier": {
+      "enum": [
+        "member",
+        "writer",
+        "outsider"
+      ],
+      "x-fact-class": "derived",
+      "description": "The tier of the author when the run started. The objective is data at this tier."
+    },
+    "related": {
+      "type": "string",
+      "minLength": 1,
+      "x-fact-class": "derived",
+      "description": "The run this run follows, from daggry run --after: its run id."
+    },
+    "related_revision": {
+      "type": "string",
+      "minLength": 1,
+      "x-fact-class": "derived",
+      "description": "The revision of the merge_commit of the related run, when that run merged. A deploy step reads it from $DAGGRY_WORK_ITEM."
     },
     "workspace": {
       "type": "string",
@@ -142,5 +169,13 @@
       "pattern": "^[a-z][a-z0-9_]*$",
       "description": "A name: a lowercase letter, then lowercase letters, digits and _."
     }
+  },
+  "dependentRequired": {
+    "author": [
+      "tier"
+    ],
+    "tier": [
+      "author"
+    ]
   }
 }

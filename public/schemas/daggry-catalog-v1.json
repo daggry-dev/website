@@ -241,11 +241,25 @@
               "description": "The tools the command needs, by the labels in the tools of the project that uses the entry."
             },
             "network": {
-              "enum": [
-                "none",
-                "open"
+              "anyOf": [
+                {
+                  "enum": [
+                    "none",
+                    "engine",
+                    "open"
+                  ]
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "minItems": 1,
+                  "uniqueItems": true
+                }
               ],
-              "description": "none: the command runs with no network. open: it needs the network, and the permit must allow it. Absent: none."
+              "description": "The network the command asks for: none, engine (agent steps only: only the hosts of the engine), open, or a list of hosts. The tenant permit must allow it. Absent: none for a command or validator, engine for an agent step."
             }
           },
           "description": "What the command needs from its runner."
@@ -382,8 +396,7 @@
       "required": [
         "uses",
         "rubric",
-        "engine",
-        "criterion"
+        "engine"
       ],
       "additionalProperties": false,
       "properties": {
@@ -400,7 +413,7 @@
         },
         "criterion": {
           "$ref": "#/$defs/text",
-          "description": "The id of the one criterion of the plan that the validator decides."
+          "description": "The id of the one criterion of the plan that the validator decides. Absent: the model decides on the change and receives its diff."
         },
         "subjects": {
           "type": "array",

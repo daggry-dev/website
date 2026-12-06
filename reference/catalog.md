@@ -65,9 +65,9 @@ A catalog cannot know the alias a tenant gives it, so it cannot name an alias, a
 | `uses` | Names a module that Daggry ships: `daggry/command`, `daggry/rubric` or `daggry/limit`. It never names a catalog entry. |
 | `runs`, `of` | Name a `catalog/` entry or a `project/` command or validator. A `project/` reference is a requirement on the project. See [What a catalog requires of a project](#what-a-catalog-requires-of-a-project). |
 | `else` | Names `daggry/human`, or a `project/` person validator, which is a requirement on the project. |
-| Lists | A list can name `catalog/` entries, `project/` entries and shipped validators such as `daggry/no_regression`, and can name `daggry/human`. |
+| Lists | A list can name `catalog/` entries, `project/` entries and shipped validators such as `daggry/no_regression`, and can name `daggry/human`. `project/core` must not hold a shipped validator that the catalog's list adds, because Daggry refuses duplicates (`duplicate-validator`). |
 
-A catalog validator runs on the project's workspace, on a clean copy of the last sealed version, with the files of the catalog beside it and read-only.
+A catalog validator runs on the project's workspace, on a clean copy of the last sealed version, with the files of the catalog beside it and read-only. The working directory is the root of the project's workspace. `$DAGGRY_CATALOG` (see [Environment variables](/reference/project-config#environment-variables)) holds the path of the catalog's files, read-only, for a script that reads another file of the catalog, such as a list of licences. The paths in `run` are relative to the catalog's root.
 
 Every object is closed: a key this page does not define is refused. The file uses the strict [YAML subset](/reference/workflow-rules#yaml-subset).
 
@@ -107,8 +107,8 @@ For the keys, see [catalogs](/reference/tenant-config#catalogs).
 |---|---|
 | The alias, such as `org` | The origin of every entry of the catalog: `org/devgate`. It is always written. |
 | `source` | The workspace that holds the catalog. |
-| `digest` | The content the tenant accepted. A publisher can change a catalog at any time, and your runs use the new content only after a person changes the digest. |
-| `network` | The permit for the network that the catalog's entries can ask for: `none` (the default) or `open`. The lower of this and the repository permit applies, and a run whose entry asks for more is refused when it starts (`network-not-permitted`). See [Network](/reference/tenant-config#network). |
+| `digest` | The content the tenant accepted. A publisher can change a catalog at any time, and your runs use the new content only after a person changes the digest. `daggry tenant apply` checks it: the commit must exist in `source` and its `catalog.yaml` must load, or the apply is refused. |
+| `network` | The permit for the network that the catalog's entries can ask for. It takes the four values of `needs.network`, from least to most: `none` (the default), `engine`, a list of hosts, `open`. The lower of this and the repository permit applies. A run whose entry asks for more is refused at the first job (`run-refused`, `network-not-permitted`). See [Network](/reference/tenant-config#network). |
 
 **When a catalog entry counts as evidence.** A validator of an allowed catalog always counts, because it is pinned at a digest and no agent can change it. A catalog entry counts. A catalog list counts only when its `project/` members do. See [When a validator counts as evidence](/reference/validators#when-a-validator-counts-as-evidence).
 
@@ -124,7 +124,7 @@ Daggry refuses these files, among others.
 | A validator with `uses: catalog/licence_terms` | `uses` names a module of `daggry`, never a catalog entry. |
 | A validator with `runs: licence_scan` | A reference has an origin: `catalog/licence_scan`. |
 | A validator with `uses: daggry/command@1` | A reference has no version. |
-| An entry that names `project/dba`, used by a project with no `dba` | `missing-requirement`. No run of that workflow starts in that project. |
+| An entry that names `project/dba`, used by a project with no `dba` | `missing-requirement`. A trigger starts no run of that workflow in that project and says nothing. `daggry run` is refused, and the first job ends the run with `run-refused`. |
 | `areas:` or `groups:` at the top level | An unknown key. A catalog holds no areas and no groups. |
 | A section other than `workflows`, `specialists`, `commands`, `validators` and `kinds` | An unknown key. The `validators` section holds validators and named lists. |
 | A specialist entry with no `path` | Nothing to read. |
@@ -384,11 +384,25 @@ The catalog file has a published JSON Schema (draft 2020-12): [daggry-catalog-v1
               "description": "The tools the command needs, by the labels in the tools of the project that uses the entry."
             },
             "network": {
-              "enum": [
-                "none",
-                "open"
+              "anyOf": [
+                {
+                  "enum": [
+                    "none",
+                    "engine",
+                    "open"
+                  ]
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "minItems": 1,
+                  "uniqueItems": true
+                }
               ],
-              "description": "none: the command runs with no network. open: it needs the network, and the permit must allow it. Absent: none."
+              "description": "The network the command asks for: none, engine (agent steps only: only the hosts of the engine), open, or a list of hosts. The tenant permit must allow it. Absent: none for a command or validator, engine for an agent step."
             }
           },
           "description": "What the command needs from its runner."
@@ -525,8 +539,7 @@ The catalog file has a published JSON Schema (draft 2020-12): [daggry-catalog-v1
       "required": [
         "uses",
         "rubric",
-        "engine",
-        "criterion"
+        "engine"
       ],
       "additionalProperties": false,
       "properties": {
@@ -543,7 +556,7 @@ The catalog file has a published JSON Schema (draft 2020-12): [daggry-catalog-v1
         },
         "criterion": {
           "$ref": "#/$defs/text",
-          "description": "The id of the one criterion of the plan that the validator decides."
+          "description": "The id of the one criterion of the plan that the validator decides. Absent: the model decides on the change and receives its diff."
         },
         "subjects": {
           "type": "array",

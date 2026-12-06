@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "daggry/observation@1",
-  "title": "daggry/observation@1: something that happened in a run, selected by event",
-  "description": "The body of an observation. Daggry seals one for each thing that happens in a run. The event selects the other fields.",
+  "title": "daggry/observation@1: something that happened in a run or in the tenant, selected by event",
+  "description": "The body of an observation. Daggry seals one for each thing that happens in a run, and a few for the tenant: a config applied, a signing key rotated and a start that was skipped or refused. The event selects the other fields. A run ends with exactly one of attempts-exhausted, spend-exceeded, parking-expired, run-timeout and run-refused for failed, and run-stopped and wait-expired for stopped.",
   "type": "object",
   "required": [
     "event"
@@ -16,7 +16,24 @@
         "effect-delivered",
         "attempts-exhausted",
         "step-stale",
-        "wait-expired"
+        "wait-expired",
+        "engine-unavailable",
+        "run-stopped",
+        "run-refused",
+        "run-parked",
+        "parking-expired",
+        "run-timeout",
+        "spend-exceeded",
+        "usage",
+        "asked",
+        "head-diverged",
+        "head-adopted",
+        "head-set-aside",
+        "merge-blocked",
+        "tenant-applied",
+        "start-skipped",
+        "start-refused",
+        "key-rotated"
       ],
       "x-fact-class": "derived",
       "description": "What happened."
@@ -30,13 +47,13 @@
       "type": "integer",
       "minimum": 1,
       "x-fact-class": "derived",
-      "description": "With step-failed: which try of the job failed."
+      "description": "With step-failed: which try of the job failed, counted from 1 for the first start."
     },
     "reason": {
       "type": "string",
       "minLength": 1,
       "x-fact-class": "derived",
-      "description": "Why it happened. With attempts-exhausted: stuck or failed."
+      "description": "Why it happened. With attempts-exhausted: stuck, failed or code. With engine-unavailable: the cause, such as a rate limit or a credential the provider refused. With run-stopped: stopped-by-person, label-removed, closed or trigger-stopped. With run-refused: a load error code or rubric-not-approved, network-not-permitted, missing-tool or missing-requirement. With merge-blocked: head, checks, protection or scan. With start-skipped: previous-run-open or max-prs. With start-refused: the load error code, such as unresolved-reference."
     },
     "path": {
       "type": "string",
@@ -64,7 +81,103 @@
       "type": "string",
       "minLength": 1,
       "x-fact-class": "derived",
-      "description": "With effect-delivered: what names the delivered result, such as the URL of a pull request."
+      "description": "With effect-delivered: what names the delivered result, such as the URL of a pull request. With head-diverged, head-adopted and head-set-aside: the id of the commit that is not Daggry's."
+    },
+    "engine": {
+      "$ref": "#/$defs/name_text",
+      "x-fact-class": "derived",
+      "description": "With engine-unavailable: the engine that did not answer, by its name in the tenant config."
+    },
+    "amount": {
+      "type": "integer",
+      "minimum": 0,
+      "x-fact-class": "claimed",
+      "description": "With usage: what one try of a step, one call of a model validator or one call of the reader spent, as a whole number in the unit of the run lock. The engine module reports the cost of each request in that unit, and code sums the requests of the try or call and rounds the sum up to one whole unit."
+    },
+    "config_digest": {
+      "type": "string",
+      "minLength": 1,
+      "x-fact-class": "derived",
+      "description": "With tenant-applied: the digest of the tenant config that was applied."
+    },
+    "changes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "x-fact-class": "derived",
+      "description": "With tenant-applied: what changed in the groups and in the catalog pins since the config before, one string for each change."
+    },
+    "trigger": {
+      "$ref": "#/$defs/name",
+      "x-fact-class": "derived",
+      "description": "With start-skipped and start-refused: the name of the trigger that did not start a run."
+    },
+    "workspace": {
+      "type": "string",
+      "minLength": 1,
+      "x-fact-class": "derived",
+      "description": "With start-skipped and start-refused: the repository, as owner/name."
+    },
+    "group": {
+      "$ref": "#/$defs/name",
+      "x-fact-class": "derived",
+      "description": "With asked: the group that is asked."
+    },
+    "request": {
+      "type": "string",
+      "pattern": "^[0-9]+$",
+      "x-fact-class": "derived",
+      "description": "With asked: the id of the post in the thread that holds the question, as decimal digits. An answer names this post."
+    },
+    "revision": {
+      "type": "string",
+      "minLength": 1,
+      "x-fact-class": "derived",
+      "description": "With effect-delivered of daggry/merge_commit: the commit of the merge."
+    },
+    "approved_change": {
+      "type": "string",
+      "minLength": 1,
+      "x-fact-class": "derived",
+      "description": "With effect-delivered of daggry/merge_commit: the digest of the change that the merge delivers, the version that the approval is bound to."
+    },
+    "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "x-fact-class": "derived",
+      "description": "With run-timeout: the limit that the run passed, in seconds (limits.run_timeout)."
+    },
+    "key_id": {
+      "type": "string",
+      "minLength": 1,
+      "x-fact-class": "derived",
+      "description": "With key-rotated: the key_id of the new signing key. Records sealed after it name this key_id."
+    },
+    "as": {
+      "type": "string",
+      "minLength": 1,
+      "x-fact-class": "derived",
+      "description": "With a run-stopped by a person (stopped-by-person, trigger-stopped): the GitHub login of the caller, as the caller named it. Daggry cannot check that the caller is that person."
+    },
+    "public_key": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "x-fact-class": "derived",
+      "description": "With key-rotated: the new Ed25519 public key, as 64 lowercase hex digits. The record is signed by the old key, so a verifier that trusts the old key trusts the new one."
+    },
+    "posted_at": {
+      "type": "integer",
+      "minimum": 0,
+      "x-fact-class": "derived",
+      "description": "With asked: the time GitHub gives the request post, in Unix milliseconds."
+    },
+    "detail": {
+      "type": "string",
+      "minLength": 1,
+      "x-fact-class": "derived",
+      "description": "With run-refused: what failed, in words, such as the name of the tool or the model. With merge-blocked: what GitHub reported, when it says."
     }
   },
   "allOf": [
@@ -88,9 +201,25 @@
           "step": false,
           "attempt": false,
           "effect": false,
-          "ref": false,
           "kind": false,
-          "version": false
+          "version": false,
+          "ref": false,
+          "engine": false,
+          "amount": false,
+          "config_digest": false,
+          "changes": false,
+          "trigger": false,
+          "workspace": false,
+          "group": false,
+          "request": false,
+          "revision": false,
+          "approved_change": false,
+          "limit": false,
+          "key_id": false,
+          "as": false,
+          "public_key": false,
+          "posted_at": false,
+          "detail": false
         }
       }
     },
@@ -114,9 +243,25 @@
         "properties": {
           "path": false,
           "effect": false,
-          "ref": false,
           "kind": false,
-          "version": false
+          "version": false,
+          "ref": false,
+          "engine": false,
+          "amount": false,
+          "config_digest": false,
+          "changes": false,
+          "trigger": false,
+          "workspace": false,
+          "group": false,
+          "request": false,
+          "revision": false,
+          "approved_change": false,
+          "limit": false,
+          "key_id": false,
+          "as": false,
+          "public_key": false,
+          "posted_at": false,
+          "detail": false
         }
       }
     },
@@ -140,9 +285,45 @@
           "version"
         ],
         "properties": {
-          "path": false,
+          "attempt": false,
           "reason": false,
-          "attempt": false
+          "path": false,
+          "engine": false,
+          "amount": false,
+          "config_digest": false,
+          "changes": false,
+          "trigger": false,
+          "workspace": false,
+          "group": false,
+          "request": false,
+          "limit": false,
+          "key_id": false,
+          "as": false,
+          "public_key": false,
+          "posted_at": false,
+          "detail": false
+        },
+        "if": {
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "const": "daggry/merge_commit"
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "revision",
+            "approved_change"
+          ]
+        },
+        "else": {
+          "properties": {
+            "revision": false,
+            "approved_change": false
+          }
         }
       }
     },
@@ -166,15 +347,32 @@
           "reason": {
             "enum": [
               "stuck",
-              "failed"
+              "failed",
+              "code"
             ]
           },
-          "path": false,
           "attempt": false,
+          "path": false,
           "effect": false,
-          "ref": false,
           "kind": false,
-          "version": false
+          "version": false,
+          "ref": false,
+          "engine": false,
+          "amount": false,
+          "config_digest": false,
+          "changes": false,
+          "trigger": false,
+          "workspace": false,
+          "group": false,
+          "request": false,
+          "revision": false,
+          "approved_change": false,
+          "limit": false,
+          "key_id": false,
+          "as": false,
+          "public_key": false,
+          "posted_at": false,
+          "detail": false
         }
       }
     },
@@ -195,12 +393,28 @@
           "reason"
         ],
         "properties": {
-          "path": false,
           "attempt": false,
+          "path": false,
           "effect": false,
-          "ref": false,
           "kind": false,
-          "version": false
+          "version": false,
+          "ref": false,
+          "engine": false,
+          "amount": false,
+          "config_digest": false,
+          "changes": false,
+          "trigger": false,
+          "workspace": false,
+          "group": false,
+          "request": false,
+          "revision": false,
+          "approved_change": false,
+          "limit": false,
+          "key_id": false,
+          "as": false,
+          "public_key": false,
+          "posted_at": false,
+          "detail": false
         }
       }
     },
@@ -217,16 +431,815 @@
       },
       "then": {
         "required": [
+          "reason"
+        ],
+        "properties": {
+          "attempt": false,
+          "path": false,
+          "effect": false,
+          "kind": false,
+          "version": false,
+          "ref": false,
+          "engine": false,
+          "amount": false,
+          "config_digest": false,
+          "changes": false,
+          "trigger": false,
+          "workspace": false,
+          "group": false,
+          "request": false,
+          "revision": false,
+          "approved_change": false,
+          "limit": false,
+          "key_id": false,
+          "as": false,
+          "public_key": false,
+          "posted_at": false,
+          "detail": false
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "event"
+        ],
+        "properties": {
+          "event": {
+            "const": "engine-unavailable"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "attempt": false,
+          "path": false,
+          "effect": false,
+          "kind": false,
+          "version": false,
+          "ref": false,
+          "amount": false,
+          "config_digest": false,
+          "changes": false,
+          "trigger": false,
+          "workspace": false,
+          "group": false,
+          "request": false,
+          "revision": false,
+          "approved_change": false,
+          "limit": false,
+          "key_id": false,
+          "as": false,
+          "public_key": false,
+          "posted_at": false,
+          "detail": false
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "event"
+        ],
+        "properties": {
+          "event": {
+            "const": "run-stopped"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "enum": [
+              "stopped-by-person",
+              "label-removed",
+              "closed",
+              "trigger-stopped"
+            ]
+          },
+          "step": false,
+          "attempt": false,
+          "path": false,
+          "effect": false,
+          "kind": false,
+          "version": false,
+          "ref": false,
+          "engine": false,
+          "amount": false,
+          "config_digest": false,
+          "changes": false,
+          "trigger": false,
+          "workspace": false,
+          "group": false,
+          "request": false,
+          "revision": false,
+          "approved_change": false,
+          "limit": false,
+          "key_id": false,
+          "public_key": false,
+          "posted_at": false,
+          "detail": false
+        },
+        "if": {
+          "required": [
+            "reason"
+          ],
+          "properties": {
+            "reason": {
+              "enum": [
+                "stopped-by-person",
+                "trigger-stopped"
+              ]
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "as"
+          ]
+        },
+        "else": {
+          "properties": {
+            "as": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "event"
+        ],
+        "properties": {
+          "event": {
+            "const": "run-refused"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "reason",
+          "detail"
+        ],
+        "properties": {
+          "reason": {
+            "enum": [
+              "invalid-document",
+              "unresolved-reference",
+              "unknown-origin",
+              "wrong-sort",
+              "always-readable-kind",
+              "never-produced",
+              "two-creators",
+              "parallel-amend",
+              "cycle",
+              "ambiguous-order",
+              "rubric-alone",
+              "amend-after-close",
+              "step-name-is-kind",
+              "module-requirement",
+              "effect-produces-mismatch",
+              "validator-matches-nothing",
+              "no-single-subject",
+              "validator-without-measurement",
+              "proof-without-freeze",
+              "reads-not-present",
+              "ambiguous-read",
+              "duplicate-validator",
+              "freeze-without-change",
+              "extends-not-allowed",
+              "attempts-over-limit",
+              "workflow-limit",
+              "rubric-not-approved",
+              "network-not-permitted",
+              "missing-tool",
+              "missing-requirement"
+            ]
+          },
+          "step": false,
+          "attempt": false,
+          "path": false,
+          "effect": false,
+          "kind": false,
+          "version": false,
+          "ref": false,
+          "engine": false,
+          "amount": false,
+          "config_digest": false,
+          "changes": false,
+          "trigger": false,
+          "workspace": false,
+          "group": false,
+          "request": false,
+          "revision": false,
+          "approved_change": false,
+          "limit": false,
+          "key_id": false,
+          "as": false,
+          "public_key": false,
+          "posted_at": false
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "event"
+        ],
+        "properties": {
+          "event": {
+            "const": "run-parked"
+          }
+        }
+      },
+      "then": {
+        "required": [],
+        "properties": {
+          "reason": false,
+          "step": false,
+          "attempt": false,
+          "path": false,
+          "effect": false,
+          "kind": false,
+          "version": false,
+          "ref": false,
+          "engine": false,
+          "amount": false,
+          "config_digest": false,
+          "changes": false,
+          "trigger": false,
+          "workspace": false,
+          "group": false,
+          "request": false,
+          "revision": false,
+          "approved_change": false,
+          "limit": false,
+          "key_id": false,
+          "as": false,
+          "public_key": false,
+          "posted_at": false,
+          "detail": false
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "event"
+        ],
+        "properties": {
+          "event": {
+            "const": "parking-expired"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "step": false,
+          "attempt": false,
+          "reason": false,
+          "path": false,
+          "effect": false,
+          "kind": false,
+          "version": false,
+          "ref": false,
+          "engine": false,
+          "amount": false,
+          "config_digest": false,
+          "changes": false,
+          "trigger": false,
+          "workspace": false,
+          "group": false,
+          "request": false,
+          "revision": false,
+          "approved_change": false,
+          "limit": false,
+          "key_id": false,
+          "as": false,
+          "public_key": false,
+          "posted_at": false,
+          "detail": false
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "event"
+        ],
+        "properties": {
+          "event": {
+            "const": "run-timeout"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "limit"
+        ],
+        "properties": {
+          "step": false,
+          "attempt": false,
+          "reason": false,
+          "path": false,
+          "effect": false,
+          "kind": false,
+          "version": false,
+          "ref": false,
+          "engine": false,
+          "amount": false,
+          "config_digest": false,
+          "changes": false,
+          "trigger": false,
+          "workspace": false,
+          "group": false,
+          "request": false,
+          "revision": false,
+          "approved_change": false,
+          "key_id": false,
+          "as": false,
+          "public_key": false,
+          "posted_at": false,
+          "detail": false
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "event"
+        ],
+        "properties": {
+          "event": {
+            "const": "spend-exceeded"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "attempt": false,
+          "path": false,
+          "effect": false,
+          "kind": false,
+          "version": false,
+          "ref": false,
+          "engine": false,
+          "amount": false,
+          "config_digest": false,
+          "changes": false,
+          "trigger": false,
+          "workspace": false,
+          "group": false,
+          "request": false,
+          "revision": false,
+          "approved_change": false,
+          "limit": false,
+          "key_id": false,
+          "as": false,
+          "public_key": false,
+          "posted_at": false,
+          "detail": false
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "event"
+        ],
+        "properties": {
+          "event": {
+            "const": "usage"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "amount"
+        ],
+        "properties": {
+          "attempt": false,
+          "reason": false,
+          "path": false,
+          "effect": false,
+          "kind": false,
+          "version": false,
+          "ref": false,
+          "engine": false,
+          "config_digest": false,
+          "changes": false,
+          "trigger": false,
+          "workspace": false,
+          "group": false,
+          "request": false,
+          "revision": false,
+          "approved_change": false,
+          "limit": false,
+          "key_id": false,
+          "as": false,
+          "public_key": false,
+          "posted_at": false,
+          "detail": false
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "event"
+        ],
+        "properties": {
+          "event": {
+            "const": "asked"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "step",
+          "group",
+          "request",
+          "posted_at"
+        ],
+        "properties": {
+          "attempt": false,
+          "reason": false,
+          "path": false,
+          "effect": false,
+          "kind": false,
+          "version": false,
+          "ref": false,
+          "engine": false,
+          "amount": false,
+          "config_digest": false,
+          "changes": false,
+          "trigger": false,
+          "workspace": false,
+          "revision": false,
+          "approved_change": false,
+          "limit": false,
+          "key_id": false,
+          "as": false,
+          "public_key": false,
+          "detail": false
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "event"
+        ],
+        "properties": {
+          "event": {
+            "const": "head-diverged"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "step",
+          "ref"
+        ],
+        "properties": {
+          "attempt": false,
+          "reason": false,
+          "path": false,
+          "effect": false,
+          "kind": false,
+          "version": false,
+          "engine": false,
+          "amount": false,
+          "config_digest": false,
+          "changes": false,
+          "trigger": false,
+          "workspace": false,
+          "group": false,
+          "request": false,
+          "revision": false,
+          "approved_change": false,
+          "limit": false,
+          "key_id": false,
+          "as": false,
+          "public_key": false,
+          "posted_at": false,
+          "detail": false
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "event"
+        ],
+        "properties": {
+          "event": {
+            "const": "head-adopted"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "step",
+          "ref"
+        ],
+        "properties": {
+          "attempt": false,
+          "reason": false,
+          "path": false,
+          "effect": false,
+          "kind": false,
+          "version": false,
+          "engine": false,
+          "amount": false,
+          "config_digest": false,
+          "changes": false,
+          "trigger": false,
+          "workspace": false,
+          "group": false,
+          "request": false,
+          "revision": false,
+          "approved_change": false,
+          "limit": false,
+          "key_id": false,
+          "as": false,
+          "public_key": false,
+          "posted_at": false,
+          "detail": false
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "event"
+        ],
+        "properties": {
+          "event": {
+            "const": "head-set-aside"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "step",
+          "ref"
+        ],
+        "properties": {
+          "attempt": false,
+          "reason": false,
+          "path": false,
+          "effect": false,
+          "kind": false,
+          "version": false,
+          "engine": false,
+          "amount": false,
+          "config_digest": false,
+          "changes": false,
+          "trigger": false,
+          "workspace": false,
+          "group": false,
+          "request": false,
+          "revision": false,
+          "approved_change": false,
+          "limit": false,
+          "key_id": false,
+          "as": false,
+          "public_key": false,
+          "posted_at": false,
+          "detail": false
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "event"
+        ],
+        "properties": {
+          "event": {
+            "const": "merge-blocked"
+          }
+        }
+      },
+      "then": {
+        "required": [
           "step",
           "reason"
         ],
         "properties": {
-          "path": false,
+          "reason": {
+            "enum": [
+              "head",
+              "checks",
+              "protection",
+              "scan"
+            ]
+          },
           "attempt": false,
+          "path": false,
           "effect": false,
-          "ref": false,
           "kind": false,
-          "version": false
+          "version": false,
+          "ref": false,
+          "engine": false,
+          "amount": false,
+          "config_digest": false,
+          "changes": false,
+          "trigger": false,
+          "workspace": false,
+          "group": false,
+          "request": false,
+          "revision": false,
+          "approved_change": false,
+          "limit": false,
+          "key_id": false,
+          "as": false,
+          "public_key": false,
+          "posted_at": false
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "event"
+        ],
+        "properties": {
+          "event": {
+            "const": "tenant-applied"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "config_digest",
+          "changes"
+        ],
+        "properties": {
+          "step": false,
+          "attempt": false,
+          "reason": false,
+          "path": false,
+          "effect": false,
+          "kind": false,
+          "version": false,
+          "ref": false,
+          "engine": false,
+          "amount": false,
+          "trigger": false,
+          "workspace": false,
+          "group": false,
+          "request": false,
+          "revision": false,
+          "approved_change": false,
+          "limit": false,
+          "key_id": false,
+          "public_key": false,
+          "posted_at": false,
+          "detail": false,
+          "as": false
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "event"
+        ],
+        "properties": {
+          "event": {
+            "const": "start-skipped"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "trigger",
+          "workspace",
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "enum": [
+              "previous-run-open",
+              "max-prs"
+            ]
+          },
+          "step": false,
+          "attempt": false,
+          "path": false,
+          "effect": false,
+          "kind": false,
+          "version": false,
+          "ref": false,
+          "engine": false,
+          "amount": false,
+          "config_digest": false,
+          "changes": false,
+          "group": false,
+          "request": false,
+          "revision": false,
+          "approved_change": false,
+          "limit": false,
+          "key_id": false,
+          "as": false,
+          "public_key": false,
+          "posted_at": false,
+          "detail": false
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "event"
+        ],
+        "properties": {
+          "event": {
+            "const": "start-refused"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "trigger",
+          "workspace",
+          "reason"
+        ],
+        "properties": {
+          "step": false,
+          "attempt": false,
+          "path": false,
+          "effect": false,
+          "kind": false,
+          "version": false,
+          "ref": false,
+          "engine": false,
+          "amount": false,
+          "config_digest": false,
+          "changes": false,
+          "group": false,
+          "request": false,
+          "revision": false,
+          "approved_change": false,
+          "limit": false,
+          "key_id": false,
+          "as": false,
+          "public_key": false,
+          "posted_at": false,
+          "detail": false
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "event"
+        ],
+        "properties": {
+          "event": {
+            "const": "key-rotated"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "key_id",
+          "public_key"
+        ],
+        "properties": {
+          "step": false,
+          "attempt": false,
+          "reason": false,
+          "path": false,
+          "effect": false,
+          "kind": false,
+          "version": false,
+          "ref": false,
+          "engine": false,
+          "amount": false,
+          "config_digest": false,
+          "changes": false,
+          "trigger": false,
+          "workspace": false,
+          "group": false,
+          "request": false,
+          "revision": false,
+          "approved_change": false,
+          "limit": false,
+          "posted_at": false,
+          "detail": false,
+          "as": false
         }
       }
     }
@@ -241,6 +1254,11 @@
       "type": "string",
       "pattern": "^[a-z][a-z0-9_]*/[a-z][a-z0-9_]*$",
       "description": "A reference, origin/name. The origin is daggry, project or an alias of the tenant config."
+    },
+    "name_text": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A name from the tenant config."
     }
   }
 }

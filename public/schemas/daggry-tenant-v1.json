@@ -48,14 +48,11 @@
           },
           "digest": {
             "$ref": "#/$defs/text",
-            "description": "The digest the catalog is pinned at."
+            "description": "The commit id of the catalog's workspace that the catalog is pinned at. Runs read the catalog at this commit and at no other."
           },
           "network": {
-            "enum": [
-              "none",
-              "open"
-            ],
-            "description": "The network the catalog's commands and specialists can ask for with needs.network. Absent: none."
+            "$ref": "#/$defs/network",
+            "description": "The network permit for the catalog's entries. Absent: none."
           }
         },
         "description": "One catalog."
@@ -77,12 +74,21 @@
         "properties": {
           "uses": {
             "type": "string",
-            "pattern": "^daggry/[a-z][a-z0-9_]*$",
+            "pattern": "^daggry/[a-z][a-z0-9_-]*$",
             "description": "The engine module, daggry/name. It runs the engine."
           },
           "credential": {
             "$ref": "#/$defs/text",
             "description": "The name of the stored secret. The document never holds its value."
+          },
+          "fallback": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/text"
+            },
+            "minItems": 1,
+            "uniqueItems": true,
+            "description": "Other engines, as names from engines, in the order to try when this engine does not answer. A specialist uses the first that answers."
           }
         },
         "description": "One engine: the module that runs it and the stored secret it uses."
@@ -91,6 +97,19 @@
         "$ref": "#/$defs/text"
       },
       "description": "The engines, keyed by the tenant's name for each. A specialist and a model validator name one in engine."
+    },
+    "reader": {
+      "$ref": "#/$defs/text",
+      "description": "The engine that reads what people write in the thread, as a name from engines. Daggry seals what it read and what it understood. Absent: Daggry reads no words as a yes or as a request for change, and asks the person to use a review or daggry approve."
+    },
+    "rubrics": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "uniqueItems": true,
+      "description": "The digests of the rubrics that a tenant admin approved. A model validator counts only when the digest of its rubric is listed."
     },
     "images": {
       "type": "object",
@@ -130,21 +149,6 @@
           "minimum": 1,
           "description": "The most tries a step can have. A step can lower it with its own attempts. Absent: 10."
         },
-        "stuck_grants": {
-          "type": "integer",
-          "minimum": 0,
-          "description": "The most times a person can grant a stuck step one more allowance. Absent: 3."
-        },
-        "turns": {
-          "type": "integer",
-          "minimum": 1,
-          "description": "The most replies by an agent in the thread with no new version. A person validator can lower it. Absent: 10."
-        },
-        "remind": {
-          "type": "integer",
-          "minimum": 1,
-          "description": "How long a run waits for a person before it reminds the people it asked, in seconds. Absent: 172800."
-        },
         "wait": {
           "type": "integer",
           "minimum": 1,
@@ -156,14 +160,14 @@
           "description": "The longest one try of a step can run, in seconds. A command or a specialist can lower it. Absent: 3600."
         },
         "max_spend": {
-          "type": "number",
-          "exclusiveMinimum": 0,
-          "description": "The most one try of a step can spend. A specialist can lower it. Absent: no limit."
+          "type": "integer",
+          "description": "The most one try of a step can spend. A specialist can lower it. Absent: no limit.",
+          "minimum": 1
         },
         "run_max_spend": {
-          "type": "number",
-          "exclusiveMinimum": 0,
-          "description": "The most one run can spend. Absent: no limit."
+          "type": "integer",
+          "description": "The most one run can spend. Absent: no limit.",
+          "minimum": 1
         },
         "body_bytes": {
           "type": "integer",
@@ -173,7 +177,16 @@
         "max_jobs": {
           "type": "integer",
           "minimum": 1,
-          "description": "The most jobs that run at one time. Absent: the installation's value."
+          "description": "The most jobs that run at one time. Absent: no limit of its own."
+        },
+        "unit": {
+          "$ref": "#/$defs/text",
+          "description": "A short label for what spend is counted in, such as eur or cent. Spend is a whole number: use a smaller unit, such as cent, when you need finer steps. Daggry converts no currency. Absent: spend is a plain number."
+        },
+        "run_timeout": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The longest one run can last, in seconds, counted from the start of its first job. Waits and parking count. The control plane checks it at each poll, and a run that passes it ends failed. Absent: none."
         }
       },
       "description": "The number for everything that repeats. A lower place can lower a number and never raise it."
@@ -373,11 +386,12 @@
           "items": {
             "enum": [
               "plan",
-              "effect"
+              "effect",
+              "merge"
             ]
           },
           "uniqueItems": true,
-          "description": "The points where a person is always asked: plan, effect or both. An empty list: none. A value replaces the one in defaults."
+          "description": "The points where a person is always asked: plan, effect (before every effect step), merge (before the merge only) or any of them. An empty list: none. A value replaces the one in defaults."
         },
         "channels": {
           "type": "array",
@@ -389,11 +403,8 @@
           "description": "The channels of a run's thread. The first is the place of record. Absent: github-issue, cli."
         },
         "network": {
-          "enum": [
-            "none",
-            "open"
-          ],
-          "description": "The network that commands and specialists can ask for with needs.network. Absent: none."
+          "$ref": "#/$defs/network",
+          "description": "The permit for the network that commands and specialists can ask for with needs.network. A request above it refuses the run when it starts. Absent: none."
         },
         "image": {
           "$ref": "#/$defs/text",
@@ -443,6 +454,24 @@
               "minItems": 1,
               "uniqueItems": true,
               "description": "The channels of the runs the trigger starts, in place of the channels setting."
+            },
+            "concurrency": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "The most runs of this trigger that run at one time. Absent: 1."
+            },
+            "max_prs": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "The most runs of this trigger in one repository that are not final or whose pull request is still open. Daggry counts at acceptance and at each tick. Absent: no limit of its own."
+            },
+            "urgent": {
+              "type": "boolean",
+              "description": "A run of this trigger goes first among the runs that wait. Setting it is the admin's act. Absent: false."
+            },
+            "enabled": {
+              "type": "boolean",
+              "description": "false pauses the trigger: it starts nothing. daggry stop --trigger stops the runs it started. Absent: true."
             }
           },
           "description": "A trigger: an issue gets a label."
@@ -479,6 +508,24 @@
               "minItems": 1,
               "uniqueItems": true,
               "description": "The channels of the runs the trigger starts, in place of the channels setting."
+            },
+            "concurrency": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "The most runs of this trigger that run at one time. Absent: 1."
+            },
+            "max_prs": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "The most runs of this trigger in one repository that are not final or whose pull request is still open. Daggry counts at acceptance and at each tick. Absent: no limit of its own."
+            },
+            "urgent": {
+              "type": "boolean",
+              "description": "A run of this trigger goes first among the runs that wait. Setting it is the admin's act. Absent: false."
+            },
+            "enabled": {
+              "type": "boolean",
+              "description": "false pauses the trigger: it starts nothing. daggry stop --trigger stops the runs it started. Absent: true."
             }
           },
           "description": "A trigger: an issue gets a type."
@@ -510,6 +557,24 @@
               "minItems": 1,
               "uniqueItems": true,
               "description": "The channels of the runs the trigger starts, in place of the channels setting."
+            },
+            "concurrency": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "The most runs of this trigger that run at one time. Absent: 1."
+            },
+            "max_prs": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "The most runs of this trigger in one repository that are not final or whose pull request is still open. Daggry counts at acceptance and at each tick. Absent: no limit of its own."
+            },
+            "urgent": {
+              "type": "boolean",
+              "description": "A run of this trigger goes first among the runs that wait. Setting it is the admin's act. Absent: false."
+            },
+            "enabled": {
+              "type": "boolean",
+              "description": "false pauses the trigger: it starts nothing. daggry stop --trigger stops the runs it started. Absent: true."
             }
           },
           "description": "A trigger: a pull request is opened."
@@ -547,12 +612,50 @@
               "minItems": 1,
               "uniqueItems": true,
               "description": "The channels of the runs the trigger starts, in place of the channels setting."
+            },
+            "concurrency": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "The most runs of this trigger that run at one time. Absent: 1."
+            },
+            "max_prs": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "The most runs of this trigger in one repository that are not final or whose pull request is still open. Daggry counts at acceptance and at each tick. Absent: no limit of its own."
+            },
+            "urgent": {
+              "type": "boolean",
+              "description": "A run of this trigger goes first among the runs that wait. Setting it is the admin's act. Absent: false."
+            },
+            "enabled": {
+              "type": "boolean",
+              "description": "false pauses the trigger: it starts nothing. daggry stop --trigger stops the runs it started. Absent: true."
             }
           },
           "description": "A trigger: a schedule. It has no person, so start does not apply."
         }
       ],
       "description": "One trigger: uses names its module, and the other keys are that module's."
+    },
+    "network": {
+      "anyOf": [
+        {
+          "enum": [
+            "none",
+            "engine",
+            "open"
+          ]
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/text"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      ],
+      "description": "The network that commands and specialists can ask for with needs.network, in this order: none, then engine, then a list of hosts, then open. A permit allows a need that is not above it. A list of hosts allows a list that is a subset. engine means only the hosts of the engine, through the proxy of the control plane; an agent step always has it."
     }
   },
   "allOf": [

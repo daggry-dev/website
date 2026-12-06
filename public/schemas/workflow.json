@@ -179,6 +179,10 @@
           "uniqueItems": true,
           "description": "Everything that must pass on what the step produced, in listed order: validators or named lists of validators."
         },
+        "fail_fast": {
+          "type": "boolean",
+          "description": "true: after the first entry of approvals that does not pass, the remaining entries do not run. Absent: false, and every entry runs."
+        },
         "freeze": {
           "type": "array",
           "items": {
@@ -186,12 +190,19 @@
           },
           "minItems": 1,
           "uniqueItems": true,
-          "description": "Areas, as project/name. The files the step wrote inside them are frozen when its change becomes available. Not on an effect step."
+          "description": "Areas, as project/name. Every path of each area is frozen from the end of the step, when its change becomes available. Not on an effect step."
         },
         "attempts": {
           "type": "integer",
           "minimum": 1,
           "description": "With daggry/agent: the most tries the step gets, counting the first. Absent: the tenant's limits.attempts."
+        },
+        "update": {
+          "enum": [
+            "when-behind",
+            "never"
+          ],
+          "description": "With daggry/merge_pull_request: when-behind (the default) updates the branch with the default branch before the merge when it is behind; never merges the approved head as it is, when GitHub reports it mergeable."
         }
       },
       "allOf": [
@@ -211,7 +222,8 @@
               "lead"
             ],
             "properties": {
-              "runs": false
+              "runs": false,
+              "update": false
             }
           }
         },
@@ -232,7 +244,8 @@
             ],
             "properties": {
               "lead": false,
-              "attempts": false
+              "attempts": false,
+              "update": false
             }
           }
         },
@@ -268,6 +281,23 @@
               "runs": false,
               "attempts": false,
               "freeze": false
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "uses"
+            ],
+            "properties": {
+              "uses": {
+                "const": "daggry/open_pull_request"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "update": false
             }
           }
         }

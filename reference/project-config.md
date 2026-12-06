@@ -2,9 +2,9 @@
 
 The project config is one YAML file in the workspace, `.daggry/project.yaml`. It says what is true of one repository: its areas, commands, validators and kinds, and the paths no agent can change. To write your first file, follow [Set up a project](/guide/how-to/set-up-a-project).
 
-Daggry uses only what this file names, with two conventions: the folders `specialists/` and `workflows/` beside it. It never finds a script or a path by its folder or file name. A run reads the file from the baseline, the version of the workspace the run starts from, and pins what it read in the run lock, the first record of the run. The evidence trail therefore shows which validators and specialists a run ran under, and an agent's edit to the file changes nothing for its own run.
+Daggry uses only what this file names, with two conventions: the folders `specialists/` and `workflows/` beside it. It never finds a script or a path by its folder or file name. A run reads the file from the baseline, the head of the default branch when the first job starts, and pins what it read in the run lock, the first record of the run. The evidence trail therefore shows which validators and specialists a run ran under, and an agent's edit to the file changes nothing for its own run.
 
-The files on this page are illustrative. `<engine>` stands for the name of an entry of `engines` in your tenant config, the coding-agent engine a specialist or a rubric uses.
+The files on this page are illustrative. `engine: coder` names an entry of `engines` in your tenant config, the coding-agent engine a specialist or a rubric uses.
 
 <ProjectConfigMap />
 
@@ -54,9 +54,9 @@ setup: [project/install]
 | `tools` | array of labels | The tools a copy needs, such as `node-22` or `pandoc-3`. |
 | `setup` | array of command references | Commands that prepare a fresh copy, in order. Daggry runs them before the first validator. Each names a command: `project/<name>` for an entry of [`commands`](#commands), or an entry of a catalog. |
 
-A label is a short name of ASCII letters, digits, `.`, `_` and `-`. A label that no image holds refuses the run.
+A label is a short name of ASCII letters, digits, `.`, `_` and `-`, such as `python-3.12`, `uv`, `node-22`, `pnpm-9`, `jdk-21` or `gradle-8`. An image declares the labels it holds, and a label that no image holds refuses the run. See [Prepare images](/guide/how-to/prepare-images).
 
-A setup command is a command like any other, so it can say `needs.network: open` for an install that downloads packages. See [The form of a command](#the-form-of-a-command).
+A setup command is a command like any other, so it can name the hosts of a package mirror in `needs.network` for an install that downloads packages. See [The form of a command](#the-form-of-a-command).
 
 ## `areas`
 
@@ -79,9 +79,11 @@ An area on its own grants and limits nothing. These places use an area.
 | Who | Where | Written as | Effect |
 |---|---|---|---|
 | A specialist or a command | `writes` | `project/tests` | A step that this specialist leads, or that runs this command, can write only inside these areas. |
-| A workflow step | `freeze`. See [Freeze](/reference/workflow-schema#freeze). | `project/tests` | The files the step wrote inside the area are frozen for the rest of the run. |
+| A workflow step | `freeze`. See [Freeze](/reference/workflow-schema#freeze). | `project/tests` | The whole area is frozen from the end of the step, for the rest of the run. |
 | A limit | `in`, `not_in`. See [A limit](/reference/validators#a-limit). | `project/docs` | The limit counts only the changed paths inside, or outside, the areas. |
 | The project | `protect`. See [protect](#protect). | `project/docs` | No step can change a path the area holds. |
+
+An area named `rubrics` is always protected, with no entry in `protect`. Put the rubric files of your model validators there.
 
 Areas can overlap. An area that this section lacks is refused: for a step or a specialist, the run is refused when it starts. For how these limits work together, see [What a step can write](/reference/protected-paths#what-a-step-can-write).
 
@@ -107,7 +109,7 @@ A specialist is a member of your team that you define once: who it is, how it wo
 ```markdown
 ---
 description: Writes the work for a plan until the frozen tests pass.
-engine: <engine>
+engine: coder
 skills: [write-tests]
 tools: [read, search, edit]
 writes: [project/app, project/tests]
@@ -127,12 +129,12 @@ Ask in the thread when the plan leaves a choice open.
 | `description` | yes | One or two sentences that say what the specialist is for. |
 | `engine` | yes | The name of an entry of `engines` in the [Tenant config](/reference/tenant-config#engines). |
 | `skills` | no | The skills the specialist can use, each a folder under `skills/` with a `SKILL.md`. |
-| `tools` | no | The tools the specialist can use. It narrows what the specialist does. The limit that code enforces is `writes`. |
+| `tools` | no | The tools the specialist can use. It narrows what the specialist does. The limit that code enforces is `writes`. The values are those the engine module defines. `read`, `search`, `edit` and `run` are the common ones, and `run` runs commands under the step's `needs.network`. |
 | `delegates` | no | Other specialists this one can hand part of its step to. |
 | `writes` | no | Area references. What the specialist can write, in a step that produces `daggry/change`. In any other step the workspace is read-only. |
 | `timeout` | no | The longest one try of a step can run, in seconds. At most the tenant's `limits.timeout`. |
-| `max_spend` | no | The most one try of a step can spend. At most the tenant's `limits.max_spend`. |
-| `needs.network` | no | `none` or `open`. `open` needs the network, and the repository's [permit](/reference/tenant-config#network) must allow it. Absent: `none`. |
+| `max_spend` | no | The most one try of a step can spend, as a whole number in the tenant's `limits.unit`. At most the tenant's `limits.max_spend`. |
+| `needs.network` | no | `none`, `engine`, a list of hosts or `open`, from least to most. A specialist that names hosts reaches the engine and those hosts. The repository's [permit](/reference/tenant-config#network) must allow the value, except that `engine` is always allowed. Absent: `engine`. |
 
 A specialist follows these rules.
 
@@ -160,9 +162,21 @@ Only `run` is required.
 | `timeout` | integer | The longest the command can run, in seconds. At most the tenant's `limits.timeout`. A command that runs longer is stopped: in a step, the step fails; in a validator, the measurement is `fail`. |
 | `env` | array of names | The environment variables Daggry can pass to the command. The file holds names, never values. |
 | `needs.tools` | array of labels | The tools the command needs, by the labels of [`tools`](#tools-and-setup). |
-| `needs.network` | `none` or `open` | `open` needs the network, and the repository's [permit](/reference/tenant-config#network) must allow it. Absent: `none`. A run that needs more than the permit is refused when it starts, with `network-not-permitted`. |
+| `needs.network` | `none`, `engine`, an array of hosts or `open` | From least to most: `none` (no network), `engine` (only the hosts of the engine, for an agent step), a list of hosts, `open` (any host). The repository's [permit](/reference/tenant-config#network) must allow the value: a permit allows a need that is not above it, and a list of hosts that is a subset of its own list. Absent: `none`. A run that needs more than the permit is refused at the first job: it ends `failed` with `run-refused` and the reason `network-not-permitted`. |
 
 `runs` is a reference, and `run` is the program. A command that exits with a code other than 0 fails its step. See [A command step](/reference/workflow-schema#a-command-step). A validator that needs another timeout names another command.
+
+### Environment variables {#environment-variables}
+
+Daggry sets three variables for a command. They hold paths, never secrets.
+
+| Variable | Holds | Set for |
+|---|---|---|
+| `$DAGGRY_WORK_ITEM` | The path of a JSON file with the work item: objective, author, tier and trigger. | Every command |
+| `$DAGGRY_ARTIFACTS` | The path of a directory with one file for each kind the step reads, named by the kind. A command step that hands in a kind that is not a change writes the file `<kind>` here. | Every command in a step or a validator |
+| `$DAGGRY_CATALOG` | The path of the catalog's files, read-only. | A command of a catalog |
+
+Other variables reach a command only when `env` names them.
 
 ### The form of a command
 
@@ -180,7 +194,7 @@ The key `uses` names the module, and the entry has the keys of that module and n
 validators:
   test:           { uses: daggry/command, runs: project/run_tests, report: junit, report_file: reports/junit.xml }
   tlc:            { uses: daggry/command, runs: project/run_tlc, subjects: [project/tla_spec] }
-  plain_language: { uses: daggry/rubric, rubric: rubrics/plain-language.md, engine: <engine>, criterion: AC-3 }
+  plain_language: { uses: daggry/rubric, rubric: rubrics/plain-language.md, engine: coder, criterion: AC-3 }
   maintainer:     { uses: daggry/human, group: maintainers }
   no_skips:       { uses: daggry/limit, of: project/test, fact: findings.skip, max: 0 }
   core:           [project/test, project/no_skips]
@@ -213,7 +227,7 @@ The exit code is always recorded. A report that is missing or does not parse mak
 The list is closed. A format is in it only because Daggry ships a parser for it, and the list holds documented formats that tools in several stacks write. To read a number of a `cobertura` report, use a [limit](/reference/validators#a-limit) with `fact: metrics.line_coverage`.
 
 ::: details How the test formats map to findings
-In the two test formats, a finding's id is the test's name in the report.
+In the two test formats, a finding's id is the test's name in the report. For `junit` it is `classname.name`, and `name` alone when the `testcase` has no `classname`.
 
 | Format | `pass` | `fail` | `skip` |
 |---|---|---|---|
@@ -252,7 +266,7 @@ The outcome is the command's decision. Findings and metrics explain it and do no
 
 ### Who runs a validator
 
-A command validator is declared once and can run in two ways. Only the first produces evidence.
+A command validator is declared once and can run in two ways. Only the first produces evidence. The clean copy is the workspace after `setup`, with no network, so everything a validator needs must be installed by `setup`.
 
 | Use | Where it runs | Evidence |
 |---|---|---|
@@ -266,6 +280,8 @@ Name the command validator that the shipped validators `daggry/coverage`, `daggr
 ```yaml
 canonical: project/test
 ```
+
+Point `canonical` at a fast subset of your tests. Daggry runs the canonical validator on every try, and once on the baseline for the red proof. Put slow suites in a validator of their own.
 
 The shipped validators read the findings of the canonical validator. To use `daggry/coverage` or `daggry/no_regression`, give the canonical validator `report: document` or a tool format: a validator with `exit-code` has no findings and covers no criterion.
 
@@ -299,6 +315,20 @@ protect: [project/style]
 
 `protect` is a list of area references. To protect a path, define an area for it in [`areas`](#areas). The section only adds: no key removes a path from the protected set, and no `writes` opens one.
 
+### What to protect
+
+Daggry protects the script a command names and not the files the script reads. Protect the files that decide what "pass" means. Leave out a file that a feature must change, and ask a person with a limit that has `else`. See [A sensitive file that a feature may change](/reference/protected-paths#enforcement).
+
+| Stack | Protect | Leave writable |
+|---|---|---|
+| Node | The test runner config (`jest.config.*`, `vitest.config.*`), `tsconfig.json`, the lint config, `.npmrc`, and the CI workflow files. | `package.json` and the lock file, in an area such as `manifests`, which a feature changes to add a dependency. Keep the test command in a protected script, and put the area under a limit with `else`. |
+| Python | `pytest.ini`, `tox.ini`, every `conftest.py`, `.coveragerc`, the lint and type config, and the CI workflow files. | `pyproject.toml` and the lock file, in an area such as `manifests`, which a feature changes to add a dependency. Keep the test command in a protected script, and put the area under a limit with `else`. |
+| Java | The build scripts that decide what a pass means, the test config and the CI workflow files. | `pom.xml` or `build.gradle` and the lock file, in an area such as `manifests`, with the same limit. |
+
+A config that lives inside a writable manifest, such as the `scripts` or `jest` key of `package.json`, or the `[tool.pytest.ini_options]` table of `pyproject.toml`, is not protected. Move it to a file of its own, and protect that file. A `conftest.py` can sit in any folder, so protect all of them with `**/conftest.py`. The limit: no run can then add one, so keep shared test fixtures in an ordinary module under `tests/`.
+
+A dependency is added in one of two ways: a specialist whose `needs.network` names the registry host changes the manifest and the lock file, or a person opens a pull request first. `setup` always installs from the lock file and stays frozen. See [Protected paths](/reference/protected-paths#enforcement).
+
 ## Workspaces and work items
 
 The files use general names, so the same keys describe any sort of work.
@@ -307,7 +337,7 @@ The files use general names, so the same keys describe any sort of work.
 |---|---|
 | Workspace | A git repository, named `<owner>/<name>`. |
 | Revision | A commit, named by its 40 hex digits. |
-| Baseline | The commit a run starts from. |
+| Baseline | The head of the default branch when the first job starts, for every trigger. The run lock seals its commit id. |
 | Change | The commits a step adds to the run's branch, `daggry/<run-id>`. |
 | Work item | An issue, named by its URL. |
 | Delivered result | A pull request, opened by `daggry/open_pull_request`. |
@@ -323,7 +353,7 @@ Other sorts of work use the same names. A handbook or a dataset in a git reposit
 | Read from | The baseline. Never the working copy of a step. |
 | Protected | `.daggry/**` is always protected. A step that edits the file has its edit put back and recorded. |
 | Checked | The shape when Daggry reads the file, and every reference when a run starts. See [When each check runs](/reference/names#when-each-check-runs). |
-| Changed by | A person, outside every run. The change applies from the next run whose baseline holds it. |
+| Changed by | A person, through an ordinary pull request, outside every run. The next run reads it from the default branch. |
 
 A lower place can only narrow. See [Who can narrow what](/reference/tenant-config#who-can-narrow-what).
 
@@ -344,7 +374,7 @@ areas:
   exports:    { paths: ["exports/**"] }
   migrations: { paths: ["db/migrations/**"] }
 commands:
-  install:           { run: [npm, ci], needs: { network: open } }
+  install:           { run: [npm, ci], needs: { network: [registry.npmjs.org] } }
   run_tests:         { run: [sh, scripts/test.sh], timeout: 600 }
   scan_links:        { run: [sh, scripts/links.sh] }
   export_data:       { run: [sh, scripts/export.sh], writes: [project/exports], timeout: 600 }
@@ -362,7 +392,7 @@ validators:
   small_change:     { uses: daggry/limit, fact: lines, max: 200 }
   nothing_restored: { uses: daggry/limit, fact: restored, max: 0 }
   no_migrations:    { uses: daggry/limit, fact: files, in: [project/migrations], max: 0, else: project/dba }
-  product_owner:    { uses: daggry/human, group: product_owners, wait: 604800, turns: 5 }
+  product_owner:    { uses: daggry/human, group: product_owners, wait: 604800 }
   design_owner:     { uses: daggry/human, group: product_owners, subjects: [daggry/spec, daggry/plan] }
   maintainer:       { uses: daggry/human, group: maintainers }
   dba:              { uses: daggry/human, group: database_admins }
@@ -426,6 +456,44 @@ protect: [project/style]
 ```
 
 `project/style` protects the house style the commands read. The default protection covers the scripts a `run` names, not the files those scripts read.
+
+### Software project: Python
+
+`pytest` writes a JUnit report. The area `config` holds the files that decide what a pass means, and `protect` lists it. `pyproject.toml` and the lock file are in the area `manifests`, which stays writable because a feature adds dependencies there. The validator `test` reruns the command up to twice after a fail, and a finding that passes on a rerun is marked `flaky`. `setup` is the only command with network, and only to the mirror host. Validators run on the workspace after `setup`, without network.
+
+```yaml
+format: daggry/project@1
+
+tools: [python-3.12, uv]
+
+setup: [project/sync]
+
+areas:
+  src:    { paths: ["src/**"] }
+  tests:  { paths: ["tests/**"] }
+  config: { paths: ["pytest.ini", "tox.ini", ".coveragerc", "**/conftest.py", "ruff.toml"] }
+  manifests: { paths: ["pyproject.toml", "uv.lock"] }
+
+commands:
+  sync:       { run: [uv, sync, --frozen], needs: { network: [pypi.mirror.example.com] } }
+  run_pytest: { run: [sh, scripts/test.sh], timeout: 900 }
+
+validators:
+  test:
+    uses: daggry/command
+    runs: project/run_pytest
+    report: junit
+    report_file: reports/junit.xml
+    reruns: 2
+  no_skips: { uses: daggry/limit, of: project/test, fact: findings.skip, max: 0 }
+  core: [project/test, project/no_skips]
+
+canonical: project/test
+
+protect: [project/config]
+```
+
+`scripts/test.sh` runs `uv run --frozen --no-sync pytest --junitxml=reports/junit.xml`. The script is protected as the file of a command. See [What to protect](#what-to-protect). The list `core` ends with `daggry/no_regression`, which reads the measurement of `project/test` before it. To add a code-coverage floor, define a second command that writes a Cobertura report, a validator with `report: cobertura`, and a limit on `metrics.line_coverage`: one command gives one report.
 
 ### Software project: Rust
 
@@ -516,7 +584,6 @@ Daggry refuses these files, among others.
 | A limit with `else` that names a validator that is not a person validator | `wrong-sort`. |
 | A list with no member: `docs_ok: []` | A list has at least one member. |
 | A list that contains itself | `cycle`. |
-| `uses: daggry/rubric` with no `criterion` | A model validator names a fixed criterion. |
 | A kind with `media` and `schema` | A kind has one of the two. |
 | A kind with `extends: daggry/change` | `extends-not-allowed`. Nothing extends a change. |
 | An area and a kind that are both named `docs` | A name used twice. Names are unique across the sections. |
@@ -526,7 +593,7 @@ Daggry refuses these files, among others.
 | `setup: [[npm, ci]]`, an inline command | Schema. `setup` lists command references: `[project/install]`. |
 | `in: [docs]` on a limit | Schema. An area has an origin and is the project's: `project/docs`. |
 
-The schema checks shape only. The loader refuses the rows that name an error code or a reference that matches nothing: a `canonical` that names a validator `validators` lacks, a name used twice, a list that contains itself, an `else` that is not a person validator and an area that `protect` names and `areas` does not define. It refuses a command whose `needs.network` is `open` when the repository's [permit](/reference/tenant-config#network) is `none`, when a run starts (`network-not-permitted`). For when each check runs, see [When each check runs](/reference/names#when-each-check-runs).
+The schema checks shape only. The loader refuses the rows that name an error code or a reference that matches nothing: a `canonical` that names a validator `validators` lacks, a name used twice, a list that contains itself, an `else` that is not a person validator and an area that `protect` names and `areas` does not define. It refuses a command whose `needs.network` is above the repository's [permit](/reference/tenant-config#network), when the first job starts (`run-refused` with `network-not-permitted`). For when each check runs, see [When each check runs](/reference/names#when-each-check-runs).
 :::
 
 ## Schemas
@@ -791,11 +858,25 @@ The project config and the result document each have a published JSON Schema (dr
               "description": "The tools the command needs, by the labels in the project's tools."
             },
             "network": {
-              "enum": [
-                "none",
-                "open"
+              "anyOf": [
+                {
+                  "enum": [
+                    "none",
+                    "engine",
+                    "open"
+                  ]
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "minItems": 1,
+                  "uniqueItems": true
+                }
               ],
-              "description": "none: the command runs with no network. open: it needs the network, and the permit must allow it. Absent: none."
+              "description": "The network the command asks for, from least to most: none, engine (the hosts of the engine), a list of hosts, or open. The tenant permit must allow it: an agent step is always allowed engine. Absent: none for a command, engine for an agent step."
             }
           },
           "description": "What the command needs from its runner."
@@ -908,6 +989,12 @@ The project config and the result document each have a published JSON Schema (dr
           "minItems": 1,
           "uniqueItems": true,
           "description": "More kinds the command needs. The step must consume or produce each."
+        },
+        "reruns": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5,
+          "description": "Extra runs after a fail: up to this many. A pass in any run is a pass. Every run is sealed, and a finding that passed on a rerun is marked flaky. Absent: 0."
         }
       },
       "description": "A command validator. It seals a measurement.",
@@ -935,8 +1022,7 @@ The project config and the result document each have a published JSON Schema (dr
       "required": [
         "uses",
         "rubric",
-        "engine",
-        "criterion"
+        "engine"
       ],
       "additionalProperties": false,
       "properties": {
@@ -953,7 +1039,7 @@ The project config and the result document each have a published JSON Schema (dr
         },
         "criterion": {
           "$ref": "#/$defs/text",
-          "description": "The id of the one criterion of the plan that the validator decides."
+          "description": "The id of the one criterion of the plan that the validator decides. Absent: the model decides on the change and receives its diff."
         },
         "subjects": {
           "type": "array",
@@ -985,11 +1071,6 @@ The project config and the result document each have a published JSON Schema (dr
           "type": "integer",
           "minimum": 1,
           "description": "The longest a run waits for the group, in seconds. Absent: the tenant's limits.wait. It can only lower it."
-        },
-        "turns": {
-          "type": "integer",
-          "minimum": 1,
-          "description": "The most replies by an agent with no new version. Absent: the tenant's limits.turns. It can only lower it."
         },
         "subjects": {
           "type": "array",

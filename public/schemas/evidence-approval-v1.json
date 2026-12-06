@@ -12,10 +12,15 @@
     "step",
     "path",
     "author",
+    "login",
     "channel",
     "source_ref",
     "cited_phrase",
-    "intent_read"
+    "intent_read",
+    "route",
+    "request_ref",
+    "replied_at",
+    "posted_at"
   ],
   "additionalProperties": false,
   "properties": {
@@ -79,7 +84,13 @@
       "type": "string",
       "minLength": 1,
       "x-fact-class": "derived",
-      "description": "The person who said yes, by their GitHub id, such as github:4411. The same on every channel, the command line included."
+      "description": "The person who said yes, by their GitHub id, such as github:4411. From the command line, the account that the caller named: Daggry cannot check that the caller is that person."
+    },
+    "login": {
+      "type": "string",
+      "minLength": 1,
+      "x-fact-class": "derived",
+      "description": "The GitHub login of the person at the time of the yes, such as anna. The id in author is the key. From the command line, the login that the caller named."
     },
     "channel": {
       "$ref": "#/$defs/channel",
@@ -92,7 +103,7 @@
         "null"
       ],
       "x-fact-class": "derived",
-      "description": "The id of the comment, the reaction or the review that holds the yes, as decimal digits. null from the command line."
+      "description": "The id of the comment or the review that holds the yes, as decimal digits. null from the command line."
     },
     "cited_phrase": {
       "type": [
@@ -109,6 +120,49 @@
       ],
       "x-fact-class": "derived",
       "description": "How the phrase was read. null when there is none."
+    },
+    "route": {
+      "enum": [
+        "review",
+        "reply",
+        "command"
+      ],
+      "x-fact-class": "derived",
+      "description": "How the yes arrived: an approving review, a reply to Daggry's latest request, or daggry approve."
+    },
+    "request_ref": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "x-fact-class": "derived",
+      "description": "The id of Daggry's request post that a reply answered, as decimal digits. null for a review and for the command line, which name the version themselves."
+    },
+    "replied_at": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "x-fact-class": "derived",
+      "description": "The time GitHub gives the review or the reply, in Unix milliseconds. null on the command line."
+    },
+    "posted_at": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "x-fact-class": "derived",
+      "description": "The time GitHub gives the request post that a reply answered, in Unix milliseconds. null when request_ref is null."
     }
   },
   "$defs": {

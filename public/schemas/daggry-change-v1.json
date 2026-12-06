@@ -2,12 +2,14 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "daggry/change@1",
   "title": "daggry/change@1: a version of the workspace, the paths it changed and the frozen set",
-  "description": "The body of a change. A step hands in the revision and the paths, and Daggry adds the frozen set.",
+  "description": "The body of a change. A step hands in the revision and the paths, and Daggry adds the frozen set, the digest of the diff and the base.",
   "type": "object",
   "required": [
     "revision",
     "paths",
-    "frozen"
+    "frozen",
+    "diff_digest",
+    "base"
   ],
   "additionalProperties": false,
   "properties": {
@@ -50,6 +52,18 @@
       },
       "x-fact-class": "derived",
       "description": "The frozen set: every frozen file and its digest. It can be empty."
+    },
+    "diff_digest": {
+      "type": "string",
+      "minLength": 1,
+      "x-fact-class": "derived",
+      "description": "The digest of the diff against base, stored as a blob with the change. A rubric validator without a criterion reads it, and code confirms each quote against it."
+    },
+    "base": {
+      "type": "string",
+      "minLength": 1,
+      "x-fact-class": "derived",
+      "description": "The commit id of the default-branch head that the change was last merged with: the baseline at first, and the new head after each update. The boundary scan and the limits on files and lines measure the run's own delta against it."
     }
   }
 }

@@ -10,6 +10,7 @@
     "author",
     "tier",
     "source_ref",
+    "source",
     "text"
   ],
   "additionalProperties": false,
@@ -54,6 +55,16 @@
       ],
       "x-fact-class": "derived",
       "description": "The id of the comment, as decimal digits. null for an input from code."
+    },
+    "source": {
+      "enum": [
+        "comment",
+        "review",
+        "issue-edit",
+        "code"
+      ],
+      "x-fact-class": "derived",
+      "description": "Where it came from: a comment, a pull request review, an edit of the issue (the full new body is in text), or Daggry itself (code)."
     },
     "locator": {
       "type": "string",

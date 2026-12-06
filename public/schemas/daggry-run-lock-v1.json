@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "daggry/run_lock@1",
   "title": "daggry/run_lock@1: what a run pins",
-  "description": "The body of a run lock, the first record of a run. Daggry seals in it everything the run pins.",
+  "description": "The body of a run lock. Daggry seals it when the first job of a run starts, and it holds everything the run pins.",
   "type": "object",
   "required": [
     "workflow_digest",
@@ -14,7 +14,10 @@
     "specialists",
     "groups",
     "start",
-    "boundary_rules"
+    "boundary_rules",
+    "baseline",
+    "view_digest",
+    "limits"
   ],
   "additionalProperties": false,
   "properties": {
@@ -291,6 +294,69 @@
       },
       "x-fact-class": "derived",
       "description": "The write limits of the run, one string for each rule: always <glob> for a protected path, writes <step>: project/<name> for what a step can write."
+    },
+    "baseline": {
+      "type": "string",
+      "minLength": 1,
+      "x-fact-class": "derived",
+      "description": "The commit id of the head of the default branch when the run's first job started. Every trigger takes its baseline from there, and the run reads .daggry/ from it. The baseline measurements and fails_on_baseline use it."
+    },
+    "limits": {
+      "type": "object",
+      "required": [
+        "attempts",
+        "wait",
+        "timeout",
+        "body_bytes"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "attempts": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "wait": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "timeout": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "body_bytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "max_spend": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "run_max_spend": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1
+        },
+        "run_timeout": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "x-fact-class": "derived",
+      "description": "The limits of the tenant config as they held when the run started, with Daggry's defaults filled in. max_spend, run_max_spend and unit are absent where the tenant sets none. max_jobs is not pinned. A later change applies to new runs only. run_timeout is absent where the tenant sets none."
+    },
+    "view_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "x-fact-class": "derived",
+      "description": "The digest of the stored resolved tenant view the run was started under: engines, fallback, reader, network permits, require_approval, limits, channels, images, rubrics, catalog pins, groups and start. Not triggers or exclude. A later tenant apply changes nothing for the run."
+    },
+    "urgent": {
+      "type": "boolean",
+      "x-fact-class": "derived",
+      "description": "Present and true when the run was started urgent: it went first among the runs that wait."
     }
   },
   "$defs": {

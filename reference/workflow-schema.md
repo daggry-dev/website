@@ -57,7 +57,7 @@ A run is done when every step has passed.
 
 ## Steps
 
-A step is one entry of `workflow.steps`. Its key is the step name. A step says what does it, what it needs, what it makes, what must pass on the result, what it freezes and how many tries it gets.
+A step is one entry of `workflow.steps`. Its key is the step name. A step says what does it, what it needs, what it makes, what must pass on the result, whether the first failure stops the rest, what it freezes and how many tries it gets.
 
 | Key | Required | Meaning |
 |---|---|---|
@@ -67,8 +67,10 @@ A step is one entry of `workflow.steps`. Its key is the step name. A step says w
 | `consumes` | no | The kinds that must exist before the step starts. See [Consumes and produces](#consumes-and-produces). |
 | `produces` | yes | The kinds the step must seal, all of them. |
 | `approvals` | no | Everything that must pass on what the step produced. See [Approvals](#approvals). |
+| `fail_fast` | no | `true` stops the remaining entries of `approvals` after the first one that does not pass. Default: `false`. See [Fail fast](#fail-fast). |
 | `freeze` | no | Area references, such as `project/tests`. Only on a step that produces `daggry/change`. See [Freeze](#freeze). |
 | `attempts` | no | The most tries the step gets. Only on an agent step. See [Attempts](#attempts). |
+| `update` | no | Only on a `daggry/merge_pull_request` step: `when-behind` (the default) or `never`. See [An effect step](#an-effect-step). |
 
 A step name starts with a lowercase letter and holds lowercase letters, digits and `_`. It cannot be the name of a kind, such as `plan` or `pull_request`.
 
@@ -142,7 +144,7 @@ For the keys of a command, see [Commands](/reference/project-config#commands). T
 
 - **It takes no `attempts`.** When what it produced does not pass, the work goes back to the nearest agent step before it. With no agent step before it, as here, a code non-pass fails the run.
 - **A command that exits with a code other than 0 fails its step.**
-- **It can hand in a kind that is not a change.** The command writes the body to `$DAGGRY_HANDIN/<kind>`, and Daggry checks and seals it. See [Kinds of your own](/reference/kinds#kinds-of-your-own).
+- **It can hand in a kind that is not a change.** The command writes the body to the file `<kind>` in the directory `$DAGGRY_ARTIFACTS`, and Daggry checks and seals it. See [Kinds of your own](/reference/kinds#kinds-of-your-own).
 
 `inputs: []` is valid. Daggry still seals the work item, with the objective of the trigger or of `daggry run`, and no step waits for it.
 
@@ -167,17 +169,17 @@ Two effects ship with Daggry. For what each does in full, see [Effects](/referen
 
 | `uses` | `consumes` must hold | `produces` must be | What it does |
 |---|---|---|---|
-| `daggry/open_pull_request` | `daggry/change` | `daggry/pull_request` | Opens a draft pull request. The pull request follows the run's branch, so a later version of the change updates it. |
-| `daggry/merge_pull_request` | `daggry/change`, `daggry/pull_request` | `daggry/merge_commit` | Marks the pull request ready and merges it. |
+| `daggry/open_pull_request` | `daggry/change` | `daggry/pull_request` | Opens a draft pull request so people can follow the run through. Daggry marks it ready when the run succeeds. The pull request follows the run's branch, so a later version of the change updates it. |
+| `daggry/merge_pull_request` | `daggry/change`, `daggry/pull_request` | `daggry/merge_commit` | Marks the pull request ready, waits for the required checks and merges it. With `update: when-behind`, the default, it first updates the branch with the default branch when the branch is behind. With `update: never` it merges the approved head as it is, when GitHub reports it mergeable: use it for a hotfix, where no re-run is wanted. |
 
 Follow these rules in an effect step.
 
 | Rule | Detail |
 |---|---|
-| Keys | `uses`, `consumes`, `produces` and `approvals`. An effect step takes no `lead`, `runs`, `freeze` or `attempts`. |
+| Keys | `uses`, `consumes`, `produces` and `approvals`. A `daggry/merge_pull_request` step also takes `update`. An effect step takes no `lead`, `runs`, `freeze` or `attempts`. |
 | `produces` | Exactly the one kind the effect delivers. Such a kind is a fact kind: only Daggry writes it. The effect delivers it from a kind it consumes: both shipped effects deliver from the change. See [Fact kinds](/reference/kinds#fact-kinds). |
-| `approvals` | They are asked before the effect applies, and they decide on the change the effect delivers from. The pull request stays a draft until they pass. |
-| A failed or stopped run | An open pull request stays open as a draft, with the reason. Closing it is a person's act. |
+| `approvals` | They are asked before the effect applies, and they decide on the change the effect delivers from. A `daggry/merge_pull_request` step marks the pull request ready after they pass, before it waits for checks. |
+| A failed or stopped run | The pull request stays a draft, with the reason. Closing it is a person's act. |
 
 Some effects cannot be taken back. After `daggry/merge_pull_request` has delivered from a change, the change is closed, and nothing in the run can amend it. See [Rework](/reference/workflow-rules#rework).
 
@@ -218,6 +220,21 @@ An entry is the reference of a validator, of a named list of validators or of a 
 
 When an entry does not pass, the work goes back to the step that produced it. See [Rework](/reference/workflow-rules#rework). For what each validator seals, see [Validators](/reference/validators#one-concept).
 
+## Fail fast
+
+`fail_fast: true` stops a step's validators at the first one that does not pass. Use it when a later validator is slow or costs money, such as a model validator after a build.
+
+```yaml
+approvals: [project/build_ok, project/test, project/plain_language]
+fail_fast: true
+```
+
+| Rule | Detail |
+|---|---|
+| Absent | `false`: every entry runs, and the work goes back with every failing finding. |
+| `true` | Daggry stops after the first entry that does not pass. The entries after it do not run, and seal nothing. |
+| People | A person validator is asked only when every entry before it passed, with or without `fail_fast`. |
+
 ## Freeze
 
 `freeze` keeps files fixed for the rest of the run, so that a later step cannot change the tests that prove its work.
@@ -237,13 +254,13 @@ The value is a list of area references. An area is a named group of paths that t
 | Rule | Detail |
 |---|---|
 | Where | Only on a step that produces `daggry/change`. |
-| What is frozen | The files the step wrote inside those areas, each with its file digest. A file the step did not write is not frozen. |
+| What is frozen | The whole area, from the end of the step: every path the areas hold, with the file digest of each file that exists. A new or changed file in a frozen area is put back, even one the step did not write. Put helpers in another area. |
 | When | When the step has passed and later steps can use its change. |
 | For how long | For every later step of the run. A changed or missing frozen file is put back and recorded as a `protected-restored` observation. The step does not fail for it. See [Enforcement](/reference/protected-paths#enforcement). |
 | A step that froze nothing | Has not passed. The try counts as an attempt. Nothing is checked when the file is loaded, so a repository with no tests yet loads. |
 | `daggry/fails_on_baseline` | Valid only on a step with `freeze`. It passes when a frozen test for every criterion of the plan fails on the baseline. See [Baseline proof](/reference/validators#baseline-proof). |
 
-Only a person can open a frozen path, and only one path at a time. A specialist that believes a frozen file is wrong asks in the thread and names the path. A yes from a member of a group the run pinned opens that path for the next attempt, and Daggry seals the grant as an approval. See [Frozen paths](/reference/protected-paths#frozen-paths).
+Only a person can open a frozen path, and only one path at a time. A specialist that believes a frozen file is wrong asks in the thread and names the path. A yes from a member of the group that is asked, or of `default_group`, opens that path for the next attempt, and Daggry seals the grant as an approval. The path can be a new one. See [Frozen paths](/reference/protected-paths#frozen-paths).
 
 `freeze` is the one setting about paths in a workflow, and it can only narrow. What a step can write is set outside the workflow: the `writes` of the specialist or the command, the tenant's areas for the workspace, and the protected paths.
 
@@ -261,7 +278,7 @@ attempts: 5
 | Absent | The tenant's `limits.attempts`. Where the tenant sets none, 10. |
 | Highest value | The tenant's `limits.attempts`. A file that asks for more is refused. |
 | What counts | Each try, once. A try is one run of the step, whether or not it seals a version, and however many records it seals. |
-| What does not count | A step that runs again because an earlier step was reworked, a retry of a job after a crash, and a reply in the thread with no new version. |
+| What does not count | A step that runs again because an earlier step was reworked, a retry of a job after a crash or another infrastructure failure, and a reply in the thread with no new version. |
 
 For what happens when a step has used its attempts, see [Bounds](/reference/workflow-rules#bounds).
 
@@ -347,6 +364,10 @@ An effect that is applied again because its step is stale seals a new `effect-de
 | A person grants a step one more allowance, or opens a frozen path | `approval` |
 | A step will run again because an earlier step was reworked | `observation`, event `step-stale` |
 | A wait for a person expires | `observation`, event `wait-expired` |
+| A run parks, or a parked run waits too long | `observation`, events `run-parked` and `parking-expired` |
+| A run passes `limits.run_timeout` | `observation`, event `run-timeout` |
+| An agent or Daggry asks a group in the thread | `observation`, event `asked` |
+| A trigger cannot start a run | `observation`, event `start-refused` |
 | A step fails the run | `observation`, event `step-failed` |
 
 ### Reading a workflow's trail
@@ -363,9 +384,9 @@ To predict a trail, walk the workflow in its derived order and apply the tables.
 | `open` | `observation`, `effect-delivered` | 1, and 1 more each time the step runs again |
 | `code_review` | `project/review` | 1, and 1 more each time the step runs again |
 | `merge` | An `approval`, or an `input` for each reply that is not a yes. Then `observation`, `effect-delivered`. | 1 approval, 1 observation |
-| Any time | `input` for each comment. `protected-restored`, `step-stale`, `attempts-exhausted`, `wait-expired` and `step-failed` observations when they happen. | 0 or more |
+| Any time | `input` for each comment, and any observation in the list of [observations](/reference/kinds#daggry-observation) that belongs to a run, when it happens. The tenant observations, such as `start-refused`, belong to no run. | 0 or more |
 
-A step that waits as `stuck` gets a fresh allowance when a person grants one, so its counts can pass the ranges. For one run of this workflow record by record, see [One run, record by record](/reference/evidence-trail#one-run-record-by-record). For the fields of each record, see [Artifact kinds](/reference/kinds). To verify a trail yourself, see [Verify a run](/guide/how-to/verify-a-run).
+A step that waits as `stuck` gets one more allowance when a person grants one, so its counts can pass the ranges. For one run of this workflow record by record, see [One run, record by record](/reference/evidence-trail#one-run-record-by-record). For the fields of each record, see [Artifact kinds](/reference/kinds). To verify a trail yourself, see [Verify a run](/guide/how-to/verify-a-run).
 
 ## A worked example
 
@@ -439,15 +460,15 @@ Follow a run through the trail in this order.
 |---|---|---|
 | `pm` | The product manager writes a spec from the objective. The product owner replies, and the specialist writes it again. A yes passes the step. | A `spec` for each try, an `input` for each reply, an `approval` bound to the last spec. |
 | `architect` | The software architect reads the approved spec and writes a plan, the same way. | A `plan` for each try, inputs, an `approval`. |
-| `test_writer` | The test engineer writes one test for each criterion. `daggry/fails_on_baseline` passes when each fails on the baseline. The files it wrote in `tests` are frozen. | A `change`, the `red` measurements and a verdict. |
+| `test_writer` | The test engineer writes one test for each criterion. `daggry/fails_on_baseline` passes when each fails on the baseline. The whole area `tests` is frozen. | A `change`, the `red` measurements and a verdict. |
 | `dev` | The developer amends the change until `org/devgate` and `daggry/coverage` pass. Each non-pass sends the findings back, and each try counts against its 5 attempts. | A `change`, measurements and verdicts for each try. |
-| `open` | Daggry opens a draft pull request. | An `observation`. |
+| `open` | Daggry opens a draft pull request, so people can follow the run through. | An `observation`. |
 | `code_review` | The code reviewer reads the spec, the plan and the change and writes a review. | A `project/review`. |
-| `merge` | Daggry asks the maintainer about the change. After a yes, Daggry marks the pull request ready and merges it. | An `approval` bound to the change, then an `observation`. |
+| `merge` | Daggry asks the maintainer about the change. After a yes, Daggry marks the pull request ready, waits for the required checks and merges it. | An `approval` bound to the change, then an `observation`. |
 
 Three things follow from the rules.
 
-- **A reply at `merge` goes back to `dev`.** When the maintainer replies with anything but a yes at `merge`, `dev` gets the reply and seals a new change (one of its 5 attempts). `open` and `code_review` are stale: the pull request is updated and the review is written again. `merge` then asks about the new digest.
+- **A reply at `merge` goes back to `dev`.** When the maintainer replies with anything but a yes at `merge`, `dev` gets the reply and seals a new change. `open` and `code_review` are stale: the pull request is updated and the review is written again. `merge` then asks about the new digest.
 - **A new version needs a new yes.** An approval is bound to a digest, so a change that is sealed after an approval is not approved, as with a stale approval on a pull request.
 - **A run does not go back to the plan from `merge`.** A reply at `merge` returns to the step that made the change. The plan is reworked only when something listed on the step that made it does not pass. To redo the plan later, start a new run. After the merge the change is closed, and a change of mind needs a new run too.
 
@@ -648,6 +669,10 @@ This is the content of [workflow.json](/schemas/workflow.json).
           "uniqueItems": true,
           "description": "Everything that must pass on what the step produced, in listed order: validators or named lists of validators."
         },
+        "fail_fast": {
+          "type": "boolean",
+          "description": "true: after the first entry of approvals that does not pass, the remaining entries do not run. Absent: false, and every entry runs."
+        },
         "freeze": {
           "type": "array",
           "items": {
@@ -655,12 +680,19 @@ This is the content of [workflow.json](/schemas/workflow.json).
           },
           "minItems": 1,
           "uniqueItems": true,
-          "description": "Areas, as project/name. The files the step wrote inside them are frozen when its change becomes available. Not on an effect step."
+          "description": "Areas, as project/name. Every path of each area is frozen from the end of the step, when its change becomes available. Not on an effect step."
         },
         "attempts": {
           "type": "integer",
           "minimum": 1,
           "description": "With daggry/agent: the most tries the step gets, counting the first. Absent: the tenant's limits.attempts."
+        },
+        "update": {
+          "enum": [
+            "when-behind",
+            "never"
+          ],
+          "description": "With daggry/merge_pull_request: when-behind (the default) updates the branch with the default branch before the merge when it is behind; never merges the approved head as it is, when GitHub reports it mergeable."
         }
       },
       "allOf": [
@@ -680,7 +712,8 @@ This is the content of [workflow.json](/schemas/workflow.json).
               "lead"
             ],
             "properties": {
-              "runs": false
+              "runs": false,
+              "update": false
             }
           }
         },
@@ -701,7 +734,8 @@ This is the content of [workflow.json](/schemas/workflow.json).
             ],
             "properties": {
               "lead": false,
-              "attempts": false
+              "attempts": false,
+              "update": false
             }
           }
         },
@@ -737,6 +771,23 @@ This is the content of [workflow.json](/schemas/workflow.json).
               "runs": false,
               "attempts": false,
               "freeze": false
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "uses"
+            ],
+            "properties": {
+              "uses": {
+                "const": "daggry/open_pull_request"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "update": false
             }
           }
         }

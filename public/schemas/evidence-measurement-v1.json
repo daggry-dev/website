@@ -135,6 +135,10 @@
         "message": {
           "type": "string",
           "description": "What the validator said. It can be empty."
+        },
+        "flaky": {
+          "type": "boolean",
+          "description": "true when the finding failed in an earlier run of the command and passed on a rerun. Absent otherwise. Set only by Daggry, for a validator with reruns."
         }
       },
       "description": "One finding."
