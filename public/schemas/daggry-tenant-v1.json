@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "daggry/tenant@1",
   "title": "daggry/tenant@1: the tenant config",
-  "description": "What an organisation decides for its factory: who can say yes, what starts a run, what each repository can use, where a person must always approve, and every limit.",
+  "description": "What an organisation decides for its factory: who can say yes, what starts a run, where a person must always approve, and every limit.",
   "type": "object",
   "required": [
     "format"
@@ -47,7 +47,8 @@
             "description": "The workspace that holds the catalog."
           },
           "digest": {
-            "$ref": "#/$defs/text",
+            "type": "string",
+            "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$",
             "description": "The commit id of the catalog's workspace that the catalog is pinned at. Runs read the catalog at this commit and at no other."
           }
         },
@@ -74,7 +75,8 @@
             "description": "The engine module, daggry/name. It runs the engine."
           },
           "credential": {
-            "$ref": "#/$defs/text",
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
             "description": "The name of the environment variable of the control plane that holds the credential. The document never holds its value."
           },
           "fallback": {
@@ -109,7 +111,8 @@
             "description": "The registry host, such as registry.acme.example."
           },
           "credential": {
-            "$ref": "#/$defs/text",
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
             "description": "The name of the environment variable of the control plane that holds the credential Daggry pulls with. The document never holds its value."
           }
         },
@@ -122,7 +125,7 @@
     },
     "reader": {
       "$ref": "#/$defs/text",
-      "description": "The engine that reads what people write in the thread, as a name from engines. Daggry seals what it read and what it understood. Absent: Daggry reads no words as a yes or as a request for change, and asks the person to use a review or daggry approve."
+      "description": "The engine that reads what people write in the thread, as a name from engines. Daggry seals what it read and what it understood. Absent: Daggry reads no words, a plain reply moves nothing, and only a review or daggry approve acts."
     },
     "rubrics": {
       "type": "array",
@@ -361,14 +364,6 @@
           "description": "The groups whose members can start a run, and who must still be able to write to the repository. At least one group. Absent: everyone who can write to it.",
           "minItems": 1
         },
-        "workflows": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/reference"
-          },
-          "uniqueItems": true,
-          "description": "More workflows that can run, as references: project/name for a file of the repository, an alias/name for an entry of a catalog. The workflows of the triggers are allowed already."
-        },
         "require_approval": {
           "type": "array",
           "items": {
@@ -398,7 +393,7 @@
           "$ref": "#/$defs/modelWorkflows"
         }
       },
-      "description": "The seven repository settings. In defaults they hold for every repository; in a projects entry they hold for one and replace the value of defaults, whole."
+      "description": "The six repository settings. In defaults they hold for every repository; in a projects entry they hold for one and replace the value of defaults, whole."
     },
     "trigger": {
       "oneOf": [
@@ -424,7 +419,7 @@
             },
             "workflow": {
               "$ref": "#/$defs/reference",
-              "description": "The workflow that runs, as a reference. It is allowed on the repository without a listing in workflows. A repository that lacks it ignores the trigger."
+              "description": "The workflow that runs, as a reference. A repository that lacks it ignores the trigger."
             },
             "channels": {
               "type": "array",
@@ -478,7 +473,7 @@
             },
             "workflow": {
               "$ref": "#/$defs/reference",
-              "description": "The workflow that runs, as a reference. It is allowed on the repository without a listing in workflows. A repository that lacks it ignores the trigger."
+              "description": "The workflow that runs, as a reference. A repository that lacks it ignores the trigger."
             },
             "channels": {
               "type": "array",
@@ -527,7 +522,7 @@
             },
             "workflow": {
               "$ref": "#/$defs/reference",
-              "description": "The workflow that runs, as a reference. It is allowed on the repository without a listing in workflows. A repository that lacks it ignores the trigger."
+              "description": "The workflow that runs, as a reference. A repository that lacks it ignores the trigger."
             },
             "channels": {
               "type": "array",
@@ -582,7 +577,7 @@
             },
             "workflow": {
               "$ref": "#/$defs/reference",
-              "description": "The workflow that runs, as a reference. It is allowed on the repository without a listing in workflows. A repository that lacks it ignores the trigger."
+              "description": "The workflow that runs, as a reference. A repository that lacks it ignores the trigger."
             },
             "channels": {
               "type": "array",

@@ -24,7 +24,7 @@ An origin that is not `daggry`, `project` or a catalog alias, or `catalog/` outs
 
 Daggry resolves every reference when the first job of the run starts and pins its digest in the run lock.
 
-These values are not references: `default_group`, `group`, `engine`, `needs.services`, `report`, a channel, a step name, a group in `start`, an identity such as `github:anna`, the `credential` of an engine and the keys of `meta`, such as `daggry/run`.
+These values are not references: `default_group`, `group`, `engine`, `report`, a channel, a step name, a group in `start`, an identity such as `github:anna`, the `credential` of an engine and the keys of `meta`, such as `daggry/run`.
 
 ## Slots
 
@@ -42,7 +42,7 @@ The place where a reference is written fixes what sort of thing it must be. A re
 | `of`; `canonical` | Command validator | `project`; a catalog alias |
 | `else` | Person validator | `project`; `daggry/human` |
 | `freeze`, `in`, `not_in`, `writes`, `protect`, `freeze_required` | Area | `project` only |
-| `workflow` of a trigger; `workflows`; `daggry run --workflow` | Workflow | `project`; a catalog alias |
+| `workflow` of a trigger; `daggry run --workflow` | Workflow | `project`; a catalog alias |
 
 In a catalog file, read "a catalog alias" as `catalog`. Three more rules apply to slots.
 
@@ -79,7 +79,7 @@ Everything a run uses is defined in one of five places, and each place answers o
 | Project config (`.daggry/project.yaml`, `.daggry/specialists/`, `.daggry/workflows/`) | What is true of this repository, and what does `project/` mean in it? | The project owner | `image`, `setup`, `catalogs`, `areas`, `commands`, `services`, `validators`, `canonical`, `kinds`, `protect`; specialist folders | Which workflow runs, groups and their members, triggers, forced approvals, credentials |
 | Catalog (a workspace at a pinned commit id) | What do several projects share and pin by commit id? | A publisher: the organisation or a third party | `workflows`, `specialists`, `commands`, `validators`, `kinds`, each key a plain name | People, groups, triggers, credentials, areas |
 | What Daggry ships | What has behaviour that needs code? | A release | The modules `daggry/agent`, `daggry/command`, `daggry/rubric`, `daggry/human`, `daggry/limit`, the trigger modules and the engine modules; `daggry/open_pull_request`, `daggry/merge_pull_request`; `daggry/coverage`, `daggry/no_regression`, `daggry/fails_on_baseline`; the record kinds; the output formats; the loader and `daggry inspect`; the defaults; the states | Anything of yours |
-| Tenant config (in the control plane) | Who can approve, what starts a run, which variables hold the credentials, what are the limits? | The tenant admin | `groups`, `default_group`, `catalogs`, `engines`, `registries`, `reader`, `rubrics`, `limits`, `exclude`; in `defaults` and in an entry of `projects`, the seven settings `triggers`, `start`, `workflows`, `require_approval`, `channels`, `trust_project` and `model_workflows` | A path of a project, a validator, a specialist |
+| Tenant config (in the control plane) | Who can approve, what starts a run, which variables hold the credentials, what are the limits? | The tenant admin | `groups`, `default_group`, `catalogs`, `engines`, `registries`, `reader`, `rubrics`, `limits`, `exclude`; in `defaults` and in an entry of `projects`, the six settings `triggers`, `start`, `require_approval`, `channels`, `trust_project` and `model_workflows` | A path of a project, a validator, a specialist |
 
 **A lower place can lower a limit and never raise it.** A project names its own image, services and catalogs, with no entry in the tenant config. See [What a lower place can narrow](/reference/tenant-config#what-a-lower-place-can-narrow).
 

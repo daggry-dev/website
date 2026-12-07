@@ -1,6 +1,6 @@
 # Catalog
 
-A catalog holds what several projects share: workflows, specialists, commands, validators and kinds, each under a name, such as `devgate`. Define a catalog file when you share definitions between repositories, and have the tenant allow it. For the steps, follow [Share a team and its validators across projects](/guide/how-to/use-a-catalog).
+A catalog holds what several projects share: workflows, specialists, commands, validators and kinds, each under a name, such as `devgate`. Define a catalog file when you share definitions between repositories, and pin it in the tenant config or the project config. For the steps, follow [Share a team and its validators across projects](/guide/how-to/use-a-catalog).
 
 A run reads a catalog at the digest the tenant pinned, and the run lock records the digest of every catalog entry the run uses. So the evidence trail shows the exact definition behind every reference to a catalog.
 
@@ -41,7 +41,7 @@ The file has a `format` line and up to five sections. Only `format`, always `dag
 |---|---|---|
 | `workflows` | `path`: a workflow file in the catalog's workspace. Example: `issue_to_pr: { path: workflows/issue_to_pr.yaml }`. | [Workflow file](/reference/workflow-schema) |
 | `specialists` | `path`: a specialist folder in the catalog's workspace, with an `AGENT.md` and optional skills. | [specialists](/reference/project-config#specialists) |
-| `commands` | A command: `run`, `writes`, `timeout`, `env`, `needs`. | [commands](/reference/project-config#commands) |
+| `commands` | A command: `run`, `writes`, `timeout`, `env`. | [commands](/reference/project-config#commands) |
 | `validators` | A command, model or limit validator, or a named list of validators. Never a person validator. | [validators](/reference/project-config#validators) |
 | `kinds` | A kind: `media` or `schema`, and optional `extends`. | [kinds](/reference/project-config#kinds) |
 
@@ -97,14 +97,14 @@ A reference to a catalog resolves only when a catalog with that alias is pinned 
 ```yaml
 # the tenant config (excerpt)
 catalogs:
-  org:  { source: example/factory-catalog, digest: "<digest>" }
-  acme: { source: acme/factory-catalog, digest: "<digest>" }
+  org:  { source: example/factory-catalog, digest: "9f2c0d1e7a3b4c5d6e7f8091a2b3c4d5e6f70812" }
+  acme: { source: acme/factory-catalog, digest: "4be1a07c93d25f68e0b17c4a9d3e6f2051a8c7b3" }
 ```
 
 ```yaml
 # .daggry/project.yaml (excerpt)
 catalogs:
-  team: { source: example/team-catalog, digest: "<digest>" }
+  team: { source: example/team-catalog, digest: "c07d5e12a98b3f46d1e0a7b5c2938f64e1d0a9b7" }
 ```
 
 For the keys, see [catalogs](/reference/tenant-config#catalogs) of the tenant config and [catalogs](/reference/project-config#catalogs) of the project config. Both have the same two keys.
@@ -275,7 +275,7 @@ The catalog file has a published JSON Schema (draft 2020-12): [daggry-catalog-v1
         },
         {
           "not": {
-            "pattern": "^daggry/(agent|command|open_pull_request|merge_pull_request|rubric|limit)$"
+            "pattern": "^daggry/(agent|command|open_pull_request|merge_pull_request|revert|rubric|limit)$"
           }
         }
       ],
@@ -371,21 +371,6 @@ The catalog file has a published JSON Schema (draft 2020-12): [daggry-catalog-v1
           },
           "uniqueItems": true,
           "description": "The names of variables of the control plane's environment that Daggry passes to the command, with their values. The file holds names, never values. A name that starts with DAGGRY_, or that an engine or a registry uses for its credential, is refused."
-        },
-        "needs": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "services": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/name"
-              },
-              "uniqueItems": true,
-              "description": "The services the command needs, by the names in the services of the project that uses the entry. Daggry starts each one before the command and stops it after."
-            }
-          },
-          "description": "What the command needs from its runner."
         }
       },
       "description": "One command."
@@ -683,4 +668,4 @@ The catalog file has a published JSON Schema (draft 2020-12): [daggry-catalog-v1
 
 ## Next steps
 
-Next, look up who allows a catalog in [Tenant config](/reference/tenant-config#catalogs).
+Next, look up how a tenant pins a catalog in [Tenant config](/reference/tenant-config#catalogs).

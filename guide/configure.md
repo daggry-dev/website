@@ -53,7 +53,7 @@ validators:
 
 **What Daggry ships** is everything that needs code: the agent step and the command step, the effects that open and merge a pull request, the record kinds, and validators such as `daggry/coverage`, `daggry/rubric`, `daggry/limit` and `daggry/human`. It changes with a release, and it holds nothing of yours.
 
-**The tenant config** holds what your organisation decides: the groups that can approve, what starts a run, which workflows a repository can run, where a person must always approve, the limits, and the names of the variables that hold your engine and registry credentials. It holds no secret value. A secret is an environment variable of the control plane. It never holds a path of a project. It lives in the control plane, outside every run.
+**The tenant config** holds what your organisation decides: the groups that can approve, what starts a run, where a person must always approve, the limits, and the names of the variables that hold your engine and registry credentials. It holds no secret value. A secret is an environment variable of the control plane. It never holds a path of a project. It lives in the control plane, outside every run.
 
 ```yaml
 # the tenant config (excerpt)

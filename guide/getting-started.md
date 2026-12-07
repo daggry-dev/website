@@ -13,24 +13,21 @@ You need three things. Each missing one stops the run.
 
 - **The `daggry` CLI** and two environment variables that point it at your Daggry. [Install Daggry](/guide/how-to/deploy) sets both. To approve from the command line you also set `DAGGRY_USER` to your GitHub login: see [CLI](/reference/cli#environment-variables).
 - **A scratch repository on GitHub** with one open issue, with the Daggry GitHub App installed on it. A run pushes a branch named `daggry/<run-id>` to it, so do not use a repository you care about.
-- **A tenant config that knows you and the repository.** A tenant is one team's part of a Daggry installation, and its tenant config names who can approve and what each repository can use. The tenant admin writes it. See [Set up a tenant](/guide/how-to/set-up-a-tenant).
+- **A tenant config that knows you and the repository.** A tenant is one team's part of a Daggry installation, and its tenant config names who can approve and what starts a run. The tenant admin writes it. See [Set up a tenant](/guide/how-to/set-up-a-tenant).
 
-Check that your tenant config says three things.
+Check that your tenant config says two things.
 
 ```yaml
 # the tenant config (excerpt)
 groups:
   maintainers: [github:<login>]
 default_group: maintainers
-defaults:
-  workflows: [project/first]
 ```
 
 `<login>` is your GitHub login.
 
 - **You can start a run.** You can write to the repository, and the tenant config has no `start` list that leaves you out.
 - **You can approve.** You are a member of `default_group`. The workflow on this page asks that group for a yes.
-- **The workflow is allowed.** `first` is in `defaults.workflows`, so a person can start it with `daggry run`.
 
 Check that the CLI is ready.
 
@@ -158,7 +155,7 @@ The run waits because the step `hello` lists `daggry/human`. A step passes only 
 
    `<digest>` is the digest from `asking` in the step before. The command prints nothing and exits with 0. Daggry seals your approval, bound to that digest, the one of `change-1`. It holds for that version only. The step `hello` has passed, and the run has the change that `outputs` names. Run `daggry status` again, and `state` is `succeeded`. The run also pushed its commit to the branch `daggry/run-0123456789abcdef`.
 
-   You can also say yes in the thread of the run. See [Comments and approvals](/reference/conversation).
+   You can also say yes with a review on the pull request, or with a reply when the tenant sets a `reader`. See [Comments and approvals](/reference/conversation).
 
 ## Verify the trail
 

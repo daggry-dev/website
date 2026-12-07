@@ -15,7 +15,7 @@ const cols = [
     "t": "The run waits",
     "tone": "warm",
     "items": [
-      "waiting: no runner works and the run holds nothing. A person is needed, for an approval, an answer, a grant, an input, a workflow's approval, a head that is not Daggry's or a blocked merge, or required status checks are running",
+      "waiting: no runner works and the run holds nothing. A person is needed, for an approval, an answer, a grant, an input, a workflow's approval or a blocked merge, or required status checks are running",
       "parked: no runner works and the run holds nothing. An engine does not answer"
     ]
   },

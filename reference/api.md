@@ -2,7 +2,7 @@
 
 The `daggry` CLI calls an HTTP API, and a tool of your own can call the same routes. Use the routes, fields, status codes and run states here to write a client or a script that starts or watches runs. If you only use the CLI, the [CLI reference](/reference/cli) is enough.
 
-Five routes add to the evidence trail: `/v1/run` accepts a run and seals its work item (Daggry seals the run lock later, when the first job starts), `/v1/approve` seals a person's yes as an approval bound to a digest, or the answer to a head question, `/v1/stop` seals that a run was stopped, `/v1/tenant` seals that a tenant config was applied and `/v1/key-rotate` seals that the signing key changed. The other routes only read. Three of them serve the trail so that a client can verify it: `/v1/chain`, `/v1/blob` and `/v1/seal-key`.
+Five routes add to the evidence trail: `/v1/run` accepts a run and seals its work item (Daggry seals the run lock later, when the first job starts), `/v1/approve` seals a person's yes as an approval bound to a digest, `/v1/stop` seals that a run was stopped, `/v1/tenant` seals that a tenant config was applied and `/v1/key-rotate` seals that the signing key changed. The other routes only read. Three of them serve the trail so that a client can verify it: `/v1/chain`, `/v1/blob` and `/v1/seal-key`.
 
 ## Conventions
 
@@ -65,15 +65,15 @@ Each body has these fields.
 
 | Body | Fields |
 |---|---|
-| run request | `workflow` (string, a reference, such as `project/issue_to_pr` or `org/issue_to_pr`), `workspace` (string), `item` (string, what names the work item), `objective` (string, the objective as text), `as` (string, the GitHub login that starts the run), `urgent` (boolean, optional), `after` (string, optional, the id of an earlier run that this one follows). At least one of `item` and `objective`. |
+| run request | `workflow` (string, a reference, such as `project/issue_to_pr` or `org/issue_to_pr`), `workspace` (string), `item` (string, what names the work item), `objective` (string, the objective as text), `as` (string, the GitHub login that starts the run), `urgent` (boolean, optional), `after` (string, optional, the id of an earlier run that this one follows), `revert` (string, optional, the id of a merged run that this one reverts). At least one of `item` and `objective`. |
 | run response | `run` (the run id) |
 | status request | `run` |
 | runs request | `state` (optional, a state), `workspace` (optional, `owner/name`), `trigger` (optional, a trigger name), `since` (optional, an ISO date), `item` (optional, a work item URL) |
 | runs response | `runs` (array of `{run, state, reason, workspace, workflow, trigger, spend, pull_request, started}`, newest first, where `started` is the ISO time the run was accepted, `trigger` is absent for a run a client started, `reason` is absent unless the run is `failed` or `stopped`, `spend` is a whole number in `unit` and `pull_request` is the URL, absent until one is opened) |
 | show request | `run`, `record` (the id of a record of the run) |
 | show response | `kind`, `body` (the full body of the record, for every kind) and, for an approval, `author` (the login at the time), `route`, `validator`, `group`, `digest`, `replied_at`, `posted_at`, `cited` (the phrase that was read as a yes, if any) and `intent_read` (what was understood). For an input, `author` and `text` |
-| status report | `state` (a state), `workspace`, `workflow`, `reason` (the reason a run failed or stopped, absent otherwise), `attempts` (array of `{job, n, state}`, one for each try of each job, where `n` is a number), `waiting_for` (a reason or `null`), `asking` (`{id, digest}` of what the run asks a person about, a head question included, or `null`), `spend` (a whole number in `unit`, what the run has spent so far), `unit` (the label of `limits.unit`, absent where the tenant sets none), `trigger` (the name of the trigger that started the run, absent for a run a client started) |
-| approve request | `run`, `digest` (string, the digest of the version, or `null` with `unfreeze` or `head`), `unfreeze` (string path or `null`), `head` (`adopt`, `keep` or `null`: the answer to a head question), `as` (string, the GitHub login that the yes is recorded for) |
+| status report | `state` (a state), `workspace`, `workflow`, `reason` (the reason a run failed or stopped, absent otherwise), `attempts` (array of `{job, n, state}`, one for each try of each job, where `n` is a number), `waiting_for` (a reason or `null`), `asking` (`{id, digest}` of what the run asks a person about, or `null`), `spend` (a whole number in `unit`, what the run has spent so far), `unit` (the label of `limits.unit`, absent where the tenant sets none), `trigger` (the name of the trigger that started the run, absent for a run a client started) |
+| approve request | `run`, `digest` (string, the digest of the version, or `null` with `unfreeze`), `unfreeze` (string path or `null`), `as` (string, the GitHub login that the yes is recorded for) |
 | stop request | `run` or `trigger` (one of the two: a run id, or a trigger name to stop every open run of that trigger at the moment of the call, queued ones included; a pull request stays open), `as` (string, the GitHub login that stopped the run) |
 | accepted | no fields |
 | logs request | `run` |
@@ -108,7 +108,7 @@ A run is open until it reaches `succeeded`, `failed` or `stopped`. The repositor
 | `waiting` | A person is needed, or required status checks are running. `waiting_for` names the reason. No runner works during a wait, and the run holds neither the repository nor a slot. |
 | `parked` | The work waits for something that is not a person: an engine that does not answer. The run holds nothing and keeps its place. See [Parked](#parked). |
 | `succeeded` | Final. Every step has passed. |
-| `failed` | Final. The run ended with `attempts-exhausted`, `spend-exceeded`, `parking-expired`, `run-timeout` or `run-refused`. A repository that is removed from the installation ends its open runs with `attempts-exhausted` and the reason `failed`. |
+| `failed` | Final. The run ended with `attempts-exhausted`, `spend-exceeded`, `parking-expired`, `run-timeout`, `run-refused`, `head-changed` or `base-conflict`. A repository that is removed from the installation ends its open runs with `attempts-exhausted` and the reason `failed`. |
 | `stopped` | Final. A person stopped the run, a removed label, a closed issue or a stopped trigger stopped it, or a wait for a person expired. |
 
 | From | To | Cause |
@@ -119,7 +119,7 @@ A run is open until it reaches `succeeded`, `failed` or `stopped`. The repositor
 | `running` | `waiting` | A step needs a person, or the merge step waits for required status checks. The run releases the repository lock and its slot. |
 | `running` | `parked` | No engine answers after `jobs.maxAttempts` tries of the job. Daggry seals `run-parked`. |
 | `running` | `succeeded` | Every step has passed. |
-| `running` | `failed` | `attempts-exhausted` (with the reason `failed` or `code`), `spend-exceeded` or a pass of `limits.run_timeout`. The reason `failed` also covers a command step that exits non-zero, a job that uses up `jobs.maxAttempts` after crashes or lost leases, and an `error` that cannot be tried again. |
+| `running` | `failed` | `attempts-exhausted` (with the reason `failed` or `code`), `spend-exceeded`, `head-changed`, `base-conflict` or a pass of `limits.run_timeout`. The reason `failed` also covers a command step that exits non-zero, a job that uses up `jobs.maxAttempts` after crashes or lost leases, and an `error` that cannot be tried again. |
 | `waiting` | `queued` | A yes, a reply, a grant or the end of a check wait arrives. The run resumes in the order of resumption and keeps its run lock. |
 | `parked` | `queued` | The engine answers again. The run resumes in the order of resumption and keeps its place. See [Queue](/reference/workflow-rules#queue). |
 | `parked` | `failed` | `jobs.parkingTimeoutSeconds` passes, and Daggry seals `parking-expired`. |
@@ -134,7 +134,7 @@ Four rules complete the table.
 - **`--unfreeze` is valid while a run waits or is parked.** See [`daggry approve`](/reference/cli#daggry-approve).
 - **An apply of the tenant config during a run changes nothing for it.** The run keeps its pinned view.
 
-A waiting run reports one of seven values in `waiting_for`.
+A waiting run reports one of six values in `waiting_for`.
 
 | `waiting_for` | The run waits because | What continues it |
 |---|---|---|
@@ -143,7 +143,6 @@ A waiting run reports one of seven values in `waiting_for`.
 | `stuck` | A step has used its attempts, and the step's `approvals` name a person. | A grant of one more allowance. See [Bounds](/reference/workflow-rules#bounds). |
 | `input` | The workflow starts with a run input, such as a spec, that nobody has handed in yet. | A member of a group the run pinned hands it in, through the thread. No command for it is defined yet: see [Open points](/roadmap#open-points) and [File shape](/reference/workflow-schema#file-shape). |
 | `workflow` | A model wrote the workflow file, and the tenant requires a person's yes to it. | A yes to the digest of the file. See [Workflows a model writes](/reference/workflow-rules#workflows-a-model-writes). |
-| `head` | The head of the run's branch is not the sealed change, or a blocked merge has a head as its cause. | `daggry approve --head adopt <run-id>` or `--head keep <run-id>`, which also work when the head question is open beside an approval request, or the group's words when a reader exists. See [A head that Daggry did not make](/reference/conversation#a-head-that-daggry-did-not-make). |
 | `merge` | Required status checks are running, or the repository's own rules stop the merge and Daggry cannot remove the cause. | The checks end, the cause is removed, or the group replies. See [Effects](/reference/platform#effects). |
 
 A wait does not last for ever. When the wait expires, the run ends `stopped`. For the defaults, see [Defaults](/reference/platform#defaults). `wait-expired` is an `observation` event of the step, and the step is optional in it.
@@ -157,7 +156,7 @@ The run continues when an engine answers. A credential that expired needs a pers
 ::: details Steps, jobs and the two meanings of "attempt"
 A run state says nothing about a single step. Each step has a state of its own: `blocked`, `ready`, `running`, `validating`, `waiting`, `passed`, `stale` or `failed`. See [The resolved view](/reference/workflow-rules#the-resolved-view).
 
-A job is a group of steps that share one runner, and a run is one job by default. `attempts` in a status report lists the tries of a job: a new entry is a new try of the job, when a new runner takes over after a crash. An attempt of a step is something else: one try of an agent step, counted against `attempts` in the workflow. A try of a job is never an attempt of a step.
+A job is a group of steps that share one runner, and a run is one job by default. `attempts` in a status report lists the tries of a job: a new entry is a new try of the job, when a new runner takes over after a crash. The count restarts when a record is sealed. See [Tries of a job](/reference/workflow-rules#bounds). An attempt of a step is something else: one try of an agent step, counted against `attempts` in the workflow. A try of a job is never an attempt of a step.
 :::
 
 ## Next steps

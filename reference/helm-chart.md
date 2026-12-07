@@ -11,7 +11,7 @@ Set only the values you need to change. A retry of a job is a new runner that ta
 | Key | Default | Meaning |
 |---|---|---|
 | `images.controlPlane` | placeholder | Control-plane and launcher image, by digest |
-| `images.runner` | placeholder | Runner image, by digest. A project that names no `image` runs in it |
+| `images.runner` | placeholder | The image that holds the runner bundle, by digest. The init container of every job copies the bundle from it. A project that names no `image` runs in it too |
 | `imagePullSecrets` | `[]` | Names of the Secrets that the cluster uses to pull the chart's images from a private registry. The control plane, the launcher and every runner pod use them. The chart copies each Secret into the runner namespace |
 | `controlPlane.port` | `8080` | API port of the Service and probes |
 | `controlPlane.url` | `""` | In-cluster URL the runners use. Empty means the Service's cluster address |
@@ -19,9 +19,9 @@ Set only the values you need to change. A retry of a job is a new runner that ta
 | `storage.size` | `1Gi` | Size of the data volume |
 | `launcher.separatePod` | `false` | `true` runs the launcher as its own pod |
 | `runner.namespace` | Built-in | The namespace where runner pods run, apart from the namespace that holds the Secrets. The chart creates it |
-| `runner.podSecurity` | `restricted` | The Pod Security profile of the runner namespace. Runner pods run as a non-root user, with `automountServiceAccountToken: false`, and the namespace enforces the `restricted` profile |
+| `runner.podSecurity` | `restricted` | The Pod Security profile of the runner namespace. Runner pods run as non-root users, with `automountServiceAccountToken: false`, and the namespace enforces the `restricted` profile. No container is privileged. The user ids are in [The job pod](/reference/platform#the-job-pod) |
 | `jobs.leaseSeconds` | `60` | How long a runner holds a job before the lease lapses |
-| `jobs.maxAttempts` | `3` | The most times one job is started. The first start counts, so `3` allows two retries after a crash. A job that needs one more ends the run `failed` with `attempts-exhausted` and the reason `failed`, except after a provider failure: then the run is parked |
+| `jobs.maxAttempts` | `3` | The most consecutive starts of one job with no sealed record in between: the count restarts when a record is sealed. What counts as a try is in [Bounds](/reference/workflow-rules#bounds). The first start counts, so `3` allows two retries after a crash, a lost lease or a service that is not ready. A job that needs one more ends the run `failed` with `attempts-exhausted` and the reason `failed`, except after a provider failure: then the run is parked |
 | `jobs.retryBackoffSeconds` | `30` | The wait before a retry of a job starts after a lapsed lease |
 | `jobs.parkingTimeoutSeconds` | `86400` | The longest a run stays `parked` before it ends `failed` with `parking-expired`. |
 | `tokens.tenantToken` | `""` | The tenant token, for everything. Empty means generate one on first install |
@@ -54,17 +54,23 @@ Configs name a variable and never hold a value: `credential` in the tenant confi
 
 ## What the chart creates
 
-The chart creates one control-plane Deployment with a single replica, a Service, a data volume and three token Secrets (tenant, read and launcher). It creates the runner namespace. It never creates the Secret that `github.secret` names. You create that Secret yourself.
+The chart creates these objects. It never creates the Secret that `github.secret` names. You create that Secret yourself.
+
+- One control-plane Deployment with a single replica, a Service and a data volume. The egress proxy is part of the control plane, and its endpoint is the same Service at `controlPlane.url`.
+- Three token Secrets (tenant, read and launcher), and one Secret that holds the `secrets` map.
+- The runner namespace, with the Pod Security label of `runner.podSecurity`.
+- The RBAC of the control plane and, with `launcher.separatePod=true`, of the launcher: the rights in [Run the launcher in its own pod](#run-the-launcher-in-its-own-pod).
+- A NetworkPolicy in the runner namespace that denies every inbound connection to a runner pod and allows egress.
 
 ## Keep runners apart from the Secrets
 
 A runner pod runs code that an agent wrote or that a project defines, so it must not sit next to a Secret. The chart takes three steps.
 
 - **Another namespace.** Runner pods run in `runner.namespace`. The Secrets of the release stay in the release namespace.
-- **No service-account token, and a restricted profile.** Every runner pod runs as a non-root user with `automountServiceAccountToken: false`, under the profile that `runner.podSecurity` names. A runner cannot call the Kubernetes API.
+- **No service-account token, and a restricted profile.** Every runner pod runs as non-root users (see [The job pod](/reference/platform#the-job-pod)) with `automountServiceAccountToken: false`, under the profile that `runner.podSecurity` names. A runner cannot call the Kubernetes API.
 - **No inbound connections.** Nothing connects in to a runner pod. Egress is open, so a runner can reach any host.
 
-The runner namespace holds no Secret of the release. A runner holds a read-only clone token for its workspace, the token of its one job, the address of the proxy and the variables that the commands of its job name in `env`, and nothing else. See [The parts and where they run](/guide/concepts/parts#what-each-part-holds).
+The runner namespace holds no Secret of the release. It holds the copies of the image pull secrets, which the cluster uses to pull images and no container mounts. A runner holds a read-only clone token for its workspace, the token of its one job, the address of the proxy and the variables that the commands of its job name in `env`, and nothing else. See [The parts and where they run](/guide/concepts/parts#what-each-part-holds).
 
 ## Run the launcher in its own pod
 

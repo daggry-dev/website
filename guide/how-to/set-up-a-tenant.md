@@ -1,32 +1,37 @@
 # Set up a tenant
 
 No run starts until Daggry knows who can say yes and what starts a run.
-The tenant config is one file that says so. To put a team on your issues you do four things: install the App, name a group, give the engine a credential and add one trigger.
+The tenant config is one file that says so. To put a team on your issues you do five things: install the App, name the groups, pin the catalog, give the engine a credential and add one trigger.
 The tenant admin, the person who runs Daggry for a team, writes this file. Project developers do not need to.
 
 The control plane holds the file outside every runner, so no agent can change it. Each run pins what it used from the file in its run lock, so the evidence trail shows who started the run and who could approve.
 
-The files on this page are illustrative. `<digest>` stands for the commit id of a catalog.
+The files on this page are illustrative.
 
-## Start with four things
+## Start with five things
 
-This is a complete tenant config. Anyone who can write to a repository of the installation and labels an issue `factory` starts a run of that repository's workflow `issue_to_pr`.
+This is a complete tenant config for the example workflow [`issue_to_pr`](/guide/how-to/issue-to-pr). Anyone who can write to a repository of the installation and labels an issue `factory` starts a run of that repository's workflow `issue_to_pr`.
 
 ```yaml
 format: daggry/tenant@1
 groups:
-  maintainers: [github:anna]
+  product_owners: [github:anna]
+  maintainers:    [github:anna]
+catalogs:
+  org: { source: example/factory-catalog, digest: "9f2c0d1e7a3b4c5d6e7f8091a2b3c4d5e6f70812" }
 engines:
-  coder: { uses: daggry/claude-code, credential: model-credential }
+  coder: { uses: daggry/claude-code, credential: MODEL_CREDENTIAL }
+reader: coder
 defaults:
   triggers:
     factory_label: { uses: daggry/issue_labeled, label: factory, workflow: project/issue_to_pr }
 ```
 
 1. **Install the App on the repository.** The cluster admin does that once: see [Connect GitHub](/guide/how-to/deploy#install-daggry). A repository with the App and a `.daggry/project.yaml` is a project of the tenant, and you do not list it.
-2. **Name who can say yes.** `groups` lists people as GitHub logins, `github:<login>`. Daggry looks up each login when you apply the file and stores the account id. A workflow asks a group, never a person, and any one member can say yes.
-3. **Give the engine a credential.** `engines` names your engine, the module that runs it (`uses`) and the name of a variable of the control plane that holds the credential (`credential`). The file never holds the value.
-4. **Add one trigger.** `triggers` connects a label to a workflow. It sits in `defaults`, so it holds for every repository of the installation.
+2. **Name who can say yes.** `groups` lists people as GitHub logins, `github:<login>`. Daggry looks up each login when you apply the file and stores the account id. A workflow asks a group, never a person, and any one member can say yes. `issue_to_pr` asks `product_owners` about the spec and the plan, and `maintainers` about the merge.
+3. **Pin the catalog.** `catalogs` pins the catalog `org` at a commit id. The workflow takes the validator list `org/devgate` from it. See [Share a team and its validators across projects](/guide/how-to/use-a-catalog).
+4. **Give the engine a credential.** `engines` names your engine, the module that runs it (`uses`) and the name of a variable of the control plane that holds the credential (`credential`). The file never holds the value. `reader` names the engine that reads a reply in words as a yes. Leave `reader` out, and a plain reply moves nothing: people approve with a review or `daggry approve`.
+5. **Add one trigger.** `triggers` connects a label to a workflow. It sits in `defaults`, so it holds for every repository of the installation.
 
 Apply the file with `daggry tenant apply tenant.yaml`. Daggry validates it, asks GitHub, checks each catalog digest, stores the resolved view, seals its digest and what changed, and answers with the resolved view. Read it to find a mistyped login. For what the view holds, see [What Daggry stores when it saves the document](/reference/tenant-config#what-daggry-stores-when-it-saves-the-document).
 

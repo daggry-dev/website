@@ -52,7 +52,7 @@ const rows = [
         "t": "approval"
       }
     ],
-    "note": "Your yes, bound to the digest you give, or your answer to a head question."
+    "note": "Your yes, bound to the digest you give."
   },
   {
     "code": "daggry stop",

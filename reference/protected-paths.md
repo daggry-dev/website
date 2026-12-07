@@ -14,7 +14,7 @@ No workflow, no step and no `writes` widens the set, and no grant opens a protec
 |---|---|
 | `.daggry/**` | The project config, `.daggry/project.yaml`, the workflows under `.daggry/workflows/`, the specialists under `.daggry/specialists/`, and anything else under `.daggry/`. |
 | `**/AGENTS.md`, `.agents/**`, `**/SKILL.md` | Instruction files and skills for agents. |
-| Engine-specific instruction files and config directories | The same, for each supported engine. |
+| Engine-specific instruction files and config directories | The same, for each supported engine. For `daggry/claude-code`: `**/CLAUDE.md`, `**/CLAUDE.local.md` and `.claude/**`. See [Modules](/reference/platform#modules). |
 | `**/.mcp.json` | Tool-server configuration. |
 | Rubric files | The area `rubrics`, when the project defines one. It is protected with no entry in `protect`. A rubric is read from the baseline. See [A model validator](/reference/validators#a-model-validator). |
 | Frozen paths | Every path of the areas of a `freeze`, from the end of that step. See [Frozen paths](#frozen-paths). |
@@ -107,7 +107,7 @@ A violation is a write to a protected path, to a frozen path, or to a path outsi
 
 **A sensitive file that a feature may change.** A protected path is absolute, so a step that must change one, such as a migration, cannot. Do not protect such a file. Put its area under a limit with `else` instead, so a person is asked when a change touches it: `no_migrations: { uses: daggry/limit, fact: files, in: [project/migrations], max: 0, else: project/dba }`. See [A limit](/reference/validators#a-limit).
 
-**A person's commit is checked the same way.** The boundary scan also runs on a head that a person pushed and the group adopted, and on a run that starts from a pull request: before the first step, any difference from the baseline in a protected path is put back and sealed. See [A head that Daggry did not make](/reference/conversation#a-head-that-daggry-did-not-make).
+**A person's commit is checked the same way.** The boundary scan also runs on a run that starts from a pull request: before the first step, any difference from the baseline in a protected path is put back and sealed. A commit that a person pushes to the branch of a run ends the run: see [A commit that Daggry did not make](/reference/conversation#a-commit-that-daggry-did-not-make).
 
 **No path is hidden from the model.** The protected set limits what a step can write. It does not limit what a model reads: every file of the workspace is readable by the agent of a step, and a rubric reads the trail. A secret in the repository is not safe from the model. Keep secrets out of the repository. A read area, a set of paths that no agent can read, is a plan on the [Roadmap](/roadmap#plans-for-later-waves).
 
@@ -127,9 +127,9 @@ A step runs in a pod, and these rules hold for every pod, whatever the step.
 - The folder of the step's specialist sits in a volume that is read-only for the agent.
 - The project's own agent configuration (instruction files, agent folders, skills, commands, hooks and project settings) is read from the working copy. The boundary scan under [Enforcement](#enforcement) guards it: a changed path is put back and recorded, and the step fails only if the recheck in the control plane still finds a violation.
 - The signing key and the workspace store's own key never enter the pod.
-- Validators run on a clean copy of the latest sealed version of the workspace, as a different unprivileged user in a second container of the same pod, after the agent has ended, with command lines read from the baseline.
-- If Daggry cannot start that container, it measures nothing and the step fails.
-- A service that a command needs runs as another container of the same pod, from an image that the project names. It holds no key. The agent cannot change the `services` of the project config or the image, because `.daggry/**` is protected and a run reads it from the baseline.
+- Validators run on a clean copy of the latest sealed version of the workspace, in their own container with their own user id, after the agent has ended, with command lines read from the baseline. The agent container holds no job token. See [The job pod](/reference/platform#the-job-pod).
+- If the validators cannot run, Daggry measures nothing and the try ends with `error`: a retry of the job, not a `fail` of the step.
+- A service runs as a sidecar container of the same pod, from an image that the project names, with its own entrypoint. It holds no key. The agent cannot change the `services` of the project config or the image, because `.daggry/**` is protected and a run reads it from the baseline.
 
 ## Next steps
 

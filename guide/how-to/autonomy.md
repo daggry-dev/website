@@ -84,7 +84,7 @@ validators:
   dba:           { uses: daggry/human, group: database_admins }
 ```
 
-While the change stays outside the area `migrations`, `no_migrations` holds and asks nobody. When the change touches `migrations`, the database administrators are asked, and their yes answers the limit. Whether `else` stays in the language, and whether the person is also asked when another entry of the same pass failed, are [open points](/roadmap#open-points). The `merge` step of the workflow [`feature_in_the_open`](/reference/workflow-rules#order) lists it:
+While the change stays outside the area `migrations`, `no_migrations` holds and asks nobody. When the change touches `migrations`, the database administrators are asked, and their yes answers the limit. The person is asked only when every other entry of the pass has passed: see [A limit](/reference/validators#a-limit). Whether `else` stays in the language is an [open point](/roadmap#open-points). The `merge` step of the workflow [`feature_in_the_open`](/reference/workflow-rules#order) lists it:
 
 ```yaml
 merge:

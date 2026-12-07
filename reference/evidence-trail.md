@@ -74,11 +74,11 @@ A run that ends seals exactly one observation that says how. Read that record fi
 
 | The run ends | The observation |
 |---|---|
-| `failed` | `attempts-exhausted` (reason `failed` or `code`), `spend-exceeded`, `parking-expired`, `run-timeout` or `run-refused`. |
+| `failed` | `attempts-exhausted` (reason `failed` or `code`), `spend-exceeded`, `parking-expired`, `run-timeout`, `run-refused`, `head-changed` or `base-conflict`. |
 | `stopped` | `run-stopped` with its reason, or `wait-expired`. |
 | `succeeded` | None. The last step seals its own records. |
 
-A `step-failed` observation is the failure of one try of a job, with the number of the try. It ends a run only in the cases of [How a run ends](/reference/kinds#how-a-run-ends). For every event and field, see [`daggry/observation`](/reference/kinds#daggry-observation).
+A revert run that merges adds one more record, `reverted-by`, to the trail of the run it reverted. A `step-failed` observation is the failure of one try of a job, with the number of the try. It ends a run only in the cases of [How a run ends](/reference/kinds#how-a-run-ends). For every event and field, see [`daggry/observation`](/reference/kinds#daggry-observation).
 
 ## One run, record by record
 
@@ -181,11 +181,11 @@ The objective and every input are text that people wrote, and every specialist r
 
 1. **Fetch.** It fetches every record of your tenant and the public half of each signing key.
 2. **Walk the chain.** For each record, in order, it recomputes the link from `prev`, the digest from the content, and checks the signature. A `key-rotated` record is signed by the old key and carries the new public key. After it, every entry must be signed by the key it names, and an earlier key that signs again fails. It stops at the first mismatch.
-3. **Check the stored files.** It hashes each stored file that a record points at, such as the workflow of a run, the resolved tenant view and the diff of a change.
+3. **Check the stored files.** It hashes each stored file that a record points at. Four fields name one, and no other field does: `workflow_digest` and `view_digest` of the run lock, `diff_digest` of a change, and `config_digest` of `tenant-applied`.
 4. **Walk the lineage.** It checks that every digest in `parents` names a record sealed earlier in the trail.
 5. **Check who approved.** For each approval, it checks that the author is a member of the group the approval names, as the run lock of the same run pinned it. For an approval that names no group, such as an unfreeze grant, it checks that the author is a member of a group the run pinned. For a run that a group started, it checks in the same way that `start.by` is a member of one of the groups in `start.groups`. A start by write access is a fact that the control plane read from GitHub and sealed: `daggry verify` cannot check it offline.
 
-The command does not run a validator again and does not decide a verdict again. It proves that the records are the ones Daggry sealed, in that order, and that every approval came from someone who could approve when the run started. With `--run <run-id>` it limits the walk to the records of one run and the chain links between them. With `--dir <dir> --key <file>` it reads an export and checks the signatures against a public key that you pinned earlier. `daggry export --run <run-id> <dir>` writes the records of one run, so an auditor can check one run offline without the rest of the trail. A walk of one run cannot show that records of other runs were dropped. A full walk against a head you kept can. It prints the head, the link of the newest entry it checked: keep it, because records that are dropped after the last head you kept can then be detected. See [`daggry verify`](/reference/cli#daggry-verify). For the task and the messages, see [Verify a run](/guide/how-to/verify-a-run) and [Verification errors](/reference/envelope#verification-errors).
+The command does not run a validator again and does not decide a verdict again. It proves that the records are the ones Daggry sealed, in that order, and that every approval came from someone who could approve when the run started. With `--run <run-id>` it checks every step for the records of that run, and the chain links between the entries of that run only: it does not check the links to the entries of other runs. With `--dir <dir> --key <file>` it reads an export and checks the signatures against a public key that you pinned earlier. `daggry export --run <run-id> <dir>` writes the records of one run, so an auditor can check one run offline without the rest of the trail. A walk of one run cannot show that records of other runs were dropped. A full walk against a head you kept can. It prints the head, the link of the newest entry it checked: keep it, because records that are dropped after the last head you kept can then be detected. See [`daggry verify`](/reference/cli#daggry-verify). For the task and the messages, see [Verify a run](/guide/how-to/verify-a-run) and [Verification errors](/reference/envelope#verification-errors).
 
 ## Next steps
 

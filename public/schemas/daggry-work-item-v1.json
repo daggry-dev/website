@@ -66,6 +66,12 @@
       "x-fact-class": "derived",
       "description": "The revision of the merge_commit of the related run, when that run merged. A deploy step reads it from $DAGGRY_WORK_ITEM."
     },
+    "reverts": {
+      "type": "string",
+      "minLength": 1,
+      "x-fact-class": "derived",
+      "description": "The run this run reverts, from daggry run --revert: its run id. The step daggry/revert reverts the merged commits of that run."
+    },
     "workspace": {
       "type": "string",
       "minLength": 1,

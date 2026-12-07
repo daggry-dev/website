@@ -62,7 +62,7 @@
       "propertyNames": {
         "$ref": "#/$defs/name"
       },
-      "description": "The external services the project's commands need, such as a database, keyed by service name. A command asks for one in needs.services. Daggry starts it beside the command, empty, for every run of the command."
+      "description": "The external services the project's commands need, such as a database, keyed by service name. Daggry starts every service as a sidecar of the pod of each job, empty for every try of the job."
     },
     "validators": {
       "type": "object",
@@ -160,7 +160,7 @@
         },
         {
           "not": {
-            "pattern": "^daggry/(agent|command|open_pull_request|merge_pull_request|rubric|limit)$"
+            "pattern": "^daggry/(agent|command|open_pull_request|merge_pull_request|revert|rubric|limit)$"
           }
         }
       ],
@@ -251,21 +251,6 @@
           },
           "uniqueItems": true,
           "description": "The names of variables of the control plane's environment that Daggry passes to the command, with their values. The file holds names, never values. A name that starts with DAGGRY_, or that an engine or a registry uses for its credential, is refused."
-        },
-        "needs": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "services": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/name"
-              },
-              "uniqueItems": true,
-              "description": "The services the command needs, by the names in the project's services. Daggry starts each one before the command and stops it after."
-            }
-          },
-          "description": "What the command needs from its runner."
         }
       },
       "description": "One command."
@@ -284,13 +269,13 @@
         },
         "ready": {
           "$ref": "#/$defs/argv",
-          "description": "The command that tells Daggry the service is ready, as an argv array. It runs in the service container, and the service is ready when it exits with 0."
+          "description": "The command that tells Daggry the service is ready, as an argv array. It runs inside the service container as a readiness probe, and the service is ready when it exits with 0."
         },
         "ready_timeout": {
           "type": "integer",
           "minimum": 1,
           "maximum": 600,
-          "description": "The longest Daggry waits for ready, in seconds. A service that is not ready in time makes the command end error. Absent: 60."
+          "description": "The longest Daggry waits for every service to be ready, in seconds. A service that is not ready in time ends the try of the job with the outcome error. Absent: 60."
         },
         "env": {
           "type": "object",
@@ -661,7 +646,8 @@
           "description": "The workspace that holds the catalog."
         },
         "digest": {
-          "$ref": "#/$defs/text",
+          "type": "string",
+          "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$",
           "description": "The commit id of the catalog's workspace that the catalog is pinned at. Runs read the catalog at this commit and at no other."
         }
       },

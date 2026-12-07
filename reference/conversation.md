@@ -15,7 +15,7 @@ A run has one conversation, and you can say something in it at any time, not onl
 | Channel | The thread | How you reply |
 |---|---|---|
 | `github-issue` | The issue, then the pull request. | A comment or a review. |
-| `cli` | The run, read with `daggry status` and `daggry logs`. | `daggry approve`, which says yes or answers the head question, and `daggry stop`, which stops the run. See [CLI](/reference/cli). |
+| `cli` | The run, read with `daggry status` and `daggry logs`. | `daggry approve`, which says yes, and `daggry stop`, which stops the run. See [CLI](/reference/cli). |
 
 On the channel `cli` you can say yes and stop a run, and no more: no command is defined yet for a reply that is not a yes, for an answer to an agent's question or for a run input. See [Open points](/roadmap#open-points). Remove `cli` from `channels` and `daggry approve` is off for that tenant or project.
 
@@ -73,7 +73,7 @@ Daggry asks the group in the thread, and a yes counts only when it is bound to o
 | Route | What you do | The yes binds to |
 |---|---|---|
 | Review | Submit a review on the pull request with the state "Approve". | The commit that the review names. |
-| Reply | Reply to Daggry's latest request, in your own words. | The newest request that was posted before your reply. |
+| Reply | Reply to Daggry's latest request, in your own words. Counts only when a `reader` is set. | The newest request that was posted before your reply. |
 | Command | Run `daggry approve <run-id> --digest <digest>`. | The digest you give. |
 
 **Which route counts where.** At a step with an effect, `merge` and any other effect point, only a review or `daggry approve --digest` counts. Daggry says so in its request: "Approve the pull request with a review." At every other step, all three routes count. When a member of the asked group says yes by a route that does not count at the step, Daggry answers once, in one line that names the routes that count. It seals nothing as an approval.
@@ -105,7 +105,7 @@ A model reads the words of a reply. The engine entry that the tenant config name
 
 Daggry seals the phrase it read and its reading in the approval, and stamps the record with the engine and the model. It also says what it understood in the thread. The call is metered like any model call, and its cost is sealed as a `usage` record that belongs to no step.
 
-- **Without a `reader`, no words are read.** Every reply from the asked group is a request for change. A yes is a review or `daggry approve`.
+- **Without a `reader`, no words are read, and a plain reply moves nothing.** A reply counts as a request for change or as a yes only when a `reader` is set. With none, only a review or `daggry approve` acts.
 - **When the reader is down, replies stay unread.** Daggry says so in the thread, and the `wait` timer keeps running. Review and command still work.
 
 Only a person's act creates an approval. A specialist, a person outside the group and code never can.
@@ -114,7 +114,7 @@ A frozen file opens by the same yes: see [Unfreeze grant](/reference/protected-p
 
 ## What a reply does
 
-Daggry reads a reply from the group that is asked as a yes, a request for change, a question or something unclear, and it never guesses which. A clear request for change is rework. Anything unclear is asked back.
+With a `reader`, Daggry reads a reply from the group that is asked as a yes, a request for change, a question or something unclear, and it never guesses which. A clear request for change is rework. Anything unclear is asked back.
 
 | The reply | Daggry seals | Then |
 |---|---|---|
@@ -140,24 +140,13 @@ When no agent can take the request, the reply is only input: a command step made
 
 A reply can arrive late. In `issue_to_pr`, a request for change at `merge` goes back to `dev`, the step that made the change, and never to `merge`. `open` and `code_review` had used the old change, so they run again, and `merge` then asks about the new digest. For the full rules, see [Rework](/reference/workflow-rules#rework) and [Stale steps](/reference/workflow-rules#stale-steps).
 
-## A head that Daggry did not make
+## A commit that Daggry did not make
 
-The merge delivers exactly the version that the group approved, and nothing else. Daggry recognises its own commits by the revisions it sealed. Any other commit on the run's branch is a foreign head, whether a person pushed it, used the button that updates the branch, or force-pushed over Daggry's commits.
+The merge delivers exactly the version that the group approved. Daggry recognises its own commits by the revisions it sealed. When anyone else pushes a commit to the run's branch, the run ends `failed` with the reason `head-changed`. A person who updates the branch with the button of the forge, or who force-pushes over Daggry's commits, does the same.
 
-While the run works, Daggry queues a foreign push. It asks about it at the next wait or at the merge, whichever comes first. A push that arrives while the merge is blocked is queued too. The question can be open beside an approval request, and `daggry status` shows it in `asking`. At a merge step, the head check and the update come before the ask. The run waits with `waiting_for: head` only when nothing else is open. After a `merge-blocked`, `waiting_for` is `head` when the cause is a head, and `merge` in every other case.
+Daggry seals an observation with the event `head-changed`. It names the commit and its author, and Daggry says so in the thread. To go on, start a new run. A run never adopts a pushed commit: see [Open points](/roadmap#open-points).
 
-An approving review that names a foreign commit is never applied as an approval. Daggry asks the head question instead.
-
-While the branch holds a foreign commit, Daggry does not push to it until the question is answered. Daggry never force-pushes, except to put the branch back to the sealed change after the group chose "keep Daggry's version". It writes the set-aside ref first. A yes that was already given to the sealed change stays bound to its digest after "keep".
-
-| The group's reply | What Daggry does |
-|---|---|
-| "Adopt it" | The commit becomes the next version of the change, at the step that last produced it. Daggry runs every entry of `approvals` of that step that is not a person validator, model validators included. The adopted commit is a new version of the change that the merge step causes, and it makes no earlier step stale. The review in the trail describes the older change, and the request post says so in one sentence. The group is asked again. Daggry seals an observation with the event `head-adopted`. |
-| "Keep Daggry's version" | Daggry first writes the commit to the ref `daggry/<run-id>/set-aside-<n>`, then moves the branch back to the sealed change, and names the ref in the thread. It seals `head-set-aside`. |
-
-Answer in one of three ways. Run `daggry approve --head adopt <run-id>` or `daggry approve --head keep <run-id>`, whenever a head question is open, also beside an approval request. Or write the reply in your own words, when a reader is set up. An unclear reply is asked back. A new head never inherits a yes. No head ends a run on its own, and a wait that nobody answers ends as any other wait does.
-
-**An adopted head is checked.** Before it asks, and after any adopted head or update, Daggry runs on the result every entry of the `approvals` of the step that produced the change that is not a person validator: code, limit, shipped and model validators. A model validator that fails on an adopted head or on an update result is a finding that sends the work back, like any other non-pass. Daggry also runs the boundary scan against the protected and frozen sets, over the run's own delta against the `base` of the change. A violation fails the adoption: Daggry seals `merge-blocked` with the reason, posts it in the thread, and puts nothing back silently. See [Enforcement](/reference/protected-paths#enforcement).
+A run can end in the same way when Daggry updates the branch from the base and the update does not merge cleanly. The run ends `failed` with the reason `base-conflict`, and a person starts a new run from the new base. See [Effects](/reference/platform#effects).
 
 For what the merge does and in which order, see [Effects](/reference/platform#effects). For the events that Daggry reads, see [GitHub events and permissions](/reference/platform#github-events-and-permissions).
 
@@ -183,12 +172,12 @@ Daggry keeps the thread readable.
 | A step ends | A short status line: the step, the specialist and a link to the sealed records. |
 | An agent asks, or a step reaches a person validator | The question, or what is to be approved, and which version. |
 | A new version is sealed after a person last read | That it was sealed, in plain words, and a new request about it. |
-| The head of the branch is not Daggry's | What changed, and the two replies the group can give. |
+| The run ends because the branch holds a commit that is not Daggry's, or because the update from the base conflicts | The commit and its author, or the conflicting paths. |
 | A comment arrives after the yes and before the merge | The comment, and that no later step reads it. A comment that arrives while the run waits at `merge` is input for the next step instead. |
 | An engine is down and the run is parked | That the run is parked, why, and that it resumes when the engine answers. |
 | A start-time check fails | `run-refused`, with the reason: for example a rubric that the tenant has not approved, or an image that cannot be resolved. |
 | A trigger cannot start a run | `start-refused`, with the reason: for example a workflow that does not load. |
-| A trigger skips a start (`previous-run-open` or `max-prs`) | One line on the issue for a label, and on the open pull request for a schedule when there is one. |
+| A trigger skips a start (`max-prs`, or `previous-run-open` for a schedule) | One line on the issue for a label, and on the open pull request for a schedule when there is one. |
 | The merge is blocked | The reason, and that Daggry waits. |
 | A pull request is opened | The pull request opens as a draft so people can follow the run through, with a description written from the plan and the trail: the criteria as a checklist, a link to the trail and `Closes #<n>`. Daggry marks it ready when the run ends in success, and at a merge step before it waits for checks. A failed or stopped run leaves it a draft, with the reason. |
 | A step has used its attempts and waits | What is unfinished, and one question: grant one more allowance, or stop. |
@@ -211,7 +200,7 @@ For the numbers and where each is set, see [Bounds](/reference/workflow-rules#bo
 | A stuck step | A step that has used its attempts, and whose `approvals` name a person, waits with `waiting_for: stuck`. A yes is sealed as an approval and gives the step one more allowance of attempts. A step whose `approvals` name no person fails the run at once. |
 | Stopping | Stopping is always an explicit act: removing the label, closing the issue, closing the pull request without a merge, or `daggry stop <run-id>`. The command works in every state that is not final, from any channel. A merge call that is in flight completes, and then the run is `stopped`. Daggry seals an `observation` with the event `run-stopped`, and its `reason` is one of `stopped-by-person`, `label-removed`, `closed` or `trigger-stopped`. A wait that expires seals `wait-expired` instead. A stopped run keeps its trail, and a pull request that is still open stays open as a draft. See [`daggry stop`](/reference/cli#daggry-stop). |
 
-For the states of a run and the seven values of `waiting_for`, see [States and reasons](/reference/api#states-and-reasons).
+For the states of a run and the six values of `waiting_for`, see [States and reasons](/reference/api#states-and-reasons).
 
 ::: warning Limits
 Text on an issue or a pull request is untrusted input, and so is an edit by someone who is in no group of the run. Every specialist reads the trail, so such text can mislead an agent, and Daggry does not solve that. It hands the text over as data, marked with its tier. Egress from a runner is open, so an injected agent can send what it reads to any host. See [What a model can reach](/guide/concepts/trust). Four rules limit the damage. Only a member of the group that is asked can approve. Only your validators decide whether work passes. Only code merges. No agent can change its validators or its specialist's folder. See [What a seal does not prove](/guide/concepts/trust#what-a-seal-does-not-prove).

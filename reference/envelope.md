@@ -63,7 +63,7 @@ The control plane stamps the `daggry/*` keys from its own state. It never takes 
 | `daggry/tenant` | string, the tenant id | every artifact |
 | `daggry/run` | string, the run id | every artifact except a tenant observation |
 | `daggry/job` | string, the job id | an artifact sealed for a job |
-| `daggry/attempt` | integer, 1 or more: which try of the job this is | an artifact sealed while a runner works on a job |
+| `daggry/attempt` | integer, 1 or more: which try of the job this is, counted from the last sealed record | an artifact sealed while a runner works on a job |
 | `daggry/step` | string, the step name | an artifact sealed in a step |
 | `daggry/specialist` | string, the reference of the step's specialist, such as `project/developer` | an artifact an agent step sealed |
 | `daggry/specialist_digest` | string, the digest of that specialist's whole folder | an artifact an agent step sealed |
@@ -81,7 +81,7 @@ The control plane stamps the `daggry/*` keys from its own state. It never takes 
 | `observation` | tenant, run, and the job, the attempt and the step it happened in, where there is one. An effect runs in the control plane, so the `observation` of an effect step carries the step and no attempt. A `usage` observation also carries engine and model. The `usage` of a call of the reader carries no step, because no step asked for it. |
 | A tenant `observation` (`tenant-applied`, `key-rotated`, `start-skipped`, `start-refused`) | tenant only. It belongs to no run. |
 
-`daggry/attempt` counts the tries of a job by a runner, from 1 for the first start. A new runner that takes over after a crash is a retry of the job, and the number goes up. The key does not count the attempts of a step, which `attempts` in a workflow bounds. To tell the tries of a step apart, read the ids of the versions it sealed: `change-2`, `change-3`. See [Bounds](/reference/workflow-rules#bounds).
+`daggry/attempt` counts the tries of a job by a runner, from 1 for the first start. The count restarts at 1 when a record is sealed. A new runner that takes over after a crash is a retry of the job, and the number goes up. A resume after a wait for a person is not a retry: see [Tries of a job](/reference/workflow-rules#bounds). The key does not count the attempts of a step, which `attempts` in a workflow bounds. To tell the tries of a step apart, read the ids of the versions it sealed: `change-2`, `change-3`. See [Bounds](/reference/workflow-rules#bounds).
 
 The two specialist keys say who did the work: which specialist, and which version of its folder, with its instructions and skills. The same reference and digest are pinned in the [run lock](/reference/kinds#daggry-run-lock). The two engine keys say which engine entry and which model did it. When an engine falls back to another, the record of each try names the one that answered. See [Engine failure](/reference/workflow-rules#engine-failure). Trace ids and a retention class are not stamped.
 

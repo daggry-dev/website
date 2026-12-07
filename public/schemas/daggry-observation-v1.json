@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "daggry/observation@1",
   "title": "daggry/observation@1: something that happened in a run or in the tenant, selected by event",
-  "description": "The body of an observation. Daggry seals one for each thing that happens in a run, and a few for the tenant: a config applied, a signing key rotated and a start that was skipped or refused. The event selects the other fields. A run ends with exactly one of attempts-exhausted, spend-exceeded, parking-expired, run-timeout and run-refused for failed, and run-stopped and wait-expired for stopped.",
+  "description": "The body of an observation. Daggry seals one for each thing that happens in a run, and a few for the tenant: a config applied, a signing key rotated and a start that was skipped or refused. The event selects the other fields. A run ends with exactly one of attempts-exhausted, spend-exceeded, parking-expired, run-timeout, run-refused, head-changed and base-conflict for failed, and run-stopped and wait-expired for stopped.",
   "type": "object",
   "required": [
     "event"
@@ -26,9 +26,9 @@
         "spend-exceeded",
         "usage",
         "asked",
-        "head-diverged",
-        "head-adopted",
-        "head-set-aside",
+        "head-changed",
+        "base-conflict",
+        "reverted-by",
         "merge-blocked",
         "tenant-applied",
         "start-skipped",
@@ -53,7 +53,7 @@
       "type": "string",
       "minLength": 1,
       "x-fact-class": "derived",
-      "description": "Why it happened. With attempts-exhausted: stuck, failed or code. With engine-unavailable: the cause, such as a rate limit or a credential the provider refused. With run-stopped: stopped-by-person, label-removed, closed or trigger-stopped. With run-refused: a load error code or rubric-not-approved, image-unresolved, secret-unavailable or missing-requirement. With merge-blocked: head, checks, protection or scan. With start-skipped: previous-run-open or max-prs. With start-refused: the load error code, such as unresolved-reference."
+      "description": "Why it happened. With attempts-exhausted: stuck, failed or code. With engine-unavailable: the cause, such as a rate limit or a credential the provider refused. With run-stopped: stopped-by-person, label-removed, closed or trigger-stopped. With run-refused: a load error code or rubric-not-approved, image-unresolved, secret-unavailable or missing-requirement. With merge-blocked: checks, protection or scan. With start-skipped: previous-run-open or max-prs. With start-refused: the load error code, such as unresolved-reference."
     },
     "path": {
       "type": "string",
@@ -81,7 +81,7 @@
       "type": "string",
       "minLength": 1,
       "x-fact-class": "derived",
-      "description": "With effect-delivered: what names the delivered result, such as the URL of a pull request. With head-diverged, head-adopted and head-set-aside: the id of the commit that is not Daggry's."
+      "description": "With effect-delivered: what names the delivered result, such as the URL of a pull request. With head-changed: the id of the commit that is not Daggry's. With reverted-by: the id of the run that reverts this one."
     },
     "engine": {
       "$ref": "#/$defs/name_text",
@@ -129,7 +129,7 @@
       "type": "string",
       "pattern": "^[0-9]+$",
       "x-fact-class": "derived",
-      "description": "With asked: the id of the post in the thread that holds the question, as decimal digits. An answer names this post."
+      "description": "With asked: the id of the post in the thread that holds the question, as decimal digits. An answer names this post. Absent when the run has no thread post, such as a run on the channel cli only."
     },
     "revision": {
       "type": "string",
@@ -171,13 +171,13 @@
       "type": "integer",
       "minimum": 0,
       "x-fact-class": "derived",
-      "description": "With asked: the time GitHub gives the request post, in Unix milliseconds."
+      "description": "With asked: the time GitHub gives the request post, in Unix milliseconds. Absent with request."
     },
     "detail": {
       "type": "string",
       "minLength": 1,
       "x-fact-class": "derived",
-      "description": "With run-refused: what failed, in words, such as the name of the image, the variable or the model, never a value. With merge-blocked: what GitHub reported, when it says."
+      "description": "With run-refused: what failed, in words, such as the name of the image, the variable or the model, never a value. With merge-blocked: what GitHub reported, when it says. With head-changed: the author of the commit. With base-conflict: the conflicting paths."
     }
   },
   "allOf": [
@@ -866,9 +866,7 @@
       "then": {
         "required": [
           "step",
-          "group",
-          "request",
-          "posted_at"
+          "group"
         ],
         "properties": {
           "attempt": false,
@@ -901,16 +899,17 @@
         ],
         "properties": {
           "event": {
-            "const": "head-diverged"
+            "const": "head-changed"
           }
         }
       },
       "then": {
         "required": [
-          "step",
-          "ref"
+          "ref",
+          "detail"
         ],
         "properties": {
+          "step": false,
           "attempt": false,
           "reason": false,
           "path": false,
@@ -931,8 +930,7 @@
           "key_id": false,
           "as": false,
           "public_key": false,
-          "posted_at": false,
-          "detail": false
+          "posted_at": false
         }
       }
     },
@@ -943,22 +941,20 @@
         ],
         "properties": {
           "event": {
-            "const": "head-adopted"
+            "const": "base-conflict"
           }
         }
       },
       "then": {
-        "required": [
-          "step",
-          "ref"
-        ],
         "properties": {
+          "step": false,
           "attempt": false,
           "reason": false,
           "path": false,
           "effect": false,
           "kind": false,
           "version": false,
+          "ref": false,
           "engine": false,
           "amount": false,
           "config_digest": false,
@@ -973,8 +969,7 @@
           "key_id": false,
           "as": false,
           "public_key": false,
-          "posted_at": false,
-          "detail": false
+          "posted_at": false
         }
       }
     },
@@ -985,16 +980,16 @@
         ],
         "properties": {
           "event": {
-            "const": "head-set-aside"
+            "const": "reverted-by"
           }
         }
       },
       "then": {
         "required": [
-          "step",
           "ref"
         ],
         "properties": {
+          "step": false,
           "attempt": false,
           "reason": false,
           "path": false,
@@ -1039,7 +1034,6 @@
         "properties": {
           "reason": {
             "enum": [
-              "head",
               "checks",
               "protection",
               "scan"

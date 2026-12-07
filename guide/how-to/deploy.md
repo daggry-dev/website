@@ -131,7 +131,7 @@ Nine steps take you from an empty namespace to a working CLI.
    For every command, see the [CLI reference](/reference/cli).
 
 ::: details What gets installed?
-The chart creates one control-plane Deployment with a single replica, a Service, a data volume and three token Secrets. Four parts run on your cluster, and a coding-agent engine runs beside them.
+The chart creates one control-plane Deployment with a single replica, a Service, a data volume, three token Secrets and a Secret for your `secrets`, the runner namespace, the RBAC of the control plane and a NetworkPolicy for runner pods. See [What the chart creates](/reference/helm-chart#what-the-chart-creates). Four parts run on your cluster, and a coding-agent engine runs beside them.
 
 - **Control plane.** Takes in work, seals results and serves the API. It holds the signing key, the forge key and the evidence trail. It runs the calls of model validators and the reader. It also turns each job into a pod, watches it and deletes it when it ends. That part can run in a pod of its own: see [Helm chart values](/reference/helm-chart).
 - **Conductor.** Decides which step runs next. It holds no key and seals nothing. By default it runs inside the control plane process.

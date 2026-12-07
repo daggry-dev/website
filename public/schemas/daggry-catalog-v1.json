@@ -126,7 +126,7 @@
         },
         {
           "not": {
-            "pattern": "^daggry/(agent|command|open_pull_request|merge_pull_request|rubric|limit)$"
+            "pattern": "^daggry/(agent|command|open_pull_request|merge_pull_request|revert|rubric|limit)$"
           }
         }
       ],
@@ -222,21 +222,6 @@
           },
           "uniqueItems": true,
           "description": "The names of variables of the control plane's environment that Daggry passes to the command, with their values. The file holds names, never values. A name that starts with DAGGRY_, or that an engine or a registry uses for its credential, is refused."
-        },
-        "needs": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "services": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/name"
-              },
-              "uniqueItems": true,
-              "description": "The services the command needs, by the names in the services of the project that uses the entry. Daggry starts each one before the command and stops it after."
-            }
-          },
-          "description": "What the command needs from its runner."
         }
       },
       "description": "One command."

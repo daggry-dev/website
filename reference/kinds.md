@@ -383,7 +383,7 @@ A measurement has one of three labels.
 |---|---|
 | `base` | The baseline. `daggry/no_regression` makes Daggry take it, once in a run. |
 | `head` | The version the step produced, by a command validator in its `approvals`. |
-| `red` | The baseline with the newly frozen paths of a change overlaid, by the canonical validator. It carries the criterion id it proves. Daggry takes it for a step with `freeze`. See [Baseline proof](/reference/validators#baseline-proof). |
+| `red` | The change of a step with `freeze`, by the canonical validator: the baseline plus everything the step wrote. It carries the criterion id it proves. Daggry takes it for a step with `freeze`. See [Baseline proof](/reference/validators#baseline-proof). |
 
 `revision` is `claimed`, so no pass rests on it. The control plane separately checks that a `head` measurement's `revision` equals the last sealed version.
 
@@ -395,7 +395,7 @@ A measurement has one of three labels.
 |---|---|
 | `pass` | The exit code is 0, the result is readable in its report format and a result document, if there is one, says `pass`. |
 | `fail` | The exit code is not 0, a result document says `fail`, or the validator's command ran past its `timeout`. |
-| `error` | Daggry can read no result: its result document is missing or invalid, or the document says `error`. An `error` counts as a failed validator. |
+| `error` | Daggry could not get a result: a required report is missing or invalid after exit 0, the command could not run, or the document says `error`. A command that ran and exited non-zero is `fail`. An `error` retries the job and costs no attempt: see [Tries of a job](/reference/workflow-rules#bounds). |
 
 ### Examples
 
@@ -1340,10 +1340,10 @@ Something that happened in a run or in the tenant, kept in the trail for the rec
 | `event` | string | yes | derived | One of the twenty-three events in the table below. |
 | `reason` | string | by event | derived | Non-empty. Why it happened. The closed lists are in the table below. |
 | `path` | string | by event | derived | Non-empty. The path that was put back. |
-| `step` | string | by event | derived | Non-empty. The name of the step. Refused for `protected-restored`, `run-stopped`, `run-refused`, `run-parked`, `parking-expired`, `run-timeout`, `tenant-applied`, `key-rotated`, `start-skipped` and `start-refused`. |
+| `step` | string | by event | derived | Non-empty. The name of the step. Refused for `protected-restored`, `run-stopped`, `run-refused`, `run-parked`, `parking-expired`, `run-timeout`, `head-changed`, `base-conflict`, `reverted-by`, `tenant-applied`, `key-rotated`, `start-skipped` and `start-refused`. |
 | `attempt` | integer | by event | derived | 1 or more. Which try of the job failed, counted from 1 for the first start. |
 | `effect` | string | by event | derived | The effect, as a reference, such as `daggry/open_pull_request`. |
-| `ref` | string | by event | derived | Non-empty. For `effect-delivered`: what names the delivered result, such as the URL of a pull request. For the three `head-` events: the id of the commit that is not Daggry's. |
+| `ref` | string | by event | derived | Non-empty. For `effect-delivered`: what names the delivered result, such as the URL of a pull request. For `head-changed`: the id of the commit that is not Daggry's. For `reverted-by`: the id of the run that reverts this one. |
 | `kind` | string | by event | derived | The fact kind the effect delivered, as a reference, such as `daggry/pull_request`. |
 | `version` | integer | by event | derived | 1 or more. The version of the fact kind. |
 | `revision` | string | by kind | derived | Non-empty. For a delivery of `daggry/merge_commit`: the commit of the merge. |
@@ -1361,7 +1361,7 @@ Something that happened in a run or in the tenant, kept in the trail for the rec
 | `key_id` | string | by event | derived | Non-empty. For `key-rotated`: the `key_id` of the new signing key. |
 | `public_key` | string | by event | derived | 64 lowercase hex digits. For `key-rotated`: the new Ed25519 public key. |
 | `as` | string | by event | derived | Non-empty. The GitHub login of the caller, as the caller named it. For a `run-stopped` by a person. |
-| `detail` | string | by event | derived | Non-empty. For `run-refused`: what failed, such as the name of the image, the variable or the model, never a value. For `merge-blocked`: what GitHub reported, when it says. |
+| `detail` | string | by event | derived | Non-empty. For `run-refused`: what failed, such as the name of the image, the variable or the model, never a value. For `merge-blocked`: what GitHub reported, when it says. For `head-changed`: the author of the commit. For `base-conflict`: the conflicting paths. |
 
 Each record holds the fields in its row and no other.
 
@@ -1381,11 +1381,11 @@ Each record holds the fields in its row and no other.
 | `run-refused` | `event`, `reason`, `detail` | A check at the start of the first job fails, and the run ends `failed`. `reason` is a load error code or one of `rubric-not-approved`, `image-unresolved`, `secret-unavailable` and `missing-requirement`. No attempt is spent. See [Start checks](/reference/workflow-rules#start-checks). |
 | `spend-exceeded` | `event`, optional `step`, `reason` | A call makes the run reach `run_max_spend`, and the run ends `failed`. The try that was working seals no half result. Its `usage` is sealed. See [Cost](/reference/workflow-rules#cost). |
 | `usage` | `event`, optional `step`, `amount` | A try of a step, a call of a model validator or a call of the reader ends. The record is stamped with the engine and the model. The `usage` of the reader has no step. |
-| `asked` | `event`, `step`, `group`, `request`, `posted_at` | Daggry asks a group in the thread, or an agent asks a question. `request` is the id of the post, so that an answer has something to refer to, and `posted_at` is the time GitHub gives it. |
-| `head-diverged` | `event`, `step`, `ref` | The head of the run's branch is not the sealed change: a person pushed, or the branch fell behind. The question is asked at the next wait or at the merge. See [A head that Daggry did not make](/reference/conversation#a-head-that-daggry-did-not-make). |
-| `head-adopted` | `event`, `step`, `ref` | The group chose "adopt it". The commit becomes the next change. |
-| `head-set-aside` | `event`, `step`, `ref` | The group chose "keep Daggry's version". The commit is pushed to `daggry/<run-id>/set-aside-<n>`, and the thread names it. |
-| `merge-blocked` | `event`, `step`, `reason`, optional `detail` | The merge cannot go on. `reason` is one of `head` (a head that is not Daggry's, or one that fails a check), `checks` (a required status check failed), `protection` (a branch rule that Daggry cannot satisfy, or no merge method) and `scan` (the head touches a protected or frozen path). The run waits, with `waiting_for` `head` for `head` and `merge` for the others. |
+| `asked` | `event`, `step`, `group`, optional `request`, optional `posted_at` | Daggry asks a group in the thread, or an agent asks a question. `request` is the id of the post, so that an answer has something to refer to, and `posted_at` is the time GitHub gives it. A run whose channels are `cli` only has no post, so Daggry records that it asked and seals neither field. |
+| `head-changed` | `event`, `ref`, `detail` | Anyone but Daggry pushed a commit to the run's branch. The run ends `failed`. `ref` is the commit and `detail` its author. See [A commit that Daggry did not make](/reference/conversation#a-commit-that-daggry-did-not-make). |
+| `base-conflict` | `event`, optional `detail` | Daggry's update of the branch from the base does not merge cleanly. The run ends `failed`. `detail` names the conflicting paths. See [Effects](/reference/platform#effects). |
+| `reverted-by` | `event`, `ref` | A revert run merged. The record is sealed in the trail of the run that was reverted, and `ref` is the id of the revert run. See [Undo a merged change](/guide/how-to/undo-a-merged-change). |
+| `merge-blocked` | `event`, `step`, `reason`, optional `detail` | The merge cannot go on. `reason` is one of `checks` (a required status check failed), `protection` (a branch rule that Daggry cannot satisfy, or no merge method) and `scan` (the head touches a protected or frozen path). The run waits, with `waiting_for` `merge`. |
 | `tenant-applied` | `event`, `config_digest`, `changes` | `daggry tenant apply` accepts a config. The tenant credential is the actor. It belongs to the tenant, not to a run. The resolved view is stored as a blob, and `config_digest` is its digest. See [Apply the config](/reference/tenant-config#apply-the-config). |
 | `key-rotated` | `event`, `key_id`, `public_key` | `daggry key rotate` makes a new signing key. The old key signs this record. `key_id` and `public_key` name the new key, and every later record is signed with it. A later record that the old key signs fails `daggry verify`. The tenant credential is the actor. It belongs to the tenant. See [`daggry key rotate`](/reference/cli#daggry-key-rotate). |
 | `start-skipped` | `event`, `trigger`, `workspace`, `reason` | A trigger did not start a run. `reason` is `previous-run-open` or `max-prs`. It belongs to the tenant. |
@@ -1466,15 +1466,15 @@ Examples, one for each event:
 ```
 
 ```json
-{"event": "head-diverged", "step": "merge", "ref": "9f2c0d1e7a3b4c5d6e7f8091a2b3c4d5e6f70812"}
+{"event": "head-changed", "ref": "9f2c0d1e7a3b4c5d6e7f8091a2b3c4d5e6f70812", "detail": "marcus"}
 ```
 
 ```json
-{"event": "head-adopted", "step": "merge", "ref": "9f2c0d1e7a3b4c5d6e7f8091a2b3c4d5e6f70812"}
+{"event": "base-conflict", "detail": "src/export.rs"}
 ```
 
 ```json
-{"event": "head-set-aside", "step": "merge", "ref": "9f2c0d1e7a3b4c5d6e7f8091a2b3c4d5e6f70812"}
+{"event": "reverted-by", "ref": "run-4f2a9c0e7b1d3a58"}
 ```
 
 ```json
@@ -1503,7 +1503,7 @@ A run that ends seals exactly one run-ending observation, so one record answers 
 
 | The run ends | The observation |
 |---|---|
-| `failed` | One of `attempts-exhausted` (`reason` `failed` or `code`), `spend-exceeded`, `parking-expired`, `run-timeout` or `run-refused`. |
+| `failed` | One of `attempts-exhausted` (`reason` `failed` or `code`), `spend-exceeded`, `parking-expired`, `run-timeout`, `run-refused`, `head-changed` or `base-conflict`. |
 | `stopped` | `run-stopped`, or `wait-expired` when a wait ran out. |
 | `succeeded` | None. The last step of the workflow seals its own records. |
 
@@ -1515,7 +1515,7 @@ A run that ends seals exactly one run-ending observation, so one record answers 
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "daggry/observation@1",
   "title": "daggry/observation@1: something that happened in a run or in the tenant, selected by event",
-  "description": "The body of an observation. Daggry seals one for each thing that happens in a run, and a few for the tenant: a config applied, a signing key rotated and a start that was skipped or refused. The event selects the other fields. A run ends with exactly one of attempts-exhausted, spend-exceeded, parking-expired, run-timeout and run-refused for failed, and run-stopped and wait-expired for stopped.",
+  "description": "The body of an observation. Daggry seals one for each thing that happens in a run, and a few for the tenant: a config applied, a signing key rotated and a start that was skipped or refused. The event selects the other fields. A run ends with exactly one of attempts-exhausted, spend-exceeded, parking-expired, run-timeout, run-refused, head-changed and base-conflict for failed, and run-stopped and wait-expired for stopped.",
   "type": "object",
   "required": [
     "event"
@@ -1539,9 +1539,9 @@ A run that ends seals exactly one run-ending observation, so one record answers 
         "spend-exceeded",
         "usage",
         "asked",
-        "head-diverged",
-        "head-adopted",
-        "head-set-aside",
+        "head-changed",
+        "base-conflict",
+        "reverted-by",
         "merge-blocked",
         "tenant-applied",
         "start-skipped",
@@ -1566,7 +1566,7 @@ A run that ends seals exactly one run-ending observation, so one record answers 
       "type": "string",
       "minLength": 1,
       "x-fact-class": "derived",
-      "description": "Why it happened. With attempts-exhausted: stuck, failed or code. With engine-unavailable: the cause, such as a rate limit or a credential the provider refused. With run-stopped: stopped-by-person, label-removed, closed or trigger-stopped. With run-refused: a load error code or rubric-not-approved, image-unresolved, secret-unavailable or missing-requirement. With merge-blocked: head, checks, protection or scan. With start-skipped: previous-run-open or max-prs. With start-refused: the load error code, such as unresolved-reference."
+      "description": "Why it happened. With attempts-exhausted: stuck, failed or code. With engine-unavailable: the cause, such as a rate limit or a credential the provider refused. With run-stopped: stopped-by-person, label-removed, closed or trigger-stopped. With run-refused: a load error code or rubric-not-approved, image-unresolved, secret-unavailable or missing-requirement. With merge-blocked: checks, protection or scan. With start-skipped: previous-run-open or max-prs. With start-refused: the load error code, such as unresolved-reference."
     },
     "path": {
       "type": "string",
@@ -1594,7 +1594,7 @@ A run that ends seals exactly one run-ending observation, so one record answers 
       "type": "string",
       "minLength": 1,
       "x-fact-class": "derived",
-      "description": "With effect-delivered: what names the delivered result, such as the URL of a pull request. With head-diverged, head-adopted and head-set-aside: the id of the commit that is not Daggry's."
+      "description": "With effect-delivered: what names the delivered result, such as the URL of a pull request. With head-changed: the id of the commit that is not Daggry's. With reverted-by: the id of the run that reverts this one."
     },
     "engine": {
       "$ref": "#/$defs/name_text",
@@ -1642,7 +1642,7 @@ A run that ends seals exactly one run-ending observation, so one record answers 
       "type": "string",
       "pattern": "^[0-9]+$",
       "x-fact-class": "derived",
-      "description": "With asked: the id of the post in the thread that holds the question, as decimal digits. An answer names this post."
+      "description": "With asked: the id of the post in the thread that holds the question, as decimal digits. An answer names this post. Absent when the run has no thread post, such as a run on the channel cli only."
     },
     "revision": {
       "type": "string",
@@ -1684,13 +1684,13 @@ A run that ends seals exactly one run-ending observation, so one record answers 
       "type": "integer",
       "minimum": 0,
       "x-fact-class": "derived",
-      "description": "With asked: the time GitHub gives the request post, in Unix milliseconds."
+      "description": "With asked: the time GitHub gives the request post, in Unix milliseconds. Absent with request."
     },
     "detail": {
       "type": "string",
       "minLength": 1,
       "x-fact-class": "derived",
-      "description": "With run-refused: what failed, in words, such as the name of the image, the variable or the model, never a value. With merge-blocked: what GitHub reported, when it says."
+      "description": "With run-refused: what failed, in words, such as the name of the image, the variable or the model, never a value. With merge-blocked: what GitHub reported, when it says. With head-changed: the author of the commit. With base-conflict: the conflicting paths."
     }
   },
   "allOf": [
@@ -2379,9 +2379,7 @@ A run that ends seals exactly one run-ending observation, so one record answers 
       "then": {
         "required": [
           "step",
-          "group",
-          "request",
-          "posted_at"
+          "group"
         ],
         "properties": {
           "attempt": false,
@@ -2414,16 +2412,17 @@ A run that ends seals exactly one run-ending observation, so one record answers 
         ],
         "properties": {
           "event": {
-            "const": "head-diverged"
+            "const": "head-changed"
           }
         }
       },
       "then": {
         "required": [
-          "step",
-          "ref"
+          "ref",
+          "detail"
         ],
         "properties": {
+          "step": false,
           "attempt": false,
           "reason": false,
           "path": false,
@@ -2444,8 +2443,7 @@ A run that ends seals exactly one run-ending observation, so one record answers 
           "key_id": false,
           "as": false,
           "public_key": false,
-          "posted_at": false,
-          "detail": false
+          "posted_at": false
         }
       }
     },
@@ -2456,22 +2454,20 @@ A run that ends seals exactly one run-ending observation, so one record answers 
         ],
         "properties": {
           "event": {
-            "const": "head-adopted"
+            "const": "base-conflict"
           }
         }
       },
       "then": {
-        "required": [
-          "step",
-          "ref"
-        ],
         "properties": {
+          "step": false,
           "attempt": false,
           "reason": false,
           "path": false,
           "effect": false,
           "kind": false,
           "version": false,
+          "ref": false,
           "engine": false,
           "amount": false,
           "config_digest": false,
@@ -2486,8 +2482,7 @@ A run that ends seals exactly one run-ending observation, so one record answers 
           "key_id": false,
           "as": false,
           "public_key": false,
-          "posted_at": false,
-          "detail": false
+          "posted_at": false
         }
       }
     },
@@ -2498,16 +2493,16 @@ A run that ends seals exactly one run-ending observation, so one record answers 
         ],
         "properties": {
           "event": {
-            "const": "head-set-aside"
+            "const": "reverted-by"
           }
         }
       },
       "then": {
         "required": [
-          "step",
           "ref"
         ],
         "properties": {
+          "step": false,
           "attempt": false,
           "reason": false,
           "path": false,
@@ -2552,7 +2547,6 @@ A run that ends seals exactly one run-ending observation, so one record answers 
         "properties": {
           "reason": {
             "enum": [
-              "head",
               "checks",
               "protection",
               "scan"
@@ -3310,6 +3304,7 @@ Every work item has these fields.
 | `tier` | string | with `author` | derived | The tier of the author when the run started: `member`, `writer` or `outsider`. |
 | `related` | string | no | derived | The run that this run follows, from `daggry run --after <run-id>`. |
 | `related_revision` | string | no | derived | The revision of the `merge_commit` of the related run, when that run merged. A deploy step reads it from `$DAGGRY_WORK_ITEM`. |
+| `reverts` | string | no | derived | The run that this run reverts, from `daggry run --revert <run-id>`. The step `daggry/revert` reverts the merged commits of that run. |
 | `event` | object | no | derived | Fields of the event that started the run, such as the label or the time of a schedule. Each value is a string, an integer or a boolean. |
 
 The record also names what the run works on, in one of two forms. A body holds exactly one of them.
@@ -3423,6 +3418,12 @@ Examples: an objective from an issue, and a standing objective from a schedule.
       "minLength": 1,
       "x-fact-class": "derived",
       "description": "The revision of the merge_commit of the related run, when that run merged. A deploy step reads it from $DAGGRY_WORK_ITEM."
+    },
+    "reverts": {
+      "type": "string",
+      "minLength": 1,
+      "x-fact-class": "derived",
+      "description": "The run this run reverts, from daggry run --revert: its run id. The step daggry/revert reverts the merged commits of that run."
     },
     "workspace": {
       "type": "string",
@@ -3561,7 +3562,7 @@ Every field has one class or none, and a pass rests on `derived` fields and on a
 | | `amount`: claimed by the engine module, summed by code | claimed |
 | `daggry/run_lock` | `workflow_digest`, `workflow_author`, `image_digest`, `services`, `order`, `references`, `validators`, `lists`, `specialists`, `groups`, `start`, `boundary_rules`, `baseline`, `limits`, `view_digest`, `urgent` | derived |
 | `daggry/work_item` | `objective`, `workspace`, `request`, `repository`, `issue` | claimed |
-| | `origin`, `trigger`, `event`, `author`, `tier`, `related`, `related_revision` | derived |
+| | `origin`, `trigger`, `event`, `author`, `tier`, `related`, `related_revision`, `reverts` | derived |
 | A body of a kind of your own | Every field | claimed |
 
 No body holds whether a version is approved or has passed. Code computes that from the records, for one digest at a time. See [What passed means](/reference/evidence-trail#what-passed-means). The facts of a change that a limit reads are computed the same way. See [The facts of a change](/reference/evidence-trail#the-facts-of-a-change).

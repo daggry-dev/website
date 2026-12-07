@@ -8,13 +8,39 @@ A wave is a milestone, accepted when its exit test passes. The exit test is writ
 
 | Wave | What you can do |
 |---|---|
-| 1. Spine | Install Daggry on Kubernetes with Helm charts. Describe work as a YAML workflow and run it with `run`, `status`, `logs`, `verify` and `approve`. Turn a work item into a delivered change, red then green: an agent step writes the plan and its criteria, you approve the plan, a test for each criterion is shown to fail first, and code decides on the result. The agent runs through the live agent adapter or the replay engine. Wave 1 builds software work only: an issue becomes a pull request, and facts are measured against the base commit for Rust projects. |
+| 1. Spine | Install Daggry on Kubernetes with Helm charts. Describe work as a YAML workflow and run it with `run`, `status`, `logs`, `verify` and `approve`. Turn a work item into a delivered change, red then green: an agent step writes the plan and its criteria, you approve the plan, a test for each criterion is shown to fail first, and code decides on the result. The agent runs through the live agent adapter. Wave 1 builds software work only: an issue becomes a pull request, and facts are measured against the base commit for Rust projects. |
 | 2. Team and conversation | Define specialists for your team and let a lead hand parts of the work to a delegate. Apply a project's own agent instructions on top of a run. Approve a plan or answer a question by a verified comment on the work item. Hold a dialogue with the agent on a work item, and let an agent ask a person a question with `ask_human`. Settle a disagreement about a frozen path. |
 | 3. Model validator and review | Let a model decide one criterion you name, under a rubric you approve, labelled `assessed`. Set, for each criterion of a plan, how it is decided. Keep transcripts with secrets scrubbed. Run a review of a finished run that opens a work item whose citations code confirms. |
 
+### What wave 1 builds
+
+Wave 1 is the first working path from an issue to a pull request. Build these parts, at the depth the exit test needs.
+
+- One tenant, installed on Kubernetes with the Helm chart, and the runner that Daggry installs into the project's image at the start of a job.
+- One forge: GitHub. A labelled issue starts a run, and the run ends in a pull request. One project language: Rust.
+- The three config files, as in [A first set for a Rust crate](/guide/how-to/write-a-workflow#a-first-set-for-a-rust-crate): a workflow, a project config with command validators, and a tenant config with `groups`, `default_group`, `engines` and one trigger.
+- The shipped rules that the exit test needs: `daggry/fails_on_baseline` (red first), `daggry/coverage` and `daggry/no_regression`. Code decides. Protected paths and `freeze` keep a step from changing what decides.
+- Plan approval by a person, with `daggry approve` only. Plain comments on the issue move nothing, because replies in words need a `reader`, which comes in wave 2: see [Without a `reader`](/reference/conversation#how-daggry-reads-a-reply). Everyone who runs `approve` shares the tenant token, and the approval names the login that the caller types. The hardening list below holds the follow-up.
+- The evidence trail, the signed log and `daggry verify`.
+- The commands `run`, `status`, `logs`, `verify`, `approve`, `stop` and `tenant apply`, and the read-only `export`, `inspect`, `runs` and `show`.
+- The agent through the live agent adapter.
+- A killed runner is replaced by a new try of the job.
+
+### What wave 1 leaves out
+
+These parts stay in the design and come later. The reference pages still describe them.
+
+- Services, and the catalogs and registries of a project or a tenant.
+- Specialists that hand parts of the work to a delegate.
+- Conversation beyond approving the plan: replies in words, reviews as approvals, questions from an agent and a `reader`.
+- The replay engine. Wave 1 uses the live adapter only.
+- Model validators and rubrics.
+- Delivery to production, revert and undo.
+- The autonomy ramp beyond what `approve` needs: schedules, limits with `else` and runs without a person.
+
 ### Exit tests
 
-- **Wave 1.** For a software project, a real issue becomes a pull request with no human input beyond approving the plan, a step cannot tamper with the log, the stored files or a protected path, the validator measures exactly the version that is delivered, and a runner that is killed mid-run is replaced by a new try of the job.
+- **Wave 1.** For a software project, a real issue becomes a pull request with no human input beyond approving the plan, a step cannot tamper with the log, the stored files or a protected path, the validators measure exactly the commit that the pull request has when Daggry opens it, and a runner that is killed mid-run is replaced by a new try of the job.
 - **Wave 2.** A real work item runs with a lead and one delegate, and a plan dialogue of several rounds ends in an approval bound to the plan's digest.
 - **Wave 3.** A model validator decides one criterion of an approved plan on a delivered change, and a review of a finished run opens a work item whose citations code confirms.
 
@@ -71,7 +97,8 @@ Read the group that concerns what you build on. The design leaves these points u
 - **A run that starts again.** A new run for the same issue works from the last sealed change of the earlier run, and its baseline is the head of the default branch. Whether a step that writes the tests first still passes when the earlier work is in it is not defined.
 - **An absent `writes`.** Whether a specialist or a command with no `writes` can write nothing, or anything the other limits allow, is not defined.
 - **A write outside `writes`.** It is put back and sealed with the event `protected-restored`. The `reason` the observation carries is not defined.
-- **When an `else` person is asked.** A limit with `else` that does not hold is answered by a person. Whether that person is also asked when another entry of the same pass failed is not defined.
+- **Adopting a pushed commit.** A commit that anyone but Daggry pushes to a run's branch ends the run `failed` with the reason `head-changed`. Whether a run can adopt such a commit, and how a person decides, is not designed.
+- **Work across repositories.** One feature that changes several repositories is not designed. A run works on one repository.
 
 **People and the thread**
 
@@ -83,7 +110,6 @@ Read the group that concerns what you build on. The design leaves these points u
 **The tenant config and catalogs**
 
 - **The catalog file.** The name `catalog.yaml` at the root of the catalog's workspace is a choice.
-- **Secret scoping per project.** Every project of a tenant can name any variable of the control plane that is not reserved. Whether a tenant can limit a project to some variables is not designed.
 - **Egress control.** A runner can reach any host. Whether a step can limit the hosts it reaches, and who sets the limit, is not designed.
 
 **Commands and records**
@@ -120,6 +146,18 @@ Where the design gives a direction and no detail, Daggry makes a choice. Each ch
 - **How a run starts by name.** `daggry run --workflow <reference>`. See [CLI](/reference/cli).
 - **Defaults for a key a tenant config leaves out.** The defaults Daggry ships for `limits` and for each repository setting. See [Tenant config](/reference/tenant-config).
 - **How a reader shows a superseded approval.** `daggry logs` prints `superseded-by:<id>`. No field records it. See [Superseded approvals](/reference/evidence-trail#superseded-approvals).
+
+### Security hardening
+
+Daggry guards against an agent that makes mistakes. These points harden it against a hostile party, and the design leaves them open.
+
+- **Secrets.** Scoping a secret to one repository, and giving a secret to `setup` only for the baseline.
+- **Images.** Tags that move, and how a person pins an image by digest.
+- **Credentials and people.** A credential that is narrower than the tenant token, a checked identity for the person who approves, separation of duties, and runs that bots start.
+- **Workflow files.** Protection of `.github/**` and `CODEOWNERS` by default, and the App permission for workflows.
+- **Scope of rules.** Approval and concurrency for each workflow, instead of for each repository and across repositories by trigger name.
+- **Operation.** Monitoring, upgrade, restore and break-glass access, and how long data is kept.
+- **The trail.** Anchoring it outside the control of the operator, a person on `tenant-applied` records, the production approval inside the trail, and staged delivery gates.
 
 ## Next steps
 

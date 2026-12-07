@@ -16,7 +16,7 @@ approvals: [org/devgate, daggry/coverage, project/maintainer]
 |---|---|---|
 | A validator of the project | `project/maintainer`, `project/test` | An entry of `validators` in the project config. |
 | A named list | `project/docs_ok`, `project/core` | A list of validators. The loader replaces it with its members. |
-| A catalog validator or list | `org/house_style`, `org/devgate` | An entry of an allowed catalog, under its alias. |
+| A catalog validator or list | `org/house_style`, `org/devgate` | An entry of a pinned catalog, under its alias. |
 | A shipped validator | `daggry/coverage` | A module that Daggry ships, with no keys. |
 | The person validator of the default group | `daggry/human` | A person of the tenant's default group. |
 
@@ -30,7 +30,7 @@ The entries run in the listed order, after named lists are expanded in place. An
 2. If any of them did not pass, other than a limit with `else` whose verdict is `fail`, the work goes back with every failing finding, and no person is asked. See [Rework](/reference/workflow-rules#rework).
 3. Otherwise Daggry asks the next person validator, and the first person who does not say yes decides.
 
-A limit with `else` that does not hold seals a `fail` verdict, and the person that `else` names answers it in place of the work going back. That person is asked after every other entry of that pass has run and passed. See [A limit](/reference/validators#a-limit).
+A limit with `else` that does not hold seals a `fail` verdict, and the person that `else` names answers it in place of the work going back. That person is asked only when every other entry of that pass has passed, and never when another entry failed. See [A limit](/reference/validators#a-limit).
 
 - **The group is the allow-list.** A member of the asked group can say yes by review, reply or command, with no write access. See [Who Daggry listens to](/reference/conversation#who-daggry-listens-to).
 - **Each listing asks.** A person validator that is listed on two steps is asked on both. An approval is never reused for another step.

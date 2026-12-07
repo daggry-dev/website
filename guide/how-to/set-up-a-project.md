@@ -29,11 +29,11 @@ From the next run, a step that lists `project/tests_pass` in its `approvals` run
 
 If your commands need tools, name an image that holds them: `image: docker.io/library/node:22`. If a fresh copy needs an install step, add `setup: [project/install]`, where `install` is a command in `commands`. Validators run later on the copy that `setup` left, so `setup` installs what a test needs. See [Build an image for your stack](/guide/how-to/prepare-images).
 
-If the install needs a private package token, name the variable in `env`: `install: { run: [npm, ci], env: [NPM_TOKEN] }`. Name a secret on `setup` and on validator commands, not on a command that an agent can run. See [Secrets](/reference/project-config#secrets).
+If the install needs a private package token, name the variable in `env`: `install: { run: [npm, ci], env: [NPM_TOKEN] }`. Name a secret on a `setup` command only: it runs on the baseline, before the agent step. Validator commands run code that the agent wrote, so name no secret on them. See [Secrets](/reference/project-config#secrets).
 
 ### Add a service
 
-If a command needs a database, a cache or a queue, declare it under `services`, and name it in the command's `needs.services`. A workflow says nothing about services.
+If a command needs a database, a cache or a queue, declare it under `services`. A workflow says nothing about services.
 
 ```yaml
 # .daggry/project.yaml (excerpt)
@@ -43,10 +43,10 @@ services:
     ready: [pg_isready, -U, test]
     env: { POSTGRES_USER: test, POSTGRES_PASSWORD: test, POSTGRES_DB: app }
 commands:
-  test: { run: [sh, scripts/test.sh], needs: { services: [db] } }
+  test: { run: [sh, scripts/test.sh] }
 ```
 
-`image` names the image of the service, in the same form as the project's own image. You need no approval from the tenant admin. Daggry starts the service beside the command, waits until `ready` exits with 0, and stops it after the command. The service is empty for every run, so the script of the command creates the schema it needs. The script reaches the service on `localhost` and the port of the image, here `postgresql://test:test@localhost:5432/app`. The `env` values are plain text in the repository: use a throwaway password, never a secret. For every key, see [`services`](/reference/project-config#services).
+`image` names the image of the service, in the same form as the project's own image. You need no approval from the tenant admin. Daggry starts the service with the pod of each job, as a sidecar with its own entrypoint, and starts a command only when `ready` exits with 0. The service is empty for every try of a job and is shared by the commands of that try, so reset its state yourself: run the migrations in `setup`. The script reaches the service on `localhost` and the port of the image, here `postgresql://test:test@localhost:5432/app`. The `env` values are plain text in the repository: use a throwaway password, never a secret. For every key, see [`services`](/reference/project-config#services).
 
 <FileTree kind="project" />
 

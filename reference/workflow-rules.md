@@ -15,11 +15,10 @@ A workflow lives in one of two places.
 | The project | `project/issue_to_pr` | The file `.daggry/workflows/issue_to_pr.yaml` in the repository. |
 | A catalog | `org/issue_to_pr` | An entry of the `workflows` of the catalog `org`. See [Catalog](/reference/catalog). |
 
-Four rules hold in both cases.
+Three rules hold in both cases.
 
 - **The file is read from the baseline.** The baseline is the head of the default branch when the first job starts, for every trigger, and the run lock seals its commit id as `baseline`. A run that a pull request starts reads `.daggry/` from the base branch, never from the head of the pull request, so a pull request cannot change the rules that decide on it. Nothing a step writes during the run changes the workflow, and `.daggry/**` is protected.
 - **The digest is pinned.** The run lock holds the digest of the text. A workflow never changes during a run.
-- **The tenant allows it.** A repository can run a workflow that one of its triggers names, and the others that its `workflows` setting lists, such as one that a person starts with `daggry run`. See [`defaults`](/reference/tenant-config#defaults).
 - **A workspace never assigns itself a workflow.** A trigger does, or the person who starts the run with `daggry run --workflow <reference>`. That person must be able to write to the repository and, where `start` is set, be a member of one of its groups. See [CLI](/reference/cli).
 
 ## YAML subset
@@ -185,6 +184,8 @@ Everything that repeats has a number, so no run goes on without end.
 
 For the tenant's keys, see [Limits](/reference/tenant-config#limits).
 
+**Tries of a job.** A job is one per run by default, and the steps of the run share it. `jobs.maxAttempts` counts consecutive starts of the job with no sealed record in between. The count restarts at 1 whenever a record is sealed, so a kill at step 1 and another at step 4 do not exhaust a bound of 3. A new try starts only when a runner is lost, a start fails or a try ends with `error`. Engine failures and crashes share the count. Waiting for a person is not a try: the run parks the job, and the resume in a new runner is not a new try. After a kill, the new try continues at the step that was running. If the change of that step is sealed, the new try runs only the validators on that sealed change. If it is not sealed, the step runs again from its start. Daggry seals `step-failed` only when a step ends in a failure, never for a kill. A killed try gets a `usage` record only if the proxy had recorded spend before the kill, and the new try seals the spend seen so far.
+
 **When a step has used its attempts**, one of two things happens, and Daggry seals an `observation` with the event `attempts-exhausted`.
 
 | The step's `approvals` | The run |
@@ -195,7 +196,7 @@ For the tenant's keys, see [Limits](/reference/tenant-config#limits).
 
 A try that runs out of time or spend fails, and it counts as an attempt. A wait for a person that expires ends the run `stopped`, with an `observation` with the event `wait-expired`. A run that passes `limits.run_timeout` ends `failed` with `run-timeout`: the control plane checks the limit at each poll, in every state that is not final, and needs no heartbeat to do it. While a run is `parked`, the `wait` timer of a person validator pauses.
 
-A run ends `failed` with exactly one of five records: `attempts-exhausted` (reason `failed` or `code`), `spend-exceeded`, `parking-expired`, `run-timeout` or `run-refused`. The reason `code` means that a code or limit entry did not pass and no step can take the work back. `step-failed` is the failure of one try of a job. It ends a run only in the cases of the next paragraph.
+A run ends `failed` with exactly one of seven records: `attempts-exhausted` (reason `failed` or `code`), `spend-exceeded`, `parking-expired`, `run-timeout`, `run-refused`, `head-changed` or `base-conflict`. The reason `code` means that a code or limit entry did not pass and no step can take the work back. `step-failed` is the failure of one try of a job. It ends a run only in the cases of the next paragraph.
 
 Three more endings have no record of their own. They end the run `failed` with `attempts-exhausted` and the reason `failed`: a command step that exits non-zero, a job that uses up `jobs.maxAttempts` after crashes or lost leases, and an `error` that cannot be tried again. A repository that is removed from the installation ends its open runs the same way.
 
@@ -213,7 +214,7 @@ When two runs tie at one tick, the lower repository id goes first. A `queued` or
 
 An urgent run goes first among the runs that wait. It never takes the repository lock from a running run. To take over, stop the other run with `daggry stop`. A stopped run's change is not lost: a new run in the same workspace can start from it with `daggry run --after <run-id>`. Start an urgent run with the trigger key `urgent: true`, which is the admin's act, or with `daggry run --urgent`. The run lock records `urgent`.
 
-A scheduled trigger never queues behind itself. A missed cron tick is not made up, and a tick is idempotent for each pair of trigger and tick time. When the previous run of the same trigger in the repository is open, Daggry starts no second run. A trigger with `max_prs` starts no run while that many of its runs are not final or have a pull request that is still open. The run id is in the branch name `daggry/<run-id>`. Daggry counts at acceptance and at each tick. In both cases Daggry seals an `observation` with the event `start-skipped` and the reason `previous-run-open` or `max-prs`. It posts one line on the issue for a label, and on the open pull request for a schedule when there is one. Otherwise it only seals. A trigger with `enabled: false` starts nothing. See [Triggers](/reference/tenant-config#triggers).
+A scheduled trigger never queues behind itself. A missed cron tick is not made up, and a tick is idempotent for each pair of trigger and tick time. When the previous run of the same schedule in the repository is open, Daggry starts no second run and seals `start-skipped` with the reason `previous-run-open`. A second labelled issue is not skipped: its run waits as `queued` behind the first, and `concurrency` bounds the runs of the trigger. A trigger with `max_prs` starts no run while that many of its runs are not final or have a pull request that is still open. The run id is in the branch name `daggry/<run-id>`. Daggry counts at acceptance and at each tick. At the cap Daggry seals an `observation` with the event `start-skipped` and the reason `max-prs`. It posts one line on the issue for a label, and on the open pull request for a schedule when there is one. Otherwise it only seals. A trigger with `enabled: false` starts nothing. See [Triggers](/reference/tenant-config#triggers).
 
 ### Engine failure
 

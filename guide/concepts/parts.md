@@ -6,7 +6,7 @@ Know the parts before you install Daggry, review its security or replace one.
 
 <Architecture />
 
-The runner connects out to the control plane, and to nothing else. Nothing connects into the runner.
+Nothing connects into the runner. It calls the control plane, and its egress to other hosts is open.
 
 Daggry runs on your Kubernetes cluster. To install it, follow [Install Daggry](/guide/how-to/deploy).
 
@@ -31,11 +31,11 @@ The keys never enter the place where an agent works. Check what each part that t
 
 - **The control plane** holds the signing key, the forge key, the engine credentials and the credential for the calls it makes itself: a rubric and the reader. All of them stay there. It also runs the egress proxy, which is part of the control plane deployment and not a fifth part. An agent's output arrives as a claim. Only the control plane seals a record and adds it to the evidence trail. An effect, such as opening or merging a pull request, also runs in the control plane, so no agent holds the key that delivers a result.
 - **The conductor** holds no key and seals nothing. It takes the order of the steps, which follows from what each step needs and makes, and the limits from the tenant config, such as how many jobs run at one time.
-- **A runner** holds a read-only clone token for one workspace (Contents: read), the token of its one job, the address of the egress proxy and the variables that its commands name in `env`, and nothing else. A service that a command needs, such as a database, runs as a container of the same pod, from an image that the project names. It holds no key. The job token can only submit results for that job and call the engine through the proxy. The changes leave the runner as the sealed change, and the control plane pushes the branch `daggry/<run-id>`, so no runner holds a token that can write the workspace. A runner holds no model credential.
+- **A runner** holds a read-only clone token for one workspace (Contents: read), the token of its one job, the address of the egress proxy and the variables that its commands name in `env`, and nothing else. A service that a command needs, such as a database, runs as a container of the same pod, from an image that the project names. It holds no key. The job token can only submit results for that job and call the engine through the proxy. Only the runner container holds it: the agent runs in a container of its own. See [The job pod](/reference/platform#the-job-pod). The changes leave the runner as the sealed change, and the control plane pushes the branch `daggry/<run-id>`, so no runner holds a token that can write the workspace. A runner holds no model credential. The image of the pod holds no Daggry software: Daggry installs the runner into the pod when the job starts. See [What the image needs, and what Daggry adds](/guide/how-to/prepare-images#what-the-image-needs-and-what-daggry-adds).
 - **The egress proxy** is how a runner calls the engine. It checks the job token and the current step of the job. The engine credential lives in the proxy only, and the proxy rejects an engine call when the current step is not an agent step. It also measures spend where the model call passes it. It does not limit the other hosts that a runner reaches: egress is open.
 
 ::: warning Limits
-Egress from a runner is open: a command and an agent step can reach any host. An agent that follows a prompt injected into the work can send what it can read to any host, and a runner reads the workspace. A runner holds a read-only clone token and the variables that its commands name in `env`. The signing key, the forge key and the engine credential never enter a runner, and `run_max_spend` bounds what an agent can spend. Runner pods run in a namespace of their own, away from the Secrets of the release, with no service-account token. See [Why you can trust a run](/guide/concepts/trust) and [Helm chart values](/reference/helm-chart#keep-runners-apart-from-the-secrets).
+Egress from a runner is open: a command and an agent step can reach any host. An agent that follows a prompt injected into the work can send what it can read to any host, and a runner reads the workspace. A runner holds a read-only clone token and the variables that its commands name in `env`. The signing key, the forge key and the engine credential never enter a runner, and `run_max_spend` bounds what an agent can spend. Runner pods run in a namespace of their own that holds no Secret of the release, with no service-account token. See [Why you can trust a run](/guide/concepts/trust) and [Helm chart values](/reference/helm-chart#keep-runners-apart-from-the-secrets).
 :::
 
 ## What happens inside a runner
@@ -44,6 +44,6 @@ You need this to know what a script or an agent in a step can touch. Each job ge
 
 A runner runs two sorts of step: a command step runs a script, and an agent step runs an agent. A command step never starts an agent. Your validator runs on a clean copy of the workspace, after the agent process has ended. No step can write the trail or a [protected path](/guide/concepts/protection).
 
-A runner never restarts. If a runner stops responding, Daggry starts a new one from the last sealed change and repeats the step that was interrupted. That is a retry of the job, and it does not use one of the step's attempts. A step that waits for your approval gives its runner back, and the job continues in a new runner when you approve.
+A runner never restarts. If a runner stops responding, Daggry starts a new one from the last sealed change and repeats the step that was interrupted. That is a retry of the job, and it does not use one of the step's attempts. A step that waits for your approval gives its runner back, and the job continues in a new runner when you approve. That is not a new try. The count of tries restarts whenever a record is sealed. See [Tries of a job](/reference/workflow-rules#bounds).
 
 Next, look up a key, a command or a term in the [Reference](/reference/).

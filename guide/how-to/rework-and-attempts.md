@@ -45,7 +45,7 @@ Daggry derives the order of the steps of `issue_to_pr` from what each consumes a
 
 A step that runs again because it is stale does not use one of its attempts. A request for change goes to the step that produced the version, also at the same step: a product owner who replies at `pm` sends the work back to `pm`. A step that ran before `dev`, such as `architect`, is not affected: a reply at `merge` never reopens the plan. To change the plan after it is approved, start a new run.
 
-After the merge the change is closed: a reply is input, and a change of mind needs a new run.
+After the merge the change is closed: a reply is input, and a change of mind needs a new run. To take a merged change out, see [Undo a merged change](/guide/how-to/undo-a-merged-change). A commit that someone else pushes to the branch of a run ends the run `failed` with the reason `head-changed`, and so does an update from the base that does not merge cleanly (`base-conflict`). Start a new run in both cases.
 
 ## Set how many tries a step gets
 
@@ -66,7 +66,7 @@ Decide what happens at the limit before the run, because it is what stops an age
 
 `daggry status` shows a run that waits this way as `waiting_for: stuck`. Your yes is sealed like any approval.
 
-A failure that is not the work's fault costs no attempt. When the setup fails or the machine runs out of memory, the outcome is `error`, and Daggry retries the job.
+A failure that is not the work's fault costs no attempt. When the setup fails or the machine runs out of memory, the outcome is `error`, and Daggry retries the job. A command that ran and exited non-zero is a `fail`, and the work goes back: see [Reruns and flaky tests](/reference/validators#reruns-and-flaky-tests).
 
 Two more limits stop a try early: the time and the spend a specialist is allowed for one try. A try that reaches either one fails and counts as an attempt. An engine that does not answer is different: it costs no attempt, and after the retries the run is parked. See [Engine failure](/reference/workflow-rules#engine-failure). For every limit, see [Bounds](/reference/workflow-rules#bounds).
 
@@ -74,7 +74,7 @@ Two more limits stop a try early: the time and the spend a specialist is allowed
 
 A test that fails now and then sends good work back. Add `reruns` to the command validator, such as `reruns: 2`. Daggry runs the command up to two more times after a fail. A pass in any run is a pass, every run is sealed, and a finding that passed on a rerun is marked `flaky: true`. See [Reruns and flaky tests](/reference/validators#reruns-and-flaky-tests).
 
-Point `canonical` at a fast subset of your tests. Daggry runs it on every try, and once on the baseline for the red proof. To save cost, set `fail_fast: true` on the step, so the later validators do not run after the first one that fails. See [Fail fast](/reference/workflow-schema#fail-fast).
+Point `canonical` at a fast subset of your tests. Daggry runs it on every try, and once on the change of the test step for the red proof. To save cost, set `fail_fast: true` on the step, so the later validators do not run after the first one that fails. See [Fail fast](/reference/workflow-schema#fail-fast).
 
 ## Prove the work first
 
@@ -90,8 +90,8 @@ test_writer:
   freeze: [project/tests]
 ```
 
-1. `test_writer` writes one test for each criterion of the plan.
-2. `daggry/fails_on_baseline` decides on the proof. It passes when each of those tests fails on the baseline. A test that passes there proves nothing, and the step tries again. Each test imports the module under test inside the test, so a module that does not exist yet fails as a test case and not as a broken file. See [Baseline proof](/reference/validators#baseline-proof).
+1. `test_writer` writes one test for each criterion of the plan. Each criterion names behaviour that the baseline lacks, never behaviour that must not change: `daggry/no_regression` guards that.
+2. `daggry/fails_on_baseline` decides on the proof. It passes when each of those tests fails on the change of the test step. A test that passes there proves nothing, and the step tries again. Each test imports the module under test inside the test, so a module that does not exist yet fails as a test case and not as a broken file. See [Baseline proof](/reference/validators#baseline-proof).
 3. When the step passes, the whole area `tests` is frozen, including files the step did not write. No later step can change or add a file there.
 4. `dev` consumes the change with the frozen tests and amends it. Its work passes when the validators pass on a clean copy and `daggry/coverage` finds every criterion covered.
 

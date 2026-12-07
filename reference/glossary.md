@@ -22,7 +22,7 @@ Look up a term here and follow the link to the page that defines it. The first t
 | workflow | One YAML file that says how one piece of work is wired: the steps, what each step needs, what it makes and what must pass on the result. | [Workflow file](/reference/workflow-schema) |
 | project config | The file `.daggry/project.yaml`. It says what is true of one repository and what `project/` means in it: its areas, commands, validators, kinds and protected paths. The specialist folders and the workflow files are beside it. | [Project config](/reference/project-config) |
 | catalog | A workspace, pinned at a commit id, that holds what several projects share, each entry under a name. | [Catalog](/reference/catalog) |
-| tenant config | The document that holds what your organisation decides for its factory: who can approve, what starts a run, what each repository can use, where a person must always approve, and every limit. | [Tenant config](/reference/tenant-config) |
+| tenant config | The document that holds what your organisation decides for its factory: who can approve, what starts a run, where a person must always approve, and every limit. | [Tenant config](/reference/tenant-config) |
 | reference | How a file names a definition: `<origin>/<name>`, such as `daggry/plan` or `project/developer`. A `uses` key names a module and has no origin of its own: `daggry/command`. | [The origin rule](/reference/names#the-origin-rule) |
 | origin | The first word of a reference. It says where the name is defined: `daggry`, `project`, or an alias of your tenant. | [The origin rule](/reference/names#the-origin-rule) |
 | alias | A name your tenant config gives a catalog. It is the origin of the catalog's entries: `org/devgate`. | [The origin rule](/reference/names#the-origin-rule) |
@@ -108,22 +108,22 @@ Look up a term that only the reference pages use. The terms are in alphabetical 
 | `member` | The tier of an input from a person who belongs to a group the run pinned. | [Who can write an input](/reference/evidence-trail#who-can-write-an-input) |
 | meta | Values that code stamps on a record when it seals it, such as the run, the step and the specialist. | [Stamped keys](/reference/envelope#stamped-keys) |
 | metric | A named number a validator measured. | [Result document](/reference/project-config#result-document) |
-| observation | A sealed record of something that happened: an effect delivered, a path was put back, a step will run again, a step used its attempts or failed, a wait expired, an engine did not answer, a try spent something, a run was parked, stopped, timed out or refused, a merge was blocked, a tenant config was applied, a signing key was rotated, a start was skipped or a start was refused. | [daggry/observation](/reference/kinds#daggry-observation) |
+| observation | A sealed record of something that happened: an effect delivered, a path was put back, a step will run again, a step used its attempts or failed, a wait expired, an engine did not answer, a try spent something, a run was parked, stopped, timed out or refused, a merge was blocked, someone else pushed to the branch, an update from the base conflicted, a revert merged, a tenant config was applied, a signing key was rotated, a start was skipped or a start was refused. | [daggry/observation](/reference/kinds#daggry-observation) |
 | outcome | `pass`, `fail` or `error`. A finding can also be `skip`. | [Result document](/reference/project-config#result-document) |
 | report format | How Daggry reads what a command validator reported: one of `exit-code`, `document`, `junit`, `tap`, `sarif` and `cobertura`. | [Report formats](/reference/project-config#report-formats) |
 | parked | A run state: the work waits for an engine that does not answer. It is not waiting for a person. A parked run holds neither the repository nor a slot, and the `wait` timer pauses. | [Parked](/reference/api#parked) |
 | place of record | The first channel in `channels`. The other channels mirror it. | [One thread for each run](/reference/conversation#one-thread-for-each-run) |
 | preview | A validator run on the agent's working copy for fast feedback. It is never evidence. | [Who runs a validator](/reference/project-config#who-runs-a-validator) |
-| secret | An environment variable of the control plane, set when Daggry is installed. A config names it and never holds its value. A command gets the variables its `env` names. | [Secrets](/reference/project-config#secrets) |
+| secret | An environment variable of the control plane, set when Daggry is installed. A config names it and never holds its value. A command gets the variables its `env` names. Name one on `setup` only. | [Secrets](/reference/project-config#secrets) |
 | `reader` | The key of the tenant config that names the engine that reads what people write in the thread. | [`reader`](/reference/tenant-config#reader) |
 | registry | A place that images are pulled from. A private one has an alias, a host and a credential in `registries` of the tenant config. | [`registries`](/reference/tenant-config#registries) |
 | `reruns` | The key of a command validator that runs the command again after a fail, up to that many times. A pass in any run counts. | [A command validator](/reference/validators#a-command-validator) |
-| repository setting | One of seven keys that hold for every repository in `defaults` and for one repository in an entry of `projects`: `triggers`, `start`, `workflows`, `require_approval`, `channels`, `trust_project` and `model_workflows`. | [`defaults`](/reference/tenant-config#defaults) |
+| repository setting | One of six keys that hold for every repository in `defaults` and for one repository in an entry of `projects`: `triggers`, `start`, `require_approval`, `channels`, `trust_project` and `model_workflows`. | [`defaults`](/reference/tenant-config#defaults) |
 | `rubrics` | The key of the tenant config that lists the digests of the rubrics an admin approved. A run whose rubric is not listed is refused. | [`rubrics`](/reference/tenant-config#rubrics) |
 | resolved view | What `daggry inspect` prints for a workflow file: the derived order, every named list with its members and every reference with its digest. | [The resolved view](/reference/workflow-rules#the-resolved-view) |
 | result document | What a validator writes with `report: document`: an outcome, findings and metrics. | [Result document](/reference/project-config#result-document) |
 | `run-refused` | The observation that ends a run `failed` when a check at its first job fails, such as an image that cannot be resolved or a rubric that the tenant has not approved. | [Start checks](/reference/workflow-rules#start-checks) |
-| try (of a job) | A new runner taking over a job after a crash, or a new start after an engine did not answer. `jobs.maxAttempts` counts the first start too. It is never an attempt of a step. | [States and reasons](/reference/api#states-and-reasons) |
+| try (of a job) | A new runner taking over a job after a crash or a lost lease, or a new start after an engine did not answer or a service was not ready. `jobs.maxAttempts` counts the first start too, and counts consecutive starts with no sealed record in between. See [Bounds](/reference/workflow-rules#bounds). It is never an attempt of a step. | [States and reasons](/reference/api#states-and-reasons) |
 | revision | The name of one version of a workspace. For software, a commit. | [Workspaces and work items](/reference/project-config#workspaces-and-work-items) |
 | run input | A kind in a workflow's `inputs` other than `daggry/work_item`, such as a spec. A person hands it in through the thread, and the run waits for it. | [File shape](/reference/workflow-schema#file-shape) |
 | queued | A run state: no job is active, and the run waits for its repository, a trigger slot or a free job. | [States and reasons](/reference/api#states-and-reasons) |
@@ -131,8 +131,7 @@ Look up a term that only the reference pages use. The terms are in alphabetical 
 | read token | A token that can only read runs, records and usage, for people who watch. | [HTTP API](/reference/api#conventions) |
 | run lock | The record that Daggry seals when the first job of a run starts, after the work item: what the run pinned, including the workflow, the order of its steps, every reference it resolved with its digest, the groups with their members, who started the run, and the digest of the resolved tenant view (`view_digest`). | [daggry/run_lock](/reference/kinds#daggry-run-lock) |
 | shipped validator | One of the validators that ship with Daggry and that a step lists by name: `daggry/coverage`, `daggry/no_regression` and `daggry/fails_on_baseline`. | [Shipped validators](/reference/validators#shipped-validators) |
-| service | An external dependency of a command, such as a database, declared in `services` of the project config. Daggry starts it beside the command, empty for every run. | [`services`](/reference/project-config#services) |
-| set-aside ref | The branch `daggry/<run-id>/set-aside-<n>` that holds a commit that is not Daggry's, when the group keeps Daggry's version. | [A head that Daggry did not make](/reference/conversation#a-head-that-daggry-did-not-make) |
+| service | An external dependency of the commands, such as a database, declared in `services` of the project config. Daggry starts it as a sidecar of the job's pod, empty for every try of the job. | [`services`](/reference/project-config#services) |
 | `subjects` | The key of a command, model or person validator that lists the kinds it decides on. | [What a validator decides on](/reference/validators#what-a-validator-decides-on) |
 | stale step | A step that already ran on a version that rework has replaced. It runs again, and that is not one of its attempts. | [Stale steps](/reference/workflow-rules#stale-steps) |
 | store | The part that keeps the evidence trail. | [The parts and where they run](/guide/concepts/parts) |
@@ -145,6 +144,7 @@ Look up a term that only the reference pages use. The terms are in alphabetical 
 | unfreeze grant | A person's grant that opens one frozen path for the next attempt. Daggry seals it as an approval. | [Unfreeze grant](/reference/protected-paths#unfreeze-grant) |
 | `validating` | The state of a step while its validators run. | [States](/reference/platform#states) |
 | what Daggry ships | What ships with Daggry and changes only with a release. | [What Daggry ships](/reference/platform) |
+| revert run | A run that undoes a merged change. Its step `daggry/revert` makes the revert with no agent, and the work item names the reverted run in `reverts`. | [Undo a merged change](/guide/how-to/undo-a-merged-change) |
 
 ## Next steps
 

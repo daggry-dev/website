@@ -81,7 +81,7 @@ A test that fails now and then wastes attempts. Set `reruns: 2` and the command 
 
 - **A pass in any run is a pass.** Daggry seals every run.
 - **A finding that passed on a rerun is marked `flaky: true`.** The trail shows which tests needed it.
-- **A failure of the setup is not a fail.** When setup fails or the machine runs out of memory, the outcome is `error`. It costs no attempt. Daggry retries it as a job retry, up to `jobs.maxAttempts`. When the retries are used up, the run ends `failed` with `attempts-exhausted` and the reason `failed`.
+- **A command that ran is `fail` or `pass`, never `error`.** A command that ran and exited non-zero is `fail`, with or without a report. A Rust compile error is a `fail`, so the work goes back for rework. `error` means the command could not run: setup failed, a service was not ready, the runner was lost, or a report that is required is unreadable after exit 0. An `error` costs no attempt. Daggry retries it as a job retry, counted by [`jobs.maxAttempts`](/reference/workflow-rules#bounds).
 
 `reruns` lets the work pass. It does not repair the test. Read the `flaky: true` marks in the trail and fix those tests.
 
@@ -114,7 +114,7 @@ List it after the command validators. When `criterion` is set, the step must hol
 - **It runs in the control plane.** The credential of its engine stays there, and the cost is sealed as `usage`.
 - **Its answer has the class `assessed`.** The rubric file is read from the baseline. Keep it in the area `rubrics`, which is protected by default.
 - **A rubric counts when a tenant admin approved it.** The digest, the sha256 of the rubric file at the baseline, must be in the tenant's `rubrics`. Daggry checks this at the first job. A rubric that is not approved ends the run `failed` with `run-refused` and the reason `rubric-not-approved`. No attempt is spent and no engine money. `daggry inspect` prints the digest. See [`rubrics`](/reference/tenant-config#rubrics).
-- **It runs again on an adopted head or an update.** A `fail` on the result is a finding that sends the work back, like any other non-pass.
+- **It runs again on an update from the base.** A `fail` on the result is a finding that sends the work back, like any other non-pass.
 
 A rubric is advice that a person chose to count. It is never the only validator of a step.
 
@@ -190,7 +190,7 @@ validators:
 
 A limit seals one verdict. It is `pass` when the fact is within `min` and `max`, `fail` when it is not, and `error` when an input is missing or a metric is not a whole number. It has one finding, with the `fact` as id and a message such as "lines is 38, max is 200".
 
-**`else` asks a person.** A limit with `else` that does not hold still seals a `fail` verdict, so the trail shows why. Then Daggry asks the person validator that `else` names. The entry passes when its verdict passes or when that validator has an approval on the same digest. The approval has the limit's verdict among its `parents`, so the lineage shows which `fail` it answered.
+**`else` asks a person.** A limit with `else` that does not hold still seals a `fail` verdict, so the trail shows why. Then Daggry asks the person validator that `else` names, but only when every other entry of the pass has passed. If another entry fails, the work goes back and nobody is asked. The entry passes when its verdict passes or when that validator has an approval on the same digest. The approval has the limit's verdict among its `parents`, so the lineage shows which `fail` it answered.
 
 - A `fail` that `else` answers does not send the work back. A reply that is not a yes does, as for any person validator.
 - An `error` never asks the `else` person. The work goes back.
@@ -211,7 +211,7 @@ Three validators ship with Daggry. List one in `approvals`. It has no entry and 
 |---|---|---|---|
 | `daggry/coverage` (criteria coverage, not code coverage) | Every criterion of the plan is covered by a passing finding of the canonical validator, and no failing finding carries the id of a criterion. One finding for each criterion, in plan order. | `daggry/plan` | A measurement of the canonical validator before it. |
 | `daggry/no_regression` | No finding of the baseline measurement disappeared or became skipped. A test that came from the default branch is new, not a regression. A finding id that the default branch removed since the baseline is not a regression either. One `fail` finding for each id that was removed or newly skipped. | Nothing | A measurement of the canonical validator before it. |
-| `daggry/fails_on_baseline` | A frozen test for every criterion of the plan fails on the baseline. Each test then says something about the work. | `daggry/plan` | `freeze` on the step. |
+| `daggry/fails_on_baseline` | A test for every criterion of the plan fails on the change of the test step, which holds only the stub of the new behaviour. Each test then says something about the work. | `daggry/plan` | `freeze` on the step. |
 
 - **List the canonical validator first.** `daggry/coverage` and `daggry/no_regression` read the findings of `canonical` on the version they decide on. List that validator, or a list that holds it such as `project/core`, before them. Otherwise the file is refused (`validator-without-measurement`).
 - **The step must hold the plan.** A step that lists `daggry/coverage` or `daggry/fails_on_baseline` consumes or produces `daggry/plan`, or a kind that extends it. Otherwise the file is refused (`reads-not-present`). The same holds for `daggry/rubric` when `criterion` is set.
@@ -315,7 +315,7 @@ A step lists its validators in `approvals`. The origin of each reference says wh
 | Reference | Resolves to |
 |---|---|
 | `project/summaries` | The entry `summaries` in `validators` of this project's config: a validator or a named list. |
-| `org/house_style` | The entry `house_style` of the catalog `org`. Your tenant must allow the catalog. |
+| `org/house_style` | The entry `house_style` of the catalog `org`, which the tenant config or the project config pins. |
 | `daggry/coverage` or `daggry/human` | The module Daggry ships, with no keys. |
 
 A reference that matches nothing refuses the run (`unresolved-reference`). For the rule in full, see [The origin rule](/reference/names#the-origin-rule).
@@ -350,7 +350,7 @@ A verdict holds facts beside its outcome and its findings. A fact says why the v
 | `all_covered` | boolean | `daggry/coverage` | No criterion is uncovered. |
 | `findings_removed` | integer | `daggry/no_regression` | Finding ids in the baseline that are absent now. |
 | `findings_newly_skipped` | integer | `daggry/no_regression` | Finding ids that are skipped now and were not in the baseline. |
-| `red` | boolean | `daggry/fails_on_baseline` | The test failed on the baseline. See [Baseline proof](#baseline-proof). |
+| `red` | boolean | `daggry/fails_on_baseline` | The test failed on the change of the test step. See [Baseline proof](#baseline-proof). |
 | `rubric_pass` | boolean, class `assessed` | `daggry/rubric` | The model's answer for its criterion. |
 
 For the record, see [daggry/verdict](/reference/kinds#daggry-verdict).
@@ -387,26 +387,47 @@ A baseline proof shows that the test for a criterion says something about the wo
 |---|---|
 | Where | `daggry/fails_on_baseline` is valid only on a step with `freeze`. Elsewhere the file is refused (`proof-without-freeze`). |
 | What it decides on and reads | It decides on the change of that step and reads the plan. |
-| The `red` measurement | The canonical validator's result on the baseline with the newly frozen paths of the change overlaid. Daggry takes one for each criterion of the plan when it seals the change. They share one id, and the field `criterion` tells them apart. |
+| The `red` measurement | The canonical validator's result on the sealed change of that step: the baseline plus everything the step wrote, the stub that makes a test compile included. Daggry takes one for each criterion of the plan when it seals the change. They share one id, and the field `criterion` tells them apart. |
 | Red | The exit code is not 0, and a finding that carries the criterion id has the outcome `fail`. |
 | The verdict | `pass` when the measurement of every criterion of the plan is red. The verdict holds the fact `red`. |
+| What freezes | After the step passes, only the paths of the tests are frozen. A stub is ordinary code that a later step replaces. |
 
-For a software project, the proof is a new test that fails on the base commit. A run with no test results, such as a compile failure, is not red.
+Every criterion of a plan must be behaviour that the baseline lacks: a criterion that already holds can never be red, and `daggry/no_regression` guards what must not change. For a software project, the proof is a new test that fails on the change of the test step, which holds only the stub of the new behaviour. A run with no test results, such as a compile failure, is not red.
 
 Write each test so that the module under test is imported inside the test, with a dynamic `import()` in Node. A module that does not exist yet then fails as a test case, and the case carries the criterion id in its name. An import at the top of the file fails the whole file and leaves no finding with the id.
+
+In Rust, a test of a function that does not exist yet does not compile, and a compile failure is not red. Make the test compile first. In the same step as the test, add a stub with the signature and a body that returns a wrong value or calls `todo!()`. The specialist of the step needs `writes` for the area of the stub. Red is measured on the change of that step, so the stub is part of it. The test then runs and fails at run time, and its name carries the criterion id.
+
+```rust
+// src/export.rs: the stub, so that the test compiles
+pub fn to_csv(_orders: &[Order]) -> String {
+    todo!()
+}
+
+// tests/orders.rs: the test for the criterion AC-1
+#[test]
+fn ac_1_export_has_a_header_row() {
+    let csv = shop_web::export::to_csv(&[]);
+    assert!(csv.starts_with("id,date,total"));
+}
+```
+
+Read the result with `report: junit`: a Rust test runner such as `cargo nextest` writes JUnit XML. See [Rust](/guide/how-to/prepare-images#rust).
 
 A proof that is not red reports one of these findings.
 
 | Finding | Meaning |
 |---|---|
 | `no findings` | The measurement holds no finding. |
-| `exit code is zero` | The validator passed on the baseline. |
+| `exit code is zero` | The validator passed on the change of the test step. |
 | `no finding carries <id>` | No finding id carries the criterion id. |
 | `no finding carrying <id> failed` | The findings that carry the id did not fail. |
 
 ### No-regression facts
 
 `daggry/no_regression` compares the `base` measurement, which is the baseline measurement, with the `head` measurement. For a software project, it counts tests. A renamed finding id counts as removed, and a finding id that appears twice in one measurement counts as its last record. For the two facts it emits, see [Facts a validator emits](#facts-a-validator-emits).
+
+**A revert is not a regression.** A change that a `daggry/revert` step produced passes `daggry/no_regression` with no comparison, because a revert removes tests on purpose. The other validators of the step decide as usual.
 
 ## Next steps
 

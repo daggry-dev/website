@@ -6,7 +6,7 @@ Publish definitions once for several projects, or point your project at a catalo
 
 A project gets a catalog's content at a pinned digest, and each run pins the digest of every entry it used. So the evidence trail shows which exact content of a shared validator decided on the work.
 
-The files on this page are illustrative. `<digest>` stands for the digest of a catalog. To start from a complete team and a workflow, copy [Start with a team](/guide/how-to/start-with-a-team) first, and come back here to pin and change it.
+The files on this page are illustrative. To start from a complete team and a workflow, copy [Start with a team](/guide/how-to/start-with-a-team) first, and come back here to pin and change it.
 
 ## Publish a catalog
 
@@ -54,7 +54,7 @@ No project can use a catalog until it is pinned at a digest. To offer it to ever
 ```yaml
 # the tenant config (excerpt)
 catalogs:
-  org: { source: example/factory-catalog, digest: "<digest>" }
+  org: { source: example/factory-catalog, digest: "9f2c0d1e7a3b4c5d6e7f8091a2b3c4d5e6f70812" }
 ```
 
 | Key | Meaning |

@@ -8,12 +8,12 @@ const rows = [
     "note": "Who can say yes, as GitHub logins. Any one member of a group can say yes."
   },
   {
-    "code": "engines:\n  coder:\n    uses: daggry/claude-code\n    credential: model-credential\n    fallback: [...]",
+    "code": "engines:\n  coder:\n    uses: daggry/claude-code\n    credential: MODEL_CREDENTIAL\n    fallback: [...]",
     "tone": "cool",
     "chips": [],
     "note": "The engine that specialists run on, the variable that holds its credential and the engines to try when it does not answer."
   },  {
-    "code": "registries:\n  acme:\n    host: registry.acme.example\n    credential: registry-credential",
+    "code": "registries:\n  acme:\n    host: registry.acme.example\n    credential: REGISTRY_CREDENTIAL",
     "tone": "cool",
     "chips": [],
     "note": "A private registry for images, and the variable that holds the credential that pulls from it."

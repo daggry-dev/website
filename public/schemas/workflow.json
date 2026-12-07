@@ -102,7 +102,7 @@
         },
         {
           "not": {
-            "pattern": "^daggry/(agent|command|open_pull_request|merge_pull_request|rubric|limit)$"
+            "pattern": "^daggry/(agent|command|open_pull_request|merge_pull_request|revert|rubric|limit)$"
           }
         }
       ],

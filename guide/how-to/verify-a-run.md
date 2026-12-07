@@ -92,7 +92,7 @@ An auditor asks one thing: for this change, what happened, and who agreed to it?
    run-89abcdef01234567 example/shop-web factory_label succeeded - 340 https://github.com/example/shop-web/pull/42
    ```
 
-   The columns are the run id, the workspace, the trigger, the state, the reason (a dash when there is none), the spend and the pull request. A change that was reworked in a second run, or reverted, shows more than one line. The `related` field of the work item of a later run names the run it follows.
+   The columns are the run id, the workspace, the trigger, the state, the reason (a dash when there is none), the spend and the pull request. A change that was reworked in a second run, or reverted, shows more than one line. The `related` field of the work item of a later run names the run it follows, and `reverts` names the run it reverts.
 
 2. **Read the records.** `daggry logs` lists what was sealed, with the time and, for a failure, the reason.
 

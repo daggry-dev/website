@@ -85,7 +85,7 @@ Start with one step so that you can run the file at once. This workflow, `nightl
 
    The command prints what Daggry made of the file: the order of the steps and every reference it uses. A file that is not valid is refused with the reason.
 
-4. Commit both files. A run reads its workflow from the baseline. To run it with `daggry run`, your tenant must allow it in `workflows`, and you must be able to write to the repository. See [Set up a tenant](/guide/how-to/set-up-a-tenant).
+4. Commit both files. A run reads its workflow from the baseline. To run it with `daggry run`, you must be able to write to the repository, and a member of one of the groups in `start` where the tenant sets it. See [Who can start a run](/reference/tenant-config#who-can-start-a-run).
 
 5. Start a run.
 
@@ -226,5 +226,86 @@ workflow:
 Daggry seals `daggry/work_item`, the objective, for every run. Any other kind in `inputs` is a run input. The run waits for it, and `daggry status` shows `waiting_for: input`. A member of a group the run pinned hands the spec in, through the thread. No command to hand in a run input is defined yet: see [Open points](/roadmap#open-points). Daggry seals it as a `spec`, and the record names that person as its author.
 
 No step asks anyone to approve this spec: the person who handed it in wrote it. `architect` reads it and writes the plan, and the product owner approves the plan as in any other workflow. See [File shape](/reference/workflow-schema#file-shape).
+
+## A first set for a Rust crate
+
+This is a complete set for a first run on a Rust crate: an issue becomes a pull request, a person approves the plan, the tests fail first, and code decides. It uses no catalog, no service and no reader. The files are illustrative. The three specialists are the architect, the test engineer and the developer of [Start with a team](/guide/how-to/start-with-a-team), kept in `.daggry/specialists/`. The test engineer also lists the area of the stub in `writes`. In wave 1 an agent works from the issue and has no question tool.
+
+The tenant config:
+
+```yaml
+format: daggry/tenant@1
+groups:
+  maintainers: [github:anna]
+default_group: maintainers
+engines:
+  coder: { uses: daggry/claude-code, credential: MODEL_CREDENTIAL }
+defaults:
+  triggers:
+    factory_label: { uses: daggry/issue_labeled, label: factory, workflow: project/issue_to_pr }
+```
+
+`.daggry/project.yaml`:
+
+```yaml
+format: daggry/project@1
+image: ghcr.io/acme/runner-rust:1.85
+setup: [project/fetch]
+areas:
+  app:       { paths: ["src/**"] }
+  tests:     { paths: ["tests/**"] }
+  config:    { paths: [".config/nextest.toml", ".cargo/**", "build.rs", "rust-toolchain.toml", "rustfmt.toml", "clippy.toml"] }
+  manifests: { paths: ["Cargo.toml", "Cargo.lock"] }
+commands:
+  fetch:     { run: [cargo, fetch, --locked] }
+  run_tests: { run: [cargo, nextest, run, --profile, ci], timeout: 1800 }
+validators:
+  test:
+    uses: daggry/command
+    runs: project/run_tests
+    report: junit
+    report_file: target/nextest/ci/junit.xml
+  core: [project/test]
+canonical: project/test
+protect: [project/config]
+```
+
+`.daggry/workflows/issue_to_pr.yaml`:
+
+```yaml
+format: daggry/workflow@1
+workflow:
+  name: "issue to pull request"
+  purpose: "Turn a labelled issue into a pull request, with the tests written first."
+  inputs:  [daggry/work_item]
+  outputs: [daggry/pull_request]
+  steps:
+    architect:
+      uses: daggry/agent
+      lead: project/software_architect
+      consumes: [daggry/work_item]
+      produces: [daggry/plan]
+      approvals: [daggry/human]
+    test_writer:
+      uses: daggry/agent
+      lead: project/test_engineer
+      consumes: [daggry/plan]
+      produces: [daggry/change]
+      approvals: [daggry/fails_on_baseline]
+      freeze: [project/tests]
+    dev:
+      uses: daggry/agent
+      lead: project/developer
+      consumes: [daggry/plan, daggry/change]
+      produces: [daggry/change]
+      approvals: [project/core, daggry/no_regression]
+      attempts: 5
+    open:
+      uses: daggry/open_pull_request
+      consumes: [daggry/change]
+      produces: [daggry/pull_request]
+```
+
+`daggry/human` asks the `default_group` about the plan, and a member answers with `daggry approve`. `test_writer` writes the tests and a stub that compiles, and `daggry/fails_on_baseline` passes when each test fails at run time. `dev` replaces the stub until `project/core` passes and `daggry/no_regression` finds no test lost.
 
 Next, [add a validator](/guide/how-to/add-a-validator) to write the rule a step measures against.

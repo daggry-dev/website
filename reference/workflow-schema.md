@@ -61,7 +61,7 @@ A step is one entry of `workflow.steps`. Its key is the step name. A step says w
 
 | Key | Required | Meaning |
 |---|---|---|
-| `uses` | yes | What does the step: `daggry/agent`, `daggry/command` or an effect, such as `daggry/open_pull_request`. Always a module of `daggry`. |
+| `uses` | yes | What does the step: `daggry/agent`, `daggry/command`, `daggry/revert` or an effect, such as `daggry/open_pull_request`. Always a module of `daggry`. |
 | `lead` | with `daggry/agent` | The specialist that leads the step. See [An agent step](#an-agent-step). |
 | `runs` | with `daggry/command` | The reference of a command, such as `project/export_data`. See [A command step](#a-command-step). |
 | `consumes` | no | The kinds that must exist before the step starts. See [Consumes and produces](#consumes-and-produces). |
@@ -74,12 +74,13 @@ A step is one entry of `workflow.steps`. Its key is the step name. A step says w
 
 A step name starts with a lowercase letter and holds lowercase letters, digits and `_`. It cannot be the name of a kind, such as `plan` or `pull_request`.
 
-There are three sorts of step, and `uses` says which. No key changes what a sort does: an agent step never decides whether its own work passes, and a command step never starts an agent.
+There are four sorts of step, and `uses` says which. No key changes what a sort does: an agent step never decides whether its own work passes, and a command step never starts an agent.
 
 | Step | `uses` | What it does | What it seals |
 |---|---|---|---|
 | [Agent step](#an-agent-step) | `daggry/agent` | A specialist does work. | Each kind in `produces`, such as a `spec`, a `plan` or a `change`. |
 | [Command step](#a-command-step) | `daggry/command` | A command you define runs in the runner. | Each kind in `produces`, most often a `change`. |
+| [Revert step](#a-revert-step) | `daggry/revert` | Daggry reverts a merged change, with no agent. | A `change`. |
 | [Effect step](#an-effect-step) | The reference of an effect | Daggry delivers a result outside the workspace. | An `observation` that names what was delivered. |
 
 The file does not say in which order the steps run. Daggry derives the order from `consumes` and `produces`, and `daggry inspect` prints it. See [Order](/reference/workflow-rules#order).
@@ -149,6 +150,10 @@ For the keys of a command, see [Commands](/reference/project-config#commands). T
 `inputs: []` is valid. Daggry still seals the work item, with the objective of the trigger or of `daggry run`, and no step waits for it.
 
 **Sealed:** each kind in `produces`. In the example that is a `change` for what the command wrote.
+
+### A revert step
+
+Daggry makes the change itself, with no agent. The step reverts the merged commits of the run that the work item names in `reverts`, and seals the result as a `daggry/change`. It takes no key. It consumes `daggry/work_item` and produces `daggry/change`. `daggry/no_regression` and `daggry/coverage` do not apply to it: see [Undo a merged change](/guide/how-to/undo-a-merged-change).
 
 ### An effect step
 
@@ -262,7 +267,7 @@ The value is a list of area references. An area is a named group of paths that t
 
 Only a person can open a frozen path, and only one path at a time. A specialist that believes a frozen file is wrong asks in the thread and names the path. A yes from a member of the group that is asked, or of `default_group`, opens that path for the next attempt, and Daggry seals the grant as an approval. The path can be a new one. See [Frozen paths](/reference/protected-paths#frozen-paths).
 
-`freeze` is the one setting about paths in a workflow, and it can only narrow. What a step can write is set outside the workflow: the `writes` of the specialist or the command, the tenant's areas for the workspace, and the protected paths.
+`freeze` is the one setting about paths in a workflow, and it can only narrow. What a step can write is set outside the workflow: the `writes` of the specialist or the command, the areas of the project, and the protected paths.
 
 ## Attempts
 
@@ -592,7 +597,7 @@ This is the content of [workflow.json](/schemas/workflow.json).
         },
         {
           "not": {
-            "pattern": "^daggry/(agent|command|open_pull_request|merge_pull_request|rubric|limit)$"
+            "pattern": "^daggry/(agent|command|open_pull_request|merge_pull_request|revert|rubric|limit)$"
           }
         }
       ],

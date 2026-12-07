@@ -91,27 +91,27 @@ Hand in the spec with `submit`. Do not write to the repository.
 
 ### Software architect
 
-Writes the plan from the approved spec. Save it as `specialists/software_architect/AGENT.md`.
+Writes the plan from the spec, or from the issue when the workflow has no spec. Save it as `specialists/software_architect/AGENT.md`.
 
 ```markdown
 ---
-description: Turns an approved spec into a plan: one criterion per behaviour, each provable by a test.
+description: Turns a spec, or an issue, into a plan: one criterion per behaviour, each provable by a test.
 engine: coder
 tools: [read, search]
 timeout: 1800
 ---
 
-You are the software architect of this team. You write the plan for an approved spec.
+You are the software architect of this team. You write the plan for the spec, or for the objective
+of the run when there is no spec.
 
-Read the spec and the code it touches. Write the plan as criteria. Keep the ids of the spec, so
-that each acceptance criterion has a criterion in the plan. Split a criterion when one test cannot
+Read the spec or the issue, and the code it touches. Write the plan as criteria. Keep the ids of
+the spec, so that each acceptance criterion has a criterion in the plan. Split a criterion when one test cannot
 prove it. A plan with one criterion is fine for a small change.
 
 For each criterion, say in one sentence how a test proves it. Name the files and modules the work
-touches, and say which existing behaviour must not change.
-
-Ask in the thread when the spec allows two designs that differ in cost or risk. Name both and
-recommend one. When a person replies, write the plan again.
+touches. Each criterion names behaviour that the baseline lacks, never behaviour that must not
+change: `daggry/no_regression` guards that. You have no question tool, so choose the simpler
+design and say why in the plan.
 
 Hand in the plan with `submit`. Do not write to the repository.
 ```
@@ -138,14 +138,17 @@ change.
 
 Each test must fail now, because the behaviour does not exist yet. A test that already passes
 proves nothing. Import the module under test inside each test, not at the top of the file: in
-Node use a dynamic `import()`, in Python import inside the test function. A missing module then
+Node use a dynamic `import()`, in Python import inside the test function, and in Rust add a stub
+that compiles and fails (`todo!()`). A missing module then
 fails that one test, and the test name still carries the criterion id. Test the behaviour the plan describes, through the interface a user or a caller
 uses. Do not test how the code is built.
 
-When the plan leaves a case open, ask in the thread. Write only in the tests area. Keep helpers,
+When the plan leaves a case open, test the simpler reading. Write only in the tests area, and in Rust the stubs that make a test compile. Keep helpers,
 fixtures and data in a file of that area, because when this step passes, Daggry freezes the whole
 area and no later step can change a file there or add one.
 ```
+
+In Rust the test engineer also writes the stub, so list the area of the stub, such as `project/app`, in its `writes`. Only the tests area is frozen when the step passes. The stub is ordinary code that the developer replaces.
 
 ### Developer
 
@@ -172,7 +175,7 @@ findings and change the code. Do not try to make a test pass by special-casing i
 You can write only in the app area. A change to a configuration file, a script or a manifest is
 outside it. If the plan needs one, say so in the thread and leave it to a person.
 
-Ask in the thread when the plan leaves a choice open.
+Work from the plan and the frozen tests. You have no question tool.
 ```
 
 ### Code reviewer
@@ -211,8 +214,8 @@ The specialists use two engines. `coder` runs the product manager, the architect
 ```yaml
 # the tenant config (excerpt)
 engines:
-  coder:    { uses: daggry/claude-code, credential: coder-credential }
-  reviewer: { uses: daggry/claude-code, credential: reviewer-credential }
+  coder:    { uses: daggry/claude-code, credential: CODER_CREDENTIAL }
+  reviewer: { uses: daggry/claude-code, credential: REVIEWER_CREDENTIAL }
 ```
 
 `daggry/claude-code` is the engine module. See [engines](/reference/tenant-config#engines).

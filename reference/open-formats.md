@@ -9,7 +9,7 @@ Daggry has five published formats: you write up to four sorts of file, and Daggr
 | Workflow | How one piece of work is wired: the steps, what each needs and makes, and what must pass on the result. | The workflow's author, as a file in the project or in a catalog. | [Workflow file](/reference/workflow-schema) |
 | Project config | What is true of one repository and what `project/` means in it: its areas, commands, validators and the paths it protects. | The project owner, as a file in the workspace. | [Project config](/reference/project-config) |
 | Catalog | What several projects share, each entry under a name. | A publisher: your organisation or a third party. | [Catalog](/reference/catalog) |
-| Tenant config | What the organisation decides: the groups that can approve, what starts a run, what each repository is allowed, and every limit. | The tenant admin. | [Tenant config](/reference/tenant-config) |
+| Tenant config | What the organisation decides: the groups that can approve, what starts a run, where a person must always approve, and every limit. | The tenant admin. | [Tenant config](/reference/tenant-config) |
 | Evidence trail | What happened: one sealed record for each result, signed and linked to the record before it. | Code only. The control plane seals each record. | [Evidence envelope](/reference/envelope), [Artifact kinds](/reference/kinds) |
 
 Check a file you write against its JSON Schema (draft 2020-12). For the schemas of the records, see [Artifact kinds](/reference/kinds#download).

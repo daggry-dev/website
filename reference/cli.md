@@ -2,7 +2,7 @@
 
 Look up the exact form of any `daggry` command, flag, output, exit code or environment variable. To learn the commands by using them, follow [Run your first workflow](/guide/getting-started).
 
-Five commands add to the evidence trail. `run` starts a run: Daggry seals the work item as the first record when it accepts the run, and the run lock when the first job starts. `approve` seals your yes, bound to the digest you give, or your answer to a head question. `stop` seals that a run was stopped. `tenant apply` seals that a tenant config was applied. `key rotate` seals that the signing key changed. All other commands only read: `inspect`, `runs`, `status`, `logs`, `show`, `usage`, `export` and `verify`. `verify` recomputes the trail on your machine, and `export` writes it to a directory for `verify` to check offline. For what the trail holds, see [The evidence trail](/reference/evidence-trail).
+Five commands add to the evidence trail. `run` starts a run: Daggry seals the work item as the first record when it accepts the run, and the run lock when the first job starts. `approve` seals your yes, bound to the digest you give. `stop` seals that a run was stopped. `tenant apply` seals that a tenant config was applied. `key rotate` seals that the signing key changed. All other commands only read: `inspect`, `runs`, `status`, `logs`, `show`, `usage`, `export` and `verify`. `verify` recomputes the trail on your machine, and `export` writes it to a directory for `verify` to check offline. For what the trail holds, see [The evidence trail](/reference/evidence-trail).
 
 <CliFlow />
 
@@ -18,7 +18,6 @@ daggry show <run-id> <record-id>
 daggry usage [--workspace <workspace>] [--by trigger|workflow]
 daggry approve <run-id> --digest <digest>
 daggry approve <run-id> --unfreeze <path>
-daggry approve --head adopt|keep <run-id>
 daggry stop <run-id>
 daggry stop --trigger <name>
 daggry tenant apply <file>
@@ -88,7 +87,7 @@ When the workflow, the project config, a specialist or a rubric file does not lo
 Starts a run of a workflow. Every run has an objective: what it is asked to do. You give it as a work item, as text, or as both.
 
 ```text
-daggry run --workflow <reference> --workspace <workspace> [--item <item>] [--objective <text>] [--urgent] [--after <run-id>]
+daggry run --workflow <reference> --workspace <workspace> [--item <item>] [--objective <text>] [--urgent] [--after <run-id>] [--revert <run-id>]
 ```
 
 | Flag | Required | Meaning |
@@ -99,6 +98,7 @@ daggry run --workflow <reference> --workspace <workspace> [--item <item>] [--obj
 | `--objective <text>` | one of the two | The objective, as text. With `--item` too, this text comes before the issue's. |
 | `--urgent` | no | Starts the run first among the runs that wait. It does not take the repository from a running run: stop that run first. The run lock records `urgent`. |
 | `--after <run-id>` | no | Records the earlier run as `related`, with `related_revision` when it merged. The new run starts from its last sealed change only when that run is in the same workspace and did not merge. |
+| `--revert <run-id>` | no | Records the run that this run reverts as `reverts` in the work item. That run must have merged in the same workspace. The workflow needs a `daggry/revert` step. See [Undo a merged change](/guide/how-to/undo-a-merged-change). |
 
 On success the command prints the run ID and a newline, and nothing else. A run ID has the form `run-` followed by 16 hexadecimal digits.
 
@@ -122,7 +122,7 @@ The control plane refuses the run with a 400 and a reason when:
 
 - the workspace is not a project: it is not a repository of the installation, it holds no `.daggry/project.yaml`, or the tenant config lists it in `exclude`;
 - you cannot write to the workspace, or its `start` names groups and you are in none of them;
-- the workflow is not allowed: no trigger of the workspace names it and `workflows` does not list it;
+- `--revert` names a run that did not merge in this workspace;
 - the request has neither an item nor an objective;
 - the item is not in the form of a work item, or is not a work item of that workspace;
 - the workflow does not load, and the reason names the load error. A check that only the first job can make, such as an image that cannot be resolved, ends an accepted run with `run-refused` instead: see [Start checks](/reference/workflow-rules#start-checks). To check that a specialist folder is found, see [Add the team](/guide/how-to/set-up-a-project#add-the-team);
@@ -155,8 +155,8 @@ daggry status run-0123456789abcdef --json
 |---|---|---|
 | `state` | string | The run state. See [States and reasons](/reference/api#states-and-reasons). |
 | `attempts` | array | Every try of every job, oldest first, as `{job, n, state}`. A new entry is a new try of a job after a runner stopped. It is not an attempt of a step, which the `attempts` key of a workflow counts. |
-| `waiting_for` | string or null | The reason a person is needed: `approval`, `answer`, `stuck`, `input`, `workflow`, `head` or `merge`. Always present, and `null` unless `state` is `waiting`. See [States and reasons](/reference/api#states-and-reasons). |
-| `asking` | object or null | `{id, digest}` of the version that a person is asked about: the digest to give to `daggry approve --digest`. `null` unless a person is asked: `waiting_for` is `approval`, `stuck` or `workflow`, or a head question is open. The head question appears here too. |
+| `waiting_for` | string or null | The reason a person is needed: `approval`, `answer`, `stuck`, `input`, `workflow` or `merge`. Always present, and `null` unless `state` is `waiting`. See [States and reasons](/reference/api#states-and-reasons). |
+| `asking` | object or null | `{id, digest}` of the version that a person is asked about: the digest to give to `daggry approve --digest`. `null` unless a person is asked: `waiting_for` is `approval`, `stuck` or `workflow`. |
 | `spend` | integer | What the run has spent so far, in `unit`. Daggry seals a [`usage`](/reference/kinds#daggry-observation) observation for each try, and this is their sum. |
 | `unit` | string | The label of `limits.unit`. Absent where the tenant sets none. |
 | `trigger` | string | The name of the trigger that started the run. Absent for a run that `daggry run` started. |
@@ -277,7 +277,6 @@ Says yes to a version that a run asks about. Give the digest of that version, so
 ```text
 daggry approve <run-id> --digest <digest>
 daggry approve <run-id> --unfreeze <path>
-daggry approve --head adopt|keep <run-id>
 ```
 
 | Argument or flag | Required | Meaning |
@@ -285,9 +284,8 @@ daggry approve --head adopt|keep <run-id>
 | `<run-id>` | yes | The run that waits. |
 | `--digest <digest>` | with a yes | The full digest of the version. Read it from the field `asking` of `daggry status`. |
 | `--unfreeze <path>` | no | Opens one frozen path for the next attempt. The path can be one that is frozen, or a new path inside a frozen area. Valid while the run waits for a person or is parked. It takes no `--digest`. |
-| `--head adopt` or `--head keep` | no | Answers a head question. `adopt` makes the commit that is not Daggry's the next change. `keep` keeps Daggry's version: Daggry first writes the commit to a set-aside ref, then moves the branch. Valid whenever a head question is open, also beside an approval request. It takes no `--digest`. |
 
-Each form prints nothing and exits with 0 on success. Without `--unfreeze` and `--head`, what your yes does depends on what the run waits for.
+Each form prints nothing and exits with 0 on success. Without `--unfreeze`, what your yes does depends on what the run waits for.
 
 | `waiting_for` | Your yes | What Daggry seals |
 |---|---|---|
@@ -297,7 +295,7 @@ Each form prints nothing and exits with 0 on success. Without `--unfreeze` and `
 
 The approval records the account in `DAGGRY_USER` as its author, `github:<id>`, with the channel `cli` and the route `command`. A yes counts only from a member of the group that is asked. Daggry checks that when it seals the yes, against the group as the run pinned it, and `daggry verify` checks it again. One member is enough. After a yes, the job continues in a new runner.
 
-`daggry approve` covers these cases and the head answer. A run that waits with `answer`, `input` or `merge` needs a reply, a hand-in or a review through the thread: no command for these is defined yet. See [Open points](/roadmap#open-points).
+`daggry approve` covers these cases. A run that waits with `answer`, `input` or `merge` needs a reply, a hand-in or a review through the thread: no command for these is defined yet. See [Open points](/roadmap#open-points).
 
 With `--unfreeze <path>`, the command opens one frozen path for the next attempt, and Daggry seals an approval that names the run, the path and the file's digest, or an absent digest for a new path. The grant is open to a member of the group that is asked, or of `default_group`. See [Unfreeze grant](/reference/protected-paths#unfreeze-grant). You can also say yes, and open a path, in the thread of the run. See [Comments and approvals](/reference/conversation).
 
@@ -310,7 +308,6 @@ The control plane refuses the request, and seals nothing, in these cases.
 | `the digest is not the version the run asks about` | `--digest` names an older or another version. Daggry never applies a yes to an older version. |
 | `` `<path>` is not a frozen path `` | The path is not in the latest sealed set of frozen paths. |
 | `--unfreeze applies only while the run waits or is parked` | `--unfreeze` when the run is neither waiting nor parked. |
-| `nothing waits for a head` | `--head` when no head question is open. |
 
 The request is also refused when the kind the person validator is asked about has no sealed version yet.
 

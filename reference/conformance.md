@@ -96,17 +96,17 @@ The conductor reads the workflow, the tenant's `limits` and the sealed state of 
 
 ### Runner protocol
 
-A runner claims a job, runs its step and reports.
+A runner claims a job, which is one for the whole run by default, runs the steps of the job one after another and reports.
 
 | Operation | Rule |
 |---|---|
 | Claim | A runner asks for a job and receives a lease, the step to run and the version of the workspace to start from. |
 | Heartbeat | The runner renews the lease while it works. The answer is `continue` or `abort`. `abort` carries a reason: `stopped` (the run was stopped), `spend` (a limit on spend was reached) or `timeout` (`limits.run_timeout` or the try's `timeout` passed). A lease that lapses ends that try of the job, and a new runner starts from the last sealed version. This is a retry of the job. It is not an attempt of the step. |
 | Usage | The engine module reports each provider request. The control plane sums the requests of a try in `limits.unit`, rounds the sum of the try up to one unit once, and checks `max_spend` and `run_max_spend` after each request. The request that crosses a limit is the last one: the heartbeat answers `abort`, and the try stops. |
-| Report | The runner hands in the step's records as drafts. The control plane checks and seals them. |
+| Report | The runner hands in the step's records as drafts. The control plane checks and seals them. See [The job pod](/reference/platform#the-job-pod) for the containers and for how a change travels. |
 | Release | The runner gives the job back when its step ends or when the step waits for a person. |
 
-A runner holds four things and nothing else: a read-only clone token for the workspace (Contents: read), the token of its one job, the address of the egress proxy, and the variables that the commands of its job name in `env`. The changes leave the runner as the sealed change, and the control plane pushes the branch `daggry/<run-id>`. Egress from a runner pod is open: it can reach any host.
+A runner holds four things and nothing else: a read-only clone token for the workspace (Contents: read), the token of its one job, the address of the egress proxy, and the variables that the commands of its job name in `env`. The changes leave the runner as the sealed change, and the control plane pushes the branch `daggry/<run-id>`. Egress from a runner pod is open: it can reach any host. A project's image holds no runner: an init container copies the runner bundle into the pod, and the image's container starts it as its entrypoint. See [What the image needs, and what Daggry adds](/guide/how-to/prepare-images#what-the-image-needs-and-what-daggry-adds).
 
 The proxy checks the job token and the current step of the job. The engine credential lives in the proxy only. The agent calls the engine through the proxy with its job token, and the proxy rejects the call when the current step is not an agent step. The proxy measures spend where the model call passes it, and `run_max_spend` bounds what an agent can spend. It does not limit which other hosts a runner reaches. A runner that runs a command step or a validator never holds a model credential. A call of a model validator, such as `daggry/rubric`, and a call of the reader run in the control plane. An effect runs in the control plane, never in a runner.
 
@@ -131,7 +131,7 @@ The forge reads work items and delivers a change. For a software project the for
 | Operation | Rule |
 |---|---|
 | Read a work item | The control plane fetches the request a run is for and seals it as a `daggry/work_item`. |
-| Store a version | The runner hands the sealed change to the control plane, and the control plane pushes the branch `daggry/<run-id>` to the workspace store. The runner holds a read-only clone token only. |
+| Store a version | The runner hands the git objects of its commit to the control plane, and the control plane pushes them unchanged to the branch `daggry/<run-id>` of the workspace store, and refuses a draft whose `revision` differs from the pushed head. The runner holds a read-only clone token only. |
 | Recheck | The control plane reads the change back from the store's own view before it accepts a step. |
 | Effect | A delivery outside the workspace that an effect step names. The control plane applies it after the step's `approvals` have passed, and seals the delivery as an [observation](/reference/kinds#daggry-observation), which is the version of the fact kind the effect delivers. |
 | Effect, the key | The run id plus the step name. A retry after a crash uses the same key, returns the same result and seals no second delivery. |

@@ -4,26 +4,30 @@ The tenant config is one YAML document that holds what your organisation decides
 
 The control plane holds the document outside every runner, so no agent can change it. A run pins what it uses from it in the run lock, which Daggry seals when the first job starts: who started the run, the groups it can ask with their members, the digest of every catalog entry it names, and the digest of the whole resolved view (`view_digest`). So the evidence trail shows which rules a run ran under. A later change applies to new runs only. See [What a run pins](#what-a-run-pins).
 
-The documents on this page are illustrative. `<digest>` stands for the commit id a catalog is pinned at.
+The documents on this page are illustrative.
 
 <TenantConfigMap />
 
 ## The document
 
-The smallest useful tenant config names one group, an engine with its credential, and one trigger. It names no repository.
+The smallest tenant config that runs the example workflow `issue_to_pr` names two groups, the catalog that holds `org/devgate`, an engine with its credential, the engine that reads replies, and one trigger. It names no repository.
 
 ```yaml
 format: daggry/tenant@1
 groups:
-  maintainers: [github:anna]
+  product_owners: [github:anna]
+  maintainers:    [github:anna]
+catalogs:
+  org: { source: example/factory-catalog, digest: "9f2c0d1e7a3b4c5d6e7f8091a2b3c4d5e6f70812" }
 engines:
-  coder: { uses: daggry/claude-code, credential: model-credential }
+  coder: { uses: daggry/claude-code, credential: MODEL_CREDENTIAL }
+reader: coder
 defaults:
   triggers:
     factory_label: { uses: daggry/issue_labeled, label: factory, workflow: project/issue_to_pr }
 ```
 
-Install Daggry's GitHub App on `example/shop-web`. Anyone who can write to that repository labels an issue `factory`, and a run of the repository's workflow `issue_to_pr` starts. Anna says yes where the workflow asks the group `maintainers`. The same file serves the next repository that gets the App and has a project config and a workflow with that name. A workflow that asks no person needs no `groups`. See [Set up a project](/guide/how-to/set-up-a-project) for the files in the repository.
+Install Daggry's GitHub App on `example/shop-web`. Anyone who can write to that repository labels an issue `factory`, and a run of the repository's workflow `issue_to_pr` starts. Anna says yes where the workflow asks `product_owners` and `maintainers`. The same file serves the next repository that gets the App and has a project config and a workflow with that name. A workflow that asks no person needs no `groups`. See [Set up a project](/guide/how-to/set-up-a-project) for the files in the repository.
 
 Only `format`, always `daggry/tenant@1`, is required. An absent `defaults` means that nothing starts a run, and an absent `groups` means that nobody can say yes.
 
@@ -38,7 +42,7 @@ Only `format`, always `daggry/tenant@1`, is required. An absent `defaults` means
 | [`rubrics`](#rubrics) | The rubrics that a tenant admin approved, as digests. |
 | [`limits`](#limits) | The number for everything that repeats. |
 | [`exclude`](#exclude) | The repositories of the installation that are not projects. |
-| [`defaults`](#defaults) | The seven repository settings, for every repository. |
+| [`defaults`](#defaults) | The six repository settings, for every repository. |
 | [`projects`](#projects) | An entry for each repository that needs another value of a setting. |
 
 The document holds no path of a project, no validator and no specialist. Those belong to a project or a catalog. See [The five places](/reference/names#the-five-places).
@@ -56,11 +60,11 @@ groups:
   database_admins: [github:ben]
 default_group: maintainers
 catalogs:
-  org:       { source: example/factory-catalog, digest: "<digest>" }
-  acme:      { source: acme/factory-catalog, digest: "<digest>" }
-  acme_next: { source: acme/factory-catalog, digest: "<digest>" }
+  org:       { source: example/factory-catalog, digest: "9f2c0d1e7a3b4c5d6e7f8091a2b3c4d5e6f70812" }
+  acme:      { source: acme/factory-catalog, digest: "4be1a07c93d25f68e0b17c4a9d3e6f2051a8c7b3" }
+  acme_next: { source: acme/factory-catalog, digest: "c07d5e12a98b3f46d1e0a7b5c2938f64e1d0a9b7" }
 engines:
-  coder: { uses: daggry/claude-code, credential: model-credential }
+  coder: { uses: daggry/claude-code, credential: MODEL_CREDENTIAL }
 limits:
   attempts: 8
   max_spend: 20
@@ -79,7 +83,6 @@ defaults:
       channels: [cli]
 projects:
   example/shop-web:
-    workflows: [org/issue_to_pr]
     model_workflows:
       change_needs_one_of: [project/core, org/devgate]
       effect_needs_group_of: [maintainers]
@@ -102,7 +105,7 @@ groups:
   maintainers: [github:anna, github:ben]
   docs_team:   [github:ben]
 engines:
-  coder: { uses: daggry/claude-code, credential: model-credential }
+  coder: { uses: daggry/claude-code, credential: MODEL_CREDENTIAL }
 defaults:
   triggers:
     factory_label: { uses: daggry/issue_labeled, label: factory, workflow: project/issue_to_pr }
@@ -164,15 +167,15 @@ A catalog holds what several projects share, under names such as `devgate`. Pin 
 
 ```yaml
 catalogs:
-  org:       { source: example/factory-catalog, digest: "<digest>" }
-  acme:      { source: acme/factory-catalog, digest: "<digest>" }
-  acme_next: { source: acme/factory-catalog, digest: "<digest>" }
+  org:       { source: example/factory-catalog, digest: "9f2c0d1e7a3b4c5d6e7f8091a2b3c4d5e6f70812" }
+  acme:      { source: acme/factory-catalog, digest: "4be1a07c93d25f68e0b17c4a9d3e6f2051a8c7b3" }
+  acme_next: { source: acme/factory-catalog, digest: "c07d5e12a98b3f46d1e0a7b5c2938f64e1d0a9b7" }
 ```
 
 | Key | Required | Meaning |
 |---|---|---|
 | `source` | yes | The workspace that holds the catalog. |
-| `digest` | yes | The commit id of the catalog's workspace that the catalog is pinned at. Runs read the catalog at this commit and at no other. Copy the id from the repository of the catalog. |
+| `digest` | yes | The commit id of the catalog's workspace that the catalog is pinned at, as 40 or 64 lowercase hexadecimal digits. Runs read the catalog at this commit and at no other. Copy the id from the repository of the catalog. |
 
 Keep four rules in mind.
 
@@ -187,7 +190,7 @@ An engine is the coding-agent program that specialists and model validators run 
 
 ```yaml
 engines:
-  coder: { uses: daggry/claude-code, credential: model-credential }
+  coder: { uses: daggry/claude-code, credential: MODEL_CREDENTIAL }
 ```
 
 | Key | Meaning |
@@ -199,8 +202,8 @@ engines:
 
 ```yaml
 engines:
-  coder:  { uses: daggry/claude-code, credential: model-credential, fallback: [backup] }
-  backup: { uses: daggry/claude-code, credential: backup-credential }
+  coder:  { uses: daggry/claude-code, credential: MODEL_CREDENTIAL, fallback: [backup] }
+  backup: { uses: daggry/claude-code, credential: BACKUP_CREDENTIAL }
 ```
 
 The records of a try name the engine and the model that did the work. See [Engine failure](/reference/workflow-rules#engine-failure) and [Specialists](/reference/project-config#specialists).
@@ -215,7 +218,7 @@ reader: coder
 
 | Key | Meaning |
 |---|---|
-| `reader` | A name from `engines`. Daggry seals the phrase it read and what it understood in the approval, and stamps the record with the engine and the model. Absent: Daggry reads no words, and asks people to use a review or `daggry approve`. |
+| `reader` | A name from `engines`. Daggry seals the phrase it read and what it understood in the approval, and stamps the record with the engine and the model. Absent: Daggry reads no words, a plain reply moves nothing, and only a review or `daggry approve` acts. See [Without a `reader`](/reference/conversation#how-daggry-reads-a-reply). |
 
 See [What counts as a yes](/reference/conversation#what-counts-as-a-yes).
 
@@ -240,7 +243,7 @@ A private registry needs a credential. `registries` gives each one an alias and 
 
 ```yaml
 registries:
-  acme: { host: registry.acme.example, credential: registry-credential }
+  acme: { host: registry.acme.example, credential: REGISTRY_CREDENTIAL }
 ```
 
 | Key | Meaning |
@@ -296,13 +299,12 @@ A repository that is not in the installation refuses the document (`unknown-repo
 
 ## `defaults`
 
-`defaults` holds the seven repository settings that apply to every repository of the installation. An entry in [`projects`](#projects) has the same seven keys and replaces a value of `defaults` for one repository, whole. Nothing merges, and an entry cannot revert a default: to give a setting to some repositories only, write it in those entries and not in `defaults`.
+`defaults` holds the six repository settings that apply to every repository of the installation. An entry in [`projects`](#projects) has the same six keys and replaces a value of `defaults` for one repository, whole. Nothing merges, and an entry cannot revert a default: to give a setting to some repositories only, write it in those entries and not in `defaults`.
 
 | Setting | Meaning |
 |---|---|
 | [`triggers`](#triggers) | What starts a run. |
 | `start` | The groups whose members can start a run, at least one. Absent: everyone who can write to the repository. See [Who can start a run](#who-can-start-a-run). |
-| `workflows` | More workflows that can run, as references: `project/issue_to_pr` is the file `.daggry/workflows/issue_to_pr.yaml` of the project, and `org/issue_to_pr` is an entry of the catalog `org`. The workflows of the triggers are allowed already, so list only the others, such as one that a person starts with `daggry run`. |
 | `require_approval` | The forced approvals. See [Approval](#approval). |
 | `channels` | The channels of a run's thread, from `github-issue` and `cli`. The first is the place of record. Absent: `[github-issue, cli]`. A trigger can set its own `channels`, and the nearest one wins. See [Comments and approvals](/reference/conversation#one-thread-for-each-run). |
 | `trust_project` | Absent: `true`. With `false`, the project's own validators do not count as evidence, except its person validators. |
@@ -348,7 +350,7 @@ A trigger is `uses`, the module that names the event, and the keys of that modul
 | `issue_type` | with `daggry/issue_typed` | The issue type. |
 | `cron` | with `daggry/schedule` | When to run, as a five-field cron expression in UTC. |
 | `objective` | with `daggry/schedule` | The standing objective of every run the trigger starts. With an issue or a pull request it is optional, and it comes before their text. |
-| `workflow` | yes | The workflow to run, as a reference. It is allowed without a listing in `workflows`. |
+| `workflow` | yes | The workflow to run, as a reference: `project/issue_to_pr` is the file `.daggry/workflows/issue_to_pr.yaml` of the project, and `org/issue_to_pr` is an entry of the catalog `org`. |
 | `channels` | no | The channels of the runs this trigger starts, in place of the `channels` setting. |
 | `concurrency` | no | The most runs of this trigger that are `running` at one time, across the repositories where it applies. More wait as `queued`. The counter is keyed by the trigger's name. Absent: 1. |
 | `max_prs` | no | The most runs of this trigger in one repository that are not final or whose pull request is still open. The run id is in the branch name `daggry/<run-id>`, and Daggry reads the pull request state on GitHub at acceptance and at each tick. A draft of a failed run counts until a person closes it. It is a cap, not a rate: for a weekly cap, use a weekly cron. At the cap, the trigger starts no run and seals `start-skipped` with the reason `max-prs`. It posts one line on the issue for a label, and on the open pull request for a schedule when there is one. Absent: no limit of its own. |
@@ -409,10 +411,10 @@ A repository is a project of the tenant when the GitHub App is installed on it a
 ```yaml
 projects:
   example/shop-web:
-    workflows: [org/issue_to_pr]
+    start: [maintainers]
 ```
 
-The key of an entry is the repository, as `owner/name`. An entry has the seven keys of [`defaults`](#defaults) and no other. Each value replaces the value in `defaults`, whole:
+The key of an entry is the repository, as `owner/name`. An entry has the six keys of [`defaults`](#defaults) and no other. Each value replaces the value in `defaults`, whole:
 
 - An entry with `triggers` uses its own triggers and none of the `defaults` ones.
 - `triggers: {}` gives the repository no trigger.
@@ -526,12 +528,13 @@ The control plane holds the document outside every runner and every repository. 
 | A workflow that lists `daggry/human`, and no `default_group` | The run is refused when it starts. | Loader |
 | `catalogs` with the key `daggry`, `project` or `catalog` | A reserved origin. | Schema |
 | `triggers:` or `start:` at the top level | A repository setting belongs in `defaults`. | Schema |
-| An entry in `projects` with `groups`, `engines`, `limits` or `areas` | An entry has the seven settings and no other key. | Schema |
+| An entry in `projects` with `groups`, `engines`, `limits` or `areas` | An entry has the six settings and no other key. | Schema |
 | A trigger with `uses: daggry/schedule` and no `objective` | A scheduled run needs an objective. | Schema |
 | `channels: [slack]` | A channel is `github-issue` or `cli`. | Schema |
 | An `engines` entry with no `uses`, or with `credential: {value: ...}` | An engine names a module and the name of a variable. | Schema |
 | An `engines` entry with `uses: daggry/command` | A module that is not an engine (`wrong-sort`). | Loader, when saved |
 | `retries: 3` at the top level | An unknown key. | Schema |
+| A `catalogs` digest that is not a commit id | A digest is 40 or 64 lowercase hexadecimal digits. | Schema |
 | A `catalogs` digest that is not a commit of the source | The catalog does not load. | Loader, when saved |
 | `rubrics: [abc]` | A rubric digest is 64 lowercase hexadecimal digits. | Schema |
 | A trigger with `urgent: yes` or `enabled: 0` | Both are booleans. | Schema |
@@ -547,7 +550,7 @@ The tenant config has a published JSON Schema (draft 2020-12): [daggry-tenant-v1
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "daggry/tenant@1",
   "title": "daggry/tenant@1: the tenant config",
-  "description": "What an organisation decides for its factory: who can say yes, what starts a run, what each repository can use, where a person must always approve, and every limit.",
+  "description": "What an organisation decides for its factory: who can say yes, what starts a run, where a person must always approve, and every limit.",
   "type": "object",
   "required": [
     "format"
@@ -592,7 +595,8 @@ The tenant config has a published JSON Schema (draft 2020-12): [daggry-tenant-v1
             "description": "The workspace that holds the catalog."
           },
           "digest": {
-            "$ref": "#/$defs/text",
+            "type": "string",
+            "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$",
             "description": "The commit id of the catalog's workspace that the catalog is pinned at. Runs read the catalog at this commit and at no other."
           }
         },
@@ -619,7 +623,8 @@ The tenant config has a published JSON Schema (draft 2020-12): [daggry-tenant-v1
             "description": "The engine module, daggry/name. It runs the engine."
           },
           "credential": {
-            "$ref": "#/$defs/text",
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
             "description": "The name of the environment variable of the control plane that holds the credential. The document never holds its value."
           },
           "fallback": {
@@ -654,7 +659,8 @@ The tenant config has a published JSON Schema (draft 2020-12): [daggry-tenant-v1
             "description": "The registry host, such as registry.acme.example."
           },
           "credential": {
-            "$ref": "#/$defs/text",
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
             "description": "The name of the environment variable of the control plane that holds the credential Daggry pulls with. The document never holds its value."
           }
         },
@@ -667,7 +673,7 @@ The tenant config has a published JSON Schema (draft 2020-12): [daggry-tenant-v1
     },
     "reader": {
       "$ref": "#/$defs/text",
-      "description": "The engine that reads what people write in the thread, as a name from engines. Daggry seals what it read and what it understood. Absent: Daggry reads no words as a yes or as a request for change, and asks the person to use a review or daggry approve."
+      "description": "The engine that reads what people write in the thread, as a name from engines. Daggry seals what it read and what it understood. Absent: Daggry reads no words, a plain reply moves nothing, and only a review or daggry approve acts."
     },
     "rubrics": {
       "type": "array",
@@ -906,14 +912,6 @@ The tenant config has a published JSON Schema (draft 2020-12): [daggry-tenant-v1
           "description": "The groups whose members can start a run, and who must still be able to write to the repository. At least one group. Absent: everyone who can write to it.",
           "minItems": 1
         },
-        "workflows": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/reference"
-          },
-          "uniqueItems": true,
-          "description": "More workflows that can run, as references: project/name for a file of the repository, an alias/name for an entry of a catalog. The workflows of the triggers are allowed already."
-        },
         "require_approval": {
           "type": "array",
           "items": {
@@ -943,7 +941,7 @@ The tenant config has a published JSON Schema (draft 2020-12): [daggry-tenant-v1
           "$ref": "#/$defs/modelWorkflows"
         }
       },
-      "description": "The seven repository settings. In defaults they hold for every repository; in a projects entry they hold for one and replace the value of defaults, whole."
+      "description": "The six repository settings. In defaults they hold for every repository; in a projects entry they hold for one and replace the value of defaults, whole."
     },
     "trigger": {
       "oneOf": [
@@ -969,7 +967,7 @@ The tenant config has a published JSON Schema (draft 2020-12): [daggry-tenant-v1
             },
             "workflow": {
               "$ref": "#/$defs/reference",
-              "description": "The workflow that runs, as a reference. It is allowed on the repository without a listing in workflows. A repository that lacks it ignores the trigger."
+              "description": "The workflow that runs, as a reference. A repository that lacks it ignores the trigger."
             },
             "channels": {
               "type": "array",
@@ -1023,7 +1021,7 @@ The tenant config has a published JSON Schema (draft 2020-12): [daggry-tenant-v1
             },
             "workflow": {
               "$ref": "#/$defs/reference",
-              "description": "The workflow that runs, as a reference. It is allowed on the repository without a listing in workflows. A repository that lacks it ignores the trigger."
+              "description": "The workflow that runs, as a reference. A repository that lacks it ignores the trigger."
             },
             "channels": {
               "type": "array",
@@ -1072,7 +1070,7 @@ The tenant config has a published JSON Schema (draft 2020-12): [daggry-tenant-v1
             },
             "workflow": {
               "$ref": "#/$defs/reference",
-              "description": "The workflow that runs, as a reference. It is allowed on the repository without a listing in workflows. A repository that lacks it ignores the trigger."
+              "description": "The workflow that runs, as a reference. A repository that lacks it ignores the trigger."
             },
             "channels": {
               "type": "array",
@@ -1127,7 +1125,7 @@ The tenant config has a published JSON Schema (draft 2020-12): [daggry-tenant-v1
             },
             "workflow": {
               "$ref": "#/$defs/reference",
-              "description": "The workflow that runs, as a reference. It is allowed on the repository without a listing in workflows. A repository that lacks it ignores the trigger."
+              "description": "The workflow that runs, as a reference. A repository that lacks it ignores the trigger."
             },
             "channels": {
               "type": "array",
