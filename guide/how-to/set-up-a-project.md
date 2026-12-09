@@ -25,11 +25,11 @@ Start with the smallest file that is useful. It defines one command and one vali
 
 3. Commit both files. The next run uses them.
 
-From the next run, a step that lists `project/tests_pass` in its `approvals` runs the validator on a clean copy of the work. Daggry seals what a command validator reports as a measurement, and the validator passes when the outcome is `pass`. To report more than pass or fail, or to group validators in a list such as `core`, see [Add a validator](/guide/how-to/add-a-validator).
+From the next run, a step that lists `project/tests_pass` in its `approvals` runs the validator on the sealed change. Daggry seals what a command validator reports as a measurement, and the validator passes when the outcome is `pass`. To report more than pass or fail, or to group validators in a list such as `core`, see [Add a validator](/guide/how-to/add-a-validator).
 
-If your commands need tools, name an image that holds them: `image: docker.io/library/node:22`. If a fresh copy needs an install step, add `setup: [project/install]`, where `install` is a command in `commands`. Validators run later on the copy that `setup` left, so `setup` installs what a test needs. See [Build an image for your stack](/guide/how-to/prepare-images).
+If your commands need tools, name an image that holds them: `image: docker.io/library/node:22`. If the workspace needs an install step, add `setup: [project/install]`, where `install` is a command in `commands`. Validators run later in the same pod, on what `setup` left, so `setup` installs what a test needs. See [Build an image for your stack](/guide/how-to/prepare-images).
 
-If the install needs a private package token, name the variable in `env`: `install: { run: [npm, ci], env: [NPM_TOKEN] }`. Name a secret on a `setup` command only: it runs on the baseline, before the agent step. Validator commands run code that the agent wrote, so name no secret on them. See [Secrets](/reference/project-config#secrets).
+If the install needs a private package token, name the variable in `env`: `install: { run: [npm, ci], env: [NPM_TOKEN] }`. Name a secret on a `setup` command only: it runs before the agent step. Validator commands run code that the agent wrote, so name no secret on them. See [Secrets](/reference/project-config#secrets).
 
 ### Add a service
 
@@ -46,7 +46,7 @@ commands:
   test: { run: [sh, scripts/test.sh] }
 ```
 
-`image` names the image of the service, in the same form as the project's own image. You need no approval from the tenant admin. Daggry starts the service with the pod of each job, as a sidecar with its own entrypoint, and starts a command only when `ready` exits with 0. The service is empty for every try of a job and is shared by the commands of that try, so reset its state yourself: run the migrations in `setup`. The script reaches the service on `localhost` and the port of the image, here `postgresql://test:test@localhost:5432/app`. The `env` values are plain text in the repository: use a throwaway password, never a secret. For every key, see [`services`](/reference/project-config#services).
+`image` names the image of the service, in the same form as the project's own image. You need no approval from the tenant admin. Daggry starts the service in the run's pod, as a sidecar with its own entrypoint, when the first command runs, and keeps it until the run ends. A command starts only when `ready` exits with 0. A service restarts only when the pod does, and then it is empty, so reset its state yourself: run the migrations in `setup`. The script reaches the service on `localhost` and the port of the image, here `postgresql://test:test@localhost:5432/app`. The `env` values are plain text in the repository: use a throwaway password, never a secret. For every key, see [`services`](/reference/project-config#services).
 
 <FileTree kind="project" />
 

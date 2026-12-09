@@ -27,7 +27,7 @@ You do not have to trust the run. Check it.
 
 4. Keep the head somewhere you trust, away from the cluster, such as a ticket or a signed note. Records that someone drops after the last head you kept are then detectable.
 
-By default the command checks the whole trail of your tenant. To check one run and the chain links between its records, add `--run <run-id>`. A walk of one run cannot show that records of other runs were dropped. A full walk against the head you kept can. You can run the command with the read token: it needs no right to write.
+By default the command checks the whole trail of your tenant. To check one run, add `--run <run-id>`. A walk of one run cannot show that records of other runs were dropped. A full walk can, and `--head <digest>` with the head you kept shows that the newest records were cut off. You can run the command with the read token: it needs no right to write.
 
 ::: details Check the trail without the control plane
 Export the trail, pin the public key once, on the day you install Daggry, and verify offline against the key you pinned.
@@ -37,7 +37,7 @@ daggry export <dir>
 daggry verify --dir <dir> --key <file>
 ```
 
-To hand one run to someone else, export that run only with `daggry export --run <run-id> <dir>`. The directory then holds the records of the run, the chain links between them and the stored files they point at, and the same `verify` command checks it. `<dir>` is an empty directory for the trail, the stored files and the public key. `<file>` is a copy of the public key file that your team saved when it first trusted the installation. After `daggry key rotate`, the old key signs the record that names the new key, so the key you pinned first still checks the whole trail, and an entry that the old key signs after a rotation fails. A key taken from the same control plane proves less, because whoever runs it can offer a key of their own. See [Who can forge what](/guide/concepts/trust#what-a-seal-does-not-prove).
+To hand one run to someone else, export that run only with `daggry export --run <run-id> <dir>`. The directory then holds the entries of the run and the stored files they point at, and the same `verify` command checks it. `<dir>` is an empty directory for the trail, the stored files and the public key. `<file>` is a copy of the public key file that your team saved when it first trusted the installation. After `daggry key rotate`, the old key signs the record that names the new key, so the key you pinned first still checks the whole trail, and an entry that the old key signs after a rotation fails. A key taken from the same control plane proves less, because whoever runs it can offer a key of their own. See [Who can forge what](/guide/concepts/trust#what-a-seal-does-not-prove).
 :::
 
 <VerifyFlow />
@@ -74,7 +74,7 @@ The values are illustrative. For what each kind of record holds, see [What is in
 
 1. **Why was this version written?** Each record names its parents: the records it builds on. `spec-2` names `spec-1` and `input-1`, so you can walk from the second draft back to the reply that caused it, and from there to the issue. A change names the change before it and the replies since. See [What points at what](/reference/evidence-trail#what-points-at-what).
 2. **Who approved what?** An approval names one version, here `spec-2`, and stays bound to it. If a later version exists, the line ends with `superseded-by:` and its ID: the person approved the earlier version, and nobody has approved the new one yet. See [Superseded approvals](/reference/evidence-trail#superseded-approvals).
-3. **Could they approve, and who did the work?** The run lock, sealed when the first job starts, pins the groups and their members, and each specialist by the digest of its folder. `daggry verify` checks that the author of every approval is a member of the group the approval names. Every record an agent step sealed carries the specialist's reference, such as `project/developer`, and the same digest, so you can confirm which instructions the agent worked under. See [Stamped keys](/reference/envelope#stamped-keys).
+3. **Could they approve, and who did the work?** The run lock, sealed when the run's pod first starts, pins the groups and their members, and each specialist by the sha-256 digest of its folder (`sha256:<hex>`). `daggry verify` checks that the author of every approval is a member of the group the approval names. Every record an agent step sealed carries the specialist's reference, such as `project/developer`, and the same digest, so you can confirm which instructions the agent worked under. See [Stamped keys](/reference/envelope#stamped-keys).
 
 The conversation is in the trail too. A comment someone later edits or deletes on GitHub changes nothing: the sealed input and approval records are what count. See [Comments and approvals](/reference/conversation).
 

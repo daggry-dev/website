@@ -17,7 +17,7 @@ const protectedItems = [
   <figure class="dgm bd">
     <div class="dg-body">
       <div class="pod">
-        <p class="podl">Throwaway runner: one job, one workspace</p>
+        <p class="podl">The run's pod: one runner, one workspace</p>
         <div class="agent"><span class="av" aria-hidden="true">A</span>The agent</div>
         <span class="stem" aria-hidden="true" />
         <div class="zones">
@@ -44,7 +44,7 @@ const protectedItems = [
       <p class="outside">Never in the runner: the signing key and the forge key. The runner holds a read-only clone token for this one workspace, and the control plane pushes the sealed change.</p>
     </div>
     <figcaption class="cap">
-      Inside its runner an agent can edit files in the areas its specialist can write,
+      Inside its pod an agent can edit files in the areas its specialist can write,
       and only in a step that produces a change. What instructs it, what
       constrains it and what validates it are protected: an edit there is put back and recorded, and the step
       fails only if the control plane's recheck still finds a violation. Code enforces the rule.

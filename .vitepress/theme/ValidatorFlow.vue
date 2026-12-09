@@ -10,7 +10,7 @@ import DgIcon from './DgIcon.vue'
         <li>
           <div class="dg-node warm">
             <span class="dg-who">goes in</span>
-            <b>A clean copy of the workspace</b>
+            <b>The sealed change</b>
             <span class="dg-mono sample">run: [sh, scripts/links.sh]</span>
             <span>One sealed version. No agent process is running.</span>
           </div>
@@ -73,7 +73,7 @@ import DgIcon from './DgIcon.vue'
       </div>
     </div>
     <figcaption class="cap">
-      A command validator takes a clean copy of the workspace and reports an exit code and, optionally, findings and metrics.
+      A command validator takes the sealed change and reports an exit code and, optionally, findings and metrics.
       Daggry seals the report as a measurement. When its outcome is pass, the entry passes. The other entries that are not a person still run, and the work goes back with every failing finding.
     </figcaption>
   </figure>

@@ -67,7 +67,7 @@ A catalog cannot know the alias that pins it, so it cannot name an alias, and it
 | `else` | Names `daggry/human`, or a `project/` person validator, which is a requirement on the project. |
 | Lists | A list can name `catalog/` entries, `project/` entries and shipped validators such as `daggry/no_regression`, and can name `daggry/human`. `project/core` must not hold a shipped validator that the catalog's list adds, because Daggry refuses duplicates (`duplicate-validator`). |
 
-A catalog validator runs on the project's workspace, on a clean copy of the last sealed version, with the files of the catalog beside it and read-only. The working directory is the root of the project's workspace. `$DAGGRY_CATALOG` (see [Environment variables](/reference/project-config#environment-variables)) holds the path of the catalog's files, read-only, for a script that reads another file of the catalog, such as a list of licences. The paths in `run` are relative to the catalog's root.
+A catalog validator runs on the project's workspace, on the last sealed change, with the files of the catalog beside it and read-only. The working directory is the root of the project's workspace. `$DAGGRY_CATALOG` (see [Environment variables](/reference/project-config#environment-variables)) holds the path of the catalog's files, read-only, for a script that reads another file of the catalog, such as a list of licences. The paths in `run` are relative to the catalog's root.
 
 Every object is closed: a key this page does not define is refused. The file uses the strict [YAML subset](/reference/workflow-rules#yaml-subset).
 
@@ -130,7 +130,7 @@ Daggry refuses these files, among others.
 | A validator with `uses: catalog/licence_terms` | `uses` names a module of `daggry`, never a catalog entry. |
 | A validator with `runs: licence_scan` | A reference has an origin: `catalog/licence_scan`. |
 | A validator with `uses: daggry/command@1` | A reference has no version. |
-| An entry that names `project/dba`, used by a project with no `dba` | `missing-requirement`. A trigger starts no run of that workflow in that project and says nothing. `daggry run` is refused, and the first job ends the run with `run-refused`. |
+| An entry that names `project/dba`, used by a project with no `dba` | `missing-requirement`. A trigger starts no run of that workflow in that project and says nothing. `daggry run` is refused, and the first pod start ends the run with `run-refused`. |
 | `areas:` or `groups:` at the top level | An unknown key. A catalog holds no areas and no groups. |
 | A section other than `workflows`, `specialists`, `commands`, `validators` and `kinds` | An unknown key. The `validators` section holds validators and named lists. |
 | A specialist entry with no `path` | Nothing to read. |

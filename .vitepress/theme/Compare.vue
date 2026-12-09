@@ -9,7 +9,7 @@
     <div class="side good">
       <span class="tag">With Daggry</span>
       <div class="bub mono">validators run by code: 0 failed, sealed</div>
-      <p>Code ran the validators on a clean copy, wrote down the result and sealed it.</p>
+      <p>Code ran the validators on the sealed change, wrote down the result and sealed it.</p>
     </div>
   </div>
   <figcaption class="cap">

@@ -110,7 +110,7 @@ Four rules hold for every agent step.
 - **It reads the whole trail.** `consumes` sets the order of the steps and the lineage of the records, and nothing else. The specialist can read every record of the run, with the consumed versions first: the latest spec and plan, what people said since, and the findings that still fail.
 - **The workflow names only the lead.** Whether the lead hands part of the work to a subagent or to another specialist is the specialist's own business, and the workflow never sees it.
 - **It can ask.** When the specialist needs something only a person knows, it posts a question in the thread, and the run waits for the reply. The reply is sealed as input.
-- **It writes only when it produces a change.** A step that produces `daggry/change` can write the workspace, inside the `writes` of its specialist. Any other step gets the workspace read-only. A write outside what the step can write is put back to the content it had before the step wrote it, which for a protected path is the baseline, and recorded as a `protected-restored` observation. The step does not fail for it, and a put-back adds no try beyond the one it happened in. See [What a step can write](/reference/protected-paths#what-a-step-can-write) and [Enforcement](/reference/protected-paths#enforcement).
+- **It writes only when it produces a change.** A step that produces `daggry/change` can write the workspace, inside the `writes` of its specialist. The runner discards the writes of any other step when it ends. A write outside what the step can write is put back to the content it had before the step wrote it, which for a protected path is the baseline, and recorded as a `protected-restored` observation. The step does not fail for it, and a put-back adds no try beyond the one it happened in. See [What a step can write](/reference/protected-paths#what-a-step-can-write) and [Enforcement](/reference/protected-paths#enforcement).
 
 **Sealed:** each kind in `produces`. Every record carries the specialist's reference and the digest of its folder, so the trail shows who did the work and under which version of the instructions.
 
@@ -263,7 +263,7 @@ The value is a list of area references. An area is a named group of paths that t
 | When | When the step has passed and later steps can use its change. |
 | For how long | For every later step of the run. A changed or missing frozen file is put back and recorded as a `protected-restored` observation. The step does not fail for it. See [Enforcement](/reference/protected-paths#enforcement). |
 | A step that froze nothing | Has not passed. The try counts as an attempt. Nothing is checked when the file is loaded, so a repository with no tests yet loads. |
-| `daggry/fails_on_baseline` | Valid only on a step with `freeze`. It passes when a frozen test for every criterion of the plan fails on the baseline. See [Baseline proof](/reference/validators#baseline-proof). |
+| `daggry/fails_on_baseline` | Valid only on a step with `freeze`. It passes when a frozen test for every criterion of the plan fails on the change of the test step: the baseline plus the stub. See [Baseline proof](/reference/validators#baseline-proof). |
 
 Only a person can open a frozen path, and only one path at a time. A specialist that believes a frozen file is wrong asks in the thread and names the path. A yes from a member of the group that is asked, or of `default_group`, opens that path for the next attempt, and Daggry seals the grant as an approval. The path can be a new one. See [Frozen paths](/reference/protected-paths#frozen-paths).
 
@@ -283,7 +283,7 @@ attempts: 5
 | Absent | The tenant's `limits.attempts`. Where the tenant sets none, 10. |
 | Highest value | The tenant's `limits.attempts`. A file that asks for more is refused. |
 | What counts | Each try, once. A try is one run of the step, whether or not it seals a version, and however many records it seals. |
-| What does not count | A step that runs again because an earlier step was reworked, a retry of a job after a crash or another infrastructure failure, and a reply in the thread with no new version. |
+| What does not count | A step that runs again because an earlier step was reworked, a new pod after a crash or another infrastructure failure, and a reply in the thread with no new version. |
 
 For what happens when a step has used its attempts, see [Bounds](/reference/workflow-rules#bounds).
 
@@ -323,7 +323,7 @@ These records do not depend on the steps.
 
 | Record | How many | Parents |
 |---|---|---|
-| `run-lock`, then `work-item` | One each | None |
+| `work-item`, then `run-lock` | One each | None |
 | A run input, such as a `spec` | One for each kind in `inputs` other than `daggry/work_item`, when a person hands it in | The work item |
 
 ### An agent or command step seals
@@ -331,7 +331,7 @@ These records do not depend on the steps.
 | Record | How many | When |
 |---|---|---|
 | Each kind in `produces` | One version for each attempt that sealed it | The step handed the kind in. For `change`: the step changed the workspace. |
-| `measurement`, label `red` | One for each criterion of the plan. They share the id `<step>-red`, and the field `criterion` tells them apart. | The step has `freeze` |
+| `measurement`, label `red` | One for each criterion of the plan, all read from one run of the canonical validator. They share the id `<step>-red`, and the field `criterion` tells them apart. | The step has `freeze` |
 
 - **Frozen files:** a `change` of a step with `freeze` also holds the set of frozen paths and their file digests.
 - **Who did it:** a record of an agent step carries the specialist's reference and the digest of its folder. A record of a command step carries no specialist.
@@ -345,7 +345,6 @@ Each entry of `approvals` seals its own record, bound to the digest of the versi
 |---|---|---|
 | Command validator | `measurement`, label `head` | One for each command validator. |
 | `daggry/limit`, `daggry/rubric` or a shipped validator | `verdict` | One for each entry |
-| `daggry/no_regression` | `measurement`, label `base` | One in a run, when the baseline is not measured yet |
 | Person validator | `approval` or `input` | One for each reply: an `approval` for a yes, an `input` for anything else |
 
 A named list seals nothing of its own: the trail holds what its members seal. The entries that are not a person validator all run, even after one did not pass. A person validator is asked only after everything before it passed, so after the first non-pass it seals nothing for that version.
@@ -381,11 +380,11 @@ To predict a trail, walk the workflow in its derived order and apply the tables.
 
 | Step | Records | How many |
 |---|---|---|
-| The start | `run-lock`, `work-item` | 1 each |
+| The start | `work-item`, `run-lock`, and `base` when a step lists `daggry/no_regression` | 1 each. The runner seals `base` after `setup` and before the first step, with the id `base` and no step stamp. |
 | `pm` | `spec`, then an `approval`, or an `input` for each reply that is not a yes | 1 to 4 specs, 1 approval |
 | `architect` | `plan`, then an `approval` or inputs | 1 to 10 plans with the default of 10 attempts, 1 approval |
 | `test_writer` | `change` with the frozen tests, the `red` measurements and the verdict of `daggry/fails_on_baseline` | 1 to 3 changes. For each: 1 `red` measurement for each criterion, 1 verdict |
-| `dev` | `change`, then measurements and verdicts | 1 to 5 changes. For each: 1 measurement for `project/test` and 1 for `org/licence_terms`, then 3 verdicts (`project/no_skips`, `daggry/no_regression`, `daggry/coverage`). 1 `base` measurement the first time. |
+| `dev` | `change`, then measurements and verdicts | 1 to 5 changes. For each: 1 measurement for `project/test` and 1 for `org/licence_terms`, then 3 verdicts (`project/no_skips`, `daggry/no_regression`, `daggry/coverage`). |
 | `open` | `observation`, `effect-delivered` | 1, and 1 more each time the step runs again |
 | `code_review` | `project/review` | 1, and 1 more each time the step runs again |
 | `merge` | An `approval`, or an `input` for each reply that is not a yes. Then `observation`, `effect-delivered`. | 1 approval, 1 observation |

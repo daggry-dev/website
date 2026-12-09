@@ -19,7 +19,7 @@ runs: project/export_data
 |---|---|---|---|
 | `daggry/agent` | Step | `lead` (required), `attempts`, `freeze` | Starts the specialist's coding agent in a runner. Seals each kind in `produces`. See [An agent step](/reference/workflow-schema#an-agent-step). |
 | `daggry/command` | Step | `runs` (required), `freeze` | Runs a command in a runner, with no agent. Seals each kind in `produces`. See [A command step](/reference/workflow-schema#a-command-step). |
-| `daggry/command` | Validator | `runs` (required), `report`, `report_file`, `preview`, `subjects`, `reads`, `reruns` | Runs a command on a clean copy of the workspace. Seals a `measurement`. |
+| `daggry/command` | Validator | `runs` (required), `report`, `report_file`, `preview`, `subjects`, `reads`, `reruns` | Runs a command on the sealed change, in the run's pod. Seals a `measurement`. |
 | `daggry/revert` | Step | None | Reverts the merged commits of the run that `reverts` names in the work item, with no agent. Seals a `daggry/change`. See [Undo a merged change](/guide/how-to/undo-a-merged-change). |
 | `daggry/open_pull_request` | Step | None | Delivers a result. Seals an `observation` with the event `effect-delivered`. See [Effects](#effects). |
 | `daggry/merge_pull_request` | Step | `update` | Delivers a result as above. `update` is `when-behind` (the default) or `never`. See [Effects](#effects). |
@@ -35,6 +35,8 @@ runs: project/export_data
 
 `daggry/claude-code` is the engine module that Daggry ships. Other engine modules can follow. Each engine module names the instruction files and config directories of its engine, and they are protected paths. For `daggry/claude-code` the closed set is `**/CLAUDE.md`, `**/CLAUDE.local.md` and `.claude/**`. An entry of `engines` in the tenant config names one: `engines.coder: { uses: daggry/claude-code, credential: MODEL_CREDENTIAL }`. Two entries can use one module with two credentials, and an entry can list `fallback` engines to try when it does not answer. See [Engine failure](/reference/workflow-rules#engine-failure). For the keys of a trigger, see [triggers](/reference/tenant-config#triggers).
 
+The `tools` of a specialist name what its agent can use. For `daggry/claude-code` the names are `read` (read files), `search` (search files), `edit` (change files) and `run` (run commands). The loader refuses any other name. Every agent step also has `submit`, which hands in a record, and `validate`, which previews a validator. Neither is named in `tools`.
+
 - **An agent never decides.** See [Validators](/reference/validators#one-concept).
 - **Some modules are listed directly.** A step lists the three shipped validators and `daggry/human` with no entry of their own: `daggry/coverage`, `daggry/no_regression`, `daggry/fails_on_baseline` and `daggry/human`. The schema refuses `daggry/agent`, `daggry/command`, the two effects, `daggry/rubric` and `daggry/limit` in `approvals`, because the last two need keys.
 - **A `daggry/human` that a step lists directly asks the default group.** It asks the tenant's `default_group` about the one kind the step produces, and its limits are the tenant's. The loader adds it where a tenant forces an approval. See [Forced approvals](/reference/approvals#forced-approvals).
@@ -47,9 +49,9 @@ A part is a process of the deployment. A part runs modules, and no file names a 
 
 | Part | Runs | What it does |
 |---|---|---|
-| Conductor | No module | Decides which step runs next, and leases each job to one runner. |
+| Conductor | No module | Decides which step runs next, and leases the job of a run to one runner. |
 | Control plane | The effects, the trigger modules and `daggry/limit` | Holds the keys, checks results and seals the evidence trail. It also makes the calls of model validators, reads replies (the reader) and runs the egress proxy that holds the engine credential and measures spend. |
-| Runner | `daggry/agent`, `daggry/command` and the engine modules | Runs the steps of one job in a throwaway environment. |
+| Runner | `daggry/agent`, `daggry/command` and the engine modules | Runs the steps of one run in the run's pod. |
 | Store | No module | Keeps the evidence trail and the files it points at. |
 
 For where each part runs, see [The parts and where they run](/guide/concepts/parts).
@@ -61,48 +63,38 @@ Some names have no key in any file, because the installation provides them. Each
 | Provided | What it covers | Where a file chooses |
 |---|---|---|
 | The forge | The repositories of the installation, who can write to each, the lookup of a login, the events that start triggers, the channel `github-issue` and the identity prefix `github:`. For software, the forge is a GitHub App. | `exclude`, `start`, `groups` and `channels` in the [tenant config](/reference/tenant-config) |
-| The runner | The runner bundle, the default runner image and the services that run beside the commands of a job. | `image` and `services` in the [project config](/reference/project-config), `registries` in the [tenant config](/reference/tenant-config) |
+| The runner | The runner, the default runner image and the services that run beside the commands of a run. | `image` and `services` in the [project config](/reference/project-config), `registries` in the [tenant config](/reference/tenant-config) |
 | Secrets | The credential of each engine and registry, the secrets that a command names, the key of the GitHub App and the signing key. A secret is an environment variable of the control plane. A file names a variable and never holds its value. | `credential` of an entry of `engines` or `registries`, `env` of a command |
 | Engine cost | The cost of each provider request, which the engine module reports in `limits.unit`. | `limits.unit` in the [tenant config](/reference/tenant-config#limits) |
 
 No key names the forge. Identities are written `github:<login>`. Other forges are an [open point](/roadmap#open-points).
 
-## The job pod
+## The run pod
 
-A job runs in one pod, in the runner namespace, under the `restricted` Pod Security profile: no privileged container, no privilege escalation, and no service-account token. The profile forbids changing the user id at run time, so each role has its own container with its own `runAsUser`. All containers except the init container start the runner bundle as their entrypoint, each in one role, and the pod has `fsGroup` 10000.
+A run has one pod, named `daggry-run-<run-id>`, in the runner namespace (`daggry-runners` by default), under the `restricted` Pod Security profile: no privileged container, no privilege escalation, and no service-account token. The pod has the labels `app.kubernetes.io/managed-by: daggry` and `daggry.dev/run: <run-id>`. It holds the workspace of the run from the first step to the last, and it ends when the run ends or is parked. A run that waits for a person keeps its pod, and the pod counts against `limits.max_jobs`.
 
-| Container | User id | Holds | What it does |
-|---|---|---|---|
-| `bundle` (init) | 10001 | Nothing | Copies the runner bundle into the volume `bundle` and ends. |
-| `runner` | 10001 | The job token and the read-only clone token, both in the volume `token`, which only this container mounts | Claims the job and clones the workspace. At the start of every pod it runs `setup` on the baseline, before the agent step, and runs command steps. It builds the commit from the work tree, runs the boundary scan and hands in the change and the drafts. |
-| `agent` | 10002 | No token | Runs the coding agent of an agent step in the work tree, when the runner asks. It reaches the engine and the `submit` and `validate` tools only through its own socket of the runner, so it never sees a token. |
-| `validators` | 10003 | No token | Runs the commands of the command validators on the clean copy, when the runner asks, and writes their reports into `clean`. |
-| A service | The image's own | Nothing | A sidecar with its own entrypoint. See [`services`](/reference/project-config#services). |
+The pod has one container, `runner`, which starts from the project's image and runs as user id 1000, and one sidecar for each [service](/reference/project-config#services). The project's image holds no Daggry software. The runner is a self-contained program that holds git and the runtime of the engine, published for `amd64` and `arm64`. The launcher copies it from `images.runner` onto the `cache` claim of the project, under `/cache/daggry`, when it creates the claim and whenever `images.runner` changes, and the container starts it from there as its entrypoint. The agent and the runner share the container. The runner holds the job token and the read-only clone token. It clones the workspace, runs `setup`, the command steps, the coding agent of an agent step and the validators, builds the commit and hands in the change and the drafts.
 
-| Volume | Mounted in | Holds |
-|---|---|---|
-| `bundle` | `runner`, `agent`, `validators`, read-only | The runner bundle. |
-| `token` | `runner` | The job token and the clone token. |
-| `gitdir` | `runner` | The git directory of the workspace. |
-| `workspace` | `runner`, `agent` | The work tree, with no `.git`. |
-| `clean` | `runner`, `validators` | The clean copy of the sealed change that the validators measure, and their reports. |
-| `cache` | `runner` | The home directory and the tool caches that `setup` fills, such as `CARGO_HOME`, for this pod. |
-| `socket-agent`, `socket-validators` | The runner and the one container that uses it | One Unix socket each. |
-| `home` and `tmp` | One pair for each container | The writable home and temporary directory. The `validators` container starts with its own writable copy of `cache` as its home and tool home. |
+A command and the agent get the image's own environment, so `PATH` and the tool homes of the image survive, then the `DAGGRY_` variables and the variables that the `env` of the command names. `HOME` and `CARGO_HOME` point into `cache`. No token is in any of them. The agent reaches the engine through a relay on `localhost` that the runner serves. The relay adds the job token and forwards the call to the egress proxy of the control plane, which holds the engine credential. The agent holds no token.
 
-Four rules keep the agent from the token and from the commit.
+| Volume | Holds |
+|---|---|
+| `workspace` | An `emptyDir` with the work tree and its git directory, from the first step to the last. A replacement pod clones the run branch into a new one. |
+| `cache` | One persistent volume claim for each project, which the launcher creates. It holds the runner under `/cache/daggry`, the home directory and the tool caches that `setup` fills, such as `CARGO_HOME`. Node affinity keeps the pods of a project on one node pool, and they share the claim on its node. |
 
-- **One socket for each container.** The runner serves one Unix socket for the `agent` and one for the `validators`, each in a directory that only the runner and that container mount. The runner accepts a connection only when the user id of the peer (`SO_PEERCRED`) is the expected one: 10002 for `agent`, 10003 for `validators`. There is no TCP loopback and no directory that every container can write.
-- **The git directory is not in the agent's volume.** The runner reads the changes with `--git-dir` and `--work-tree`, with hooks and repository-level config disabled, and builds the commit from the work tree. Nothing the agent writes can run in the runner or change which tree is pushed.
-- **No token reaches the agent or the validators.** The runner adds the job token to the calls that the agent relays through its socket, and hands in only the kinds that the step produces. A measurement comes from the `validators` container and never from the agent.
-- **Nothing runs between steps.** The runner stops the processes of the `agent` container when a step ends. The agent cannot write `cache` or the validators' copy of it.
+A step's change is what git tracks. The runner commits the work tree with `git add --all`, so `.gitignore` decides what is left out: `target/` stays out when `.gitignore` lists it, and a changed `Cargo.lock` is part of the change. `setup` and the validators run on the sealed tree. The files they write are untracked, so they stay out of the change unless a step commits them. Before a validator runs, the runner removes its `report_file`. When a step that produces no change ends, the runner discards its writes to tracked files.
 
-The change travels in four steps:
+The change travels in three steps:
 
-1. The runner commits the work tree and sends the git objects of the commit to the control plane.
-2. The control plane scans them against the boundary rules, pushes the objects unchanged to the branch `daggry/<run-id>` and seals the `change`. It refuses a draft whose `revision` is not the commit that it pushed.
-3. The runner checks out that commit into `clean`.
-4. The `validators` container measures `clean`, so every measurement is of the commit that is sealed, pushed and delivered. The control plane checks that the `revision` of a measurement is the last sealed change.
+1. The runner commits the work tree, with hooks and repository config disabled, and sends the git objects of the commit to the control plane.
+2. The control plane scans them against the boundary rules, pushes the objects unchanged to the branch `daggry/<run-id>` and seals the `change`. It refuses a draft whose `revision` is not the commit that it pushed. The push comes before the step ends.
+3. The validators run on the tree of the sealed commit, in the same pod. The control plane checks that a measurement of a change names the last sealed change. The `base` measurement names none.
+
+So the branch `daggry/<run-id>` on GitHub holds the last sealed commit. If the pod is lost, Daggry starts a new pod that clones the branch and continues. See [Pod starts](/reference/workflow-rules#pod-starts).
+
+::: warning What the pod does not isolate
+The agent shares the container, the workspace and the cache with the runner and the validators. The agent can write untracked files and start processes that outlive its step. A validator measures the work tree as it stands, so such a file or process can change a measurement. The agent can also write the cache, which the validators read and which holds the runner. A process that the agent starts runs as the same user as the runner and can read the tokens of the runner. The tokens are narrow: the job token submits results for one job and calls the engine through the proxy of the control plane, and the clone token reads one repository. The protected paths, the boundary scan, the review of the pull request and `run_max_spend` still hold. The [Roadmap](/roadmap#security-hardening) lists the isolation of the agent as hardening.
+:::
 
 ## Effects
 

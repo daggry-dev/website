@@ -22,7 +22,7 @@ Three rules apply to every reference.
 
 An origin that is not `daggry`, `project` or a catalog alias, or `catalog/` outside a catalog file, refuses the run (`unknown-origin`). A known origin that does not define the name is `unresolved-reference`.
 
-Daggry resolves every reference when the first job of the run starts and pins its digest in the run lock.
+Daggry resolves every reference when the run's pod first starts and pins its digest in the run lock.
 
 These values are not references: `default_group`, `group`, `engine`, `report`, a channel, a step name, a group in `start`, an identity such as `github:anna`, the `credential` of an engine and the keys of `meta`, such as `daggry/run`.
 
@@ -97,17 +97,17 @@ A name means one thing, so Daggry refuses anything that would give it two meanin
 
 ## When each check runs
 
-A file is checked twice: for its shape when it is read, and for its names at the trigger and again when the first job of a run starts. The tenant config is checked when it is saved, because only then can Daggry ask GitHub. For each cause and its record, see [Start checks](/reference/workflow-rules#start-checks).
+A file is checked twice: for its shape when it is read, and for its names at the trigger and again when the run's pod first starts. The tenant config is checked when it is saved, because only then can Daggry ask GitHub. For each cause and its record, see [Start checks](/reference/workflow-rules#start-checks).
 
 | File | What is checked | When |
 |---|---|---|
 | Workflow file, project config, catalog | The shape: the keys, the closed values and the strict YAML subset. | The file is read |
-| Workflow file, project config, catalog | The names: every reference resolves in its origin, in the sort its slot needs. | The trigger or request, and the first job of the run |
-| Workflow file, project config, catalog | Every `project/` requirement of a catalog entry is met. A trigger skips a repository that fails this, and says nothing. | `daggry run`, and the first job of the run |
+| Workflow file, project config, catalog | The names: every reference resolves in its origin, in the sort its slot needs. | The trigger or request, and the run's first pod start |
+| Workflow file, project config, catalog | Every `project/` requirement of a catalog entry is met. A trigger skips a repository that fails this, and says nothing. | `daggry run`, and the run's first pod start |
 | Tenant config | The shape and the rules inside the document: the groups that `start`, `default_group` and `effect_needs_group_of` name, a `default_group` where `require_approval` or `model_workflows` appears. See [Names that resolve in the tenant config, and when](/reference/tenant-config#names-that-resolve-in-the-tenant-config-and-when). | The document is saved |
 | Tenant config | The names at GitHub: each login in a group (`unknown-login`) and each repository in `exclude` and `projects` (`unknown-repository`). Daggry stores the id of each, so a rename keeps its meaning. | The document is saved |
 | Tenant config | Each catalog digest: the commit must exist in `source` and its `catalog.yaml` must load. A failure refuses the save. | The document is applied |
-| Tenant config | A workflow that lists `daggry/human` when the document has no `default_group`; a specialist `engine` that the tenant config lacks; the `group` of a person validator; an image that cannot be resolved to a digest (`image-unresolved`); a rubric whose digest is not in `rubrics`. | The first job of the run |
+| Tenant config | A workflow that lists `daggry/human` when the document has no `default_group`; a specialist `engine` that the tenant config lacks; the `group` of a person validator; an image that cannot be resolved to a digest (`image-unresolved`); a rubric whose digest is not in `rubrics`. | The first pod start of the run |
 
 A trigger that cannot start a run seals `start-refused` with the error code, and posts one line where a thread exists. A run that is accepted is checked again when its lock is sealed, and ends `failed` with `run-refused` and the reason. For the errors, see [Load errors](/reference/workflow-rules#load-errors).
 

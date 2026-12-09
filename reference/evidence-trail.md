@@ -11,7 +11,7 @@ A trail holds ten kinds of record. Code seals every one of them: no agent and no
 | Caused by | Kind | What it is | Sealed when |
 |---|---|---|---|
 | The start of a run | `daggry/work_item` | The objective: what was asked, who asked it at which tier, and which run it follows. | The run is accepted. Always the first record. |
-| | `daggry/run_lock` | What the run pinned: the workflow, the order of its steps, every reference it resolved, the groups with their members, who started the run and by which rule, the baseline, the limits and the digest of the tenant view. | The first job of the run starts. Only `run-parked`, `run-stopped` and `run-refused` can come before it. |
+| | `daggry/run_lock` | What the run pinned: the workflow, the order of its steps, every reference it resolved, the groups with their members, who started the run and by which rule, the baseline, the limits and the digest of the tenant view. | The run's pod first starts. Only `run-parked`, `run-stopped` and `run-refused` can come before it. |
 | A step's work | `daggry/spec` | What the work must achieve. | An agent step that produces `daggry/spec` hands one in, or a person hands one in as a run input. |
 | | `daggry/plan` | How the work is built and proved: the criteria. | An agent step that produces `daggry/plan` hands one in. |
 | | `daggry/change` | A version of the workspace and the paths that changed. | A step that produces `daggry/change` changed the workspace. |
@@ -78,7 +78,7 @@ A run that ends seals exactly one observation that says how. Read that record fi
 | `stopped` | `run-stopped` with its reason, or `wait-expired`. |
 | `succeeded` | None. The last step seals its own records. |
 
-A revert run that merges adds one more record, `reverted-by`, to the trail of the run it reverted. A `step-failed` observation is the failure of one try of a job, with the number of the try. It ends a run only in the cases of [How a run ends](/reference/kinds#how-a-run-ends). For every event and field, see [`daggry/observation`](/reference/kinds#daggry-observation).
+A revert run that merges adds one more record, `reverted-by`, to the trail of the run it reverted. A `step-failed` observation is the failure of one step, with the number of the pod start. It ends a run only in the cases of [How a run ends](/reference/kinds#how-a-run-ends). For every event and field, see [`daggry/observation`](/reference/kinds#daggry-observation).
 
 ## One run, record by record
 
@@ -109,7 +109,7 @@ What a validator reads decides what it can rest on.
 
 | Validator | Reads |
 |---|---|
-| A command validator | The work itself, on a clean copy. Its report becomes a `measurement`, and every field Daggry fills in it is `derived`. |
+| A command validator | The work itself, on the sealed change. Its report becomes a `measurement`, and every field Daggry fills in it is `derived`. |
 | A model validator | The trail. Its verdict rests on the model's answer, which is `assessed` and counts once a person has approved the rubric. |
 | A shipped validator | The trail. It can read a `claimed` field as data, such as the criteria of a plan, but its verdict rests on what code derived. `daggry/coverage` reads the criteria and passes only on the findings of a command validator. |
 | A limit | `derived` facts only: the [facts of a change](#the-facts-of-a-change) and the numbers of a measurement. |

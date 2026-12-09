@@ -47,7 +47,7 @@ A command validator runs a script of yours. The script exits with 0 when the wor
 | `project/summaries` | The validator you wrote. The origin `project` is your project config. |
 | `org/house_style` | A validator that the catalog `org` holds for every project of your organisation. |
 
-Daggry runs the command on a clean copy of the workspace, after the agent has finished, and seals what it reports as a measurement. The validator passes when the outcome of the measurement is `pass`.
+Daggry runs the command on the sealed change, after the agent has finished, and seals what it reports as a measurement. The validator passes when the outcome of the measurement is `pass`.
 
 - A run takes your validators from the baseline. The files that the `run` of a command names are protected paths, so an agent cannot pass by weakening its validator.
 - Your validators count as evidence with no setup.
@@ -129,7 +129,7 @@ The model reads the evidence trail and answers `pass` or `fail`, with text it qu
    2. Add the digest to `rubrics` in the tenant config and run `daggry tenant apply <file>`.
    3. Start the run.
 
-   A run whose rubric is not approved ends `failed` at its first job with `run-refused` and the reason `rubric-not-approved`. No attempt is spent and no engine money. See [`rubrics`](/reference/tenant-config#rubrics).
+   A run whose rubric is not approved ends `failed` at its first pod start with `run-refused` and the reason `rubric-not-approved`. No attempt is spent and no engine money. See [`rubrics`](/reference/tenant-config#rubrics).
 
 For every key, see [A model validator](/reference/validators#a-model-validator).
 

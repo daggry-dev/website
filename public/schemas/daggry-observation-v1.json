@@ -47,7 +47,7 @@
       "type": "integer",
       "minimum": 1,
       "x-fact-class": "derived",
-      "description": "With step-failed: which try of the job failed, counted from 1 for the first start."
+      "description": "With step-failed: which pod start of the run failed, counted from 1 for the first start."
     },
     "reason": {
       "type": "string",
@@ -98,7 +98,7 @@
       "type": "string",
       "minLength": 1,
       "x-fact-class": "derived",
-      "description": "With tenant-applied: the digest of the tenant config that was applied."
+      "description": "With tenant-applied: the digest of the stored resolved view of the tenant config that was applied."
     },
     "changes": {
       "type": "array",

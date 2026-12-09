@@ -17,7 +17,7 @@ A workflow lives in one of two places.
 
 Three rules hold in both cases.
 
-- **The file is read from the baseline.** The baseline is the head of the default branch when the first job starts, for every trigger, and the run lock seals its commit id as `baseline`. A run that a pull request starts reads `.daggry/` from the base branch, never from the head of the pull request, so a pull request cannot change the rules that decide on it. Nothing a step writes during the run changes the workflow, and `.daggry/**` is protected.
+- **The file is read from the baseline.** The baseline is the head of the default branch when the run's pod first starts, for every trigger, and the run lock seals its commit id as `baseline`. A run that a pull request starts reads `.daggry/` from the base branch, never from the head of the pull request, so a pull request cannot change the rules that decide on it. Nothing a step writes during the run changes the workflow, and `.daggry/**` is protected.
 - **The digest is pinned.** The run lock holds the digest of the text. A workflow never changes during a run.
 - **A workspace never assigns itself a workflow.** A trigger does, or the person who starts the run with `daggry run --workflow <reference>`. That person must be able to write to the repository and, where `start` is set, be a member of one of its groups. See [CLI](/reference/cli).
 
@@ -175,16 +175,14 @@ Everything that repeats has a number, so no run goes on without end.
 | A wait for a person | `wait` | The person validator's entry, at most the tenant's `limits.wait`. Daggry's defaults apply where the tenant sets none. |
 | One try of a step: time and spend | `timeout` and `max_spend` of a specialist, `timeout` of a command | The specialist or the command, at most the tenant's `limits.timeout` and `limits.max_spend`. |
 | A run's spend | `limits.run_max_spend` | Tenant config. |
-| Jobs that run at one time | `limits.max_jobs` | Tenant config. |
-| Tries of one job, including the first start, after a crash or a provider failure | `jobs.maxAttempts` | The installation. Not a tenant setting. |
-| Time of one run | `limits.run_timeout` | Tenant config, in seconds, counted from the start of the first job. Waits and parking count, so set it above `limits.wait`. Absent: none. |
+| Run pods that exist at one time, waiting runs included | `limits.max_jobs` | Tenant config. |
+| Pod starts of one run, the first included | `jobs.maxAttempts` | The installation. Not a tenant setting. |
+| Time of one run | `limits.run_timeout` | Tenant config, in seconds, counted from the start of the run's first pod. Waits and parking count, so set it above `limits.wait`. Absent: none. |
 | Runs of one trigger at one time | `concurrency` | The trigger. Absent: 1. |
 | Runs of one trigger in one repository that are not final or whose pull request is open | `max_prs` | The trigger. Absent: no limit of its own. A cap, not a rate. |
 | Runs on one repository at one time | One | Daggry. Not a setting. |
 
 For the tenant's keys, see [Limits](/reference/tenant-config#limits).
-
-**Tries of a job.** A job is one per run by default, and the steps of the run share it. `jobs.maxAttempts` counts consecutive starts of the job with no sealed record in between. The count restarts at 1 whenever a record is sealed, so a kill at step 1 and another at step 4 do not exhaust a bound of 3. A new try starts only when a runner is lost, a start fails or a try ends with `error`. Engine failures and crashes share the count. Waiting for a person is not a try: the run parks the job, and the resume in a new runner is not a new try. After a kill, the new try continues at the step that was running. If the change of that step is sealed, the new try runs only the validators on that sealed change. If it is not sealed, the step runs again from its start. Daggry seals `step-failed` only when a step ends in a failure, never for a kill. A killed try gets a `usage` record only if the proxy had recorded spend before the kill, and the new try seals the spend seen so far.
 
 **When a step has used its attempts**, one of two things happens, and Daggry seals an `observation` with the event `attempts-exhausted`.
 
@@ -196,21 +194,32 @@ For the tenant's keys, see [Limits](/reference/tenant-config#limits).
 
 A try that runs out of time or spend fails, and it counts as an attempt. A wait for a person that expires ends the run `stopped`, with an `observation` with the event `wait-expired`. A run that passes `limits.run_timeout` ends `failed` with `run-timeout`: the control plane checks the limit at each poll, in every state that is not final, and needs no heartbeat to do it. While a run is `parked`, the `wait` timer of a person validator pauses.
 
-A run ends `failed` with exactly one of seven records: `attempts-exhausted` (reason `failed` or `code`), `spend-exceeded`, `parking-expired`, `run-timeout`, `run-refused`, `head-changed` or `base-conflict`. The reason `code` means that a code or limit entry did not pass and no step can take the work back. `step-failed` is the failure of one try of a job. It ends a run only in the cases of the next paragraph.
+A run ends `failed` with exactly one of seven records: `attempts-exhausted` (reason `failed` or `code`), `spend-exceeded`, `parking-expired`, `run-timeout`, `run-refused`, `head-changed` or `base-conflict`. The reason `code` means that a code or limit entry did not pass and no step can take the work back. `step-failed` is the failure of one step. It ends a run only in the cases of the next paragraph.
 
-Three more endings have no record of their own. They end the run `failed` with `attempts-exhausted` and the reason `failed`: a command step that exits non-zero, a job that uses up `jobs.maxAttempts` after crashes or lost leases, and an `error` that cannot be tried again. A repository that is removed from the installation ends its open runs the same way.
+Three more endings have no record of their own. They end the run `failed` with `attempts-exhausted` and the reason `failed`: a command step that exits non-zero, a run that uses up `jobs.maxAttempts` pod starts, and an `error` after the last start. A repository that is removed from the installation ends its open runs the same way.
+
+### Pod starts
+
+A run has one pod. `jobs.maxAttempts` counts the starts of that pod, the first included. The count restarts only when a parked run is resumed. The value `3` allows two replacements. A pod start is never an attempt of a step.
+
+- **A lost pod costs one start.** A pod that is killed, lost or fails to start is replaced by a new pod for the same run. Daggry replaces a pod as soon as it sees it gone. A pod that is not `Running` within `runner.startTimeout` of its creation (10 minutes by default) counts as a failed start. A lost pod's entry in `status` gets the state `failed`. The new pod clones the branch `daggry/<run-id>`, which holds the last sealed commit, or the baseline when nothing is sealed yet. It runs `setup` again, then continues at the step that was interrupted. A service restarts only when the pod does.
+- **A step that ran and exited non-zero is a `fail`.** It never starts a new pod. The work of an agent step goes back for rework. A command step has no agent, so the run ends `failed`.
+- **An `error` ends the pod.** `error` means Daggry could not run the work: setup failed, a service was not ready, the validators could not run, or a command ran out of memory. Daggry replaces the pod, and the replacement costs one start.
+- **After the last start that `jobs.maxAttempts` allows, the run ends `failed`.** Daggry seals `attempts-exhausted` with the reason `failed`, except after a provider failure, where the run is parked: see [Engine failure](#engine-failure).
+- **A replacement pod reruns the interrupted step.** The exception is a step whose latest try sealed a change that has no validation yet: then only the validators that have no record on that change run again. This covers a pod lost during validation. Daggry seals `step-failed` when a step fails, never for a lost pod. A lost pod gets a `usage` record only if the proxy had recorded spend before the loss, and the replacement seals the spend seen so far.
+- **Waiting for a person is not a pod start.** The run keeps its pod while it waits for a plan approval or a review. A pod that is lost during a wait is replaced when the run resumes, and the replacement costs one start.
 
 ### Queue
 
-A run is open until it reaches a final state (`succeeded`, `failed` or `stopped`). Daggry holds the repository lock and a `concurrency` slot of the trigger only while a run is `running`: a job is active, or an effect is being applied. A run that is `waiting` (for a person, or for required status checks) or `parked` holds neither. When it can continue, it is `queued` again and keeps its run lock.
+A run is open until it reaches a final state (`succeeded`, `failed` or `stopped`). Daggry holds the repository lock and a `concurrency` slot of the trigger only while a run is `running`: a step is running, or an effect is being applied. A run that is `waiting` (for a person, or for required status checks) or `parked` holds neither. When it can continue, it is `queued` again and keeps its run lock.
 
-A run reads `queued` while it waits for the repository lock, for a `concurrency` slot or for `limits.max_jobs`. Daggry starts the runs that wait in this order.
+A run reads `queued` while it waits for the repository lock, for a `concurrency` slot or for a free place under `limits.max_jobs`. A run that waits for a person keeps its pod, so it keeps its place under `limits.max_jobs`. Daggry starts the runs that wait in this order.
 
 1. Urgent runs.
 2. Runs that resume from `waiting` or `parked`, in the order they resumed.
 3. Runs that were accepted, in the order they were accepted.
 
-When two runs tie at one tick, the lower repository id goes first. A `queued` or `parked` run before its first job pins nothing. Daggry seals the run lock when the first job starts, and the [start checks](#start-checks) apply then. `queued` and `parked` wait for Daggry, never for a person. Every wait for a person (`input`, `workflow`, `approval`, `head` and `answer`) comes after the run lock is sealed. A parked run keeps its place.
+When two runs tie at one tick, the lower repository id goes first. A `queued` or `parked` run before its first pod start pins nothing. Daggry seals the run lock when the run's pod first starts, and the [start checks](#start-checks) apply then. `queued` and `parked` wait for Daggry, never for a person. Every wait for a person (`approval`, `answer`, `stuck`, `input`, `workflow` and `merge`) comes after the run lock is sealed. A parked run keeps its place.
 
 An urgent run goes first among the runs that wait. It never takes the repository lock from a running run. To take over, stop the other run with `daggry stop`. A stopped run's change is not lost: a new run in the same workspace can start from it with `daggry run --after <run-id>`. Start an urgent run with the trigger key `urgent: true`, which is the admin's act, or with `daggry run --urgent`. The run lock records `urgent`.
 
@@ -218,14 +227,14 @@ A scheduled trigger never queues behind itself. A missed cron tick is not made u
 
 ### Engine failure
 
-A provider outage is not the agent's failure, so it costs no attempt and no spend beyond what the try used. A network failure, a 5xx answer and a rate limit start a new try of the job. Each try of a job goes through the engine list in order, and the retries are counted for the whole list, up to `jobs.maxAttempts`, counting the first start. When the tries are used up, the run is `parked`, and Daggry seals an `observation` with the event `engine-unavailable`.
+A provider outage is not the agent's failure, so it costs no attempt and no spend beyond what the try used. A network failure, a 5xx answer and a rate limit end the pod, and Daggry starts a new one. Each pod goes through the engine list in order, and the starts are counted for the whole list, up to `jobs.maxAttempts`, the first included. When the starts are used up, the run is `parked`, and Daggry seals an `observation` with the event `engine-unavailable`. A parked run has no pod. When it resumes, Daggry starts a pod and counts again from 1.
 
 | Failure | The run | Costs an attempt | Observation |
 |---|---|---|---|
-| A network failure, a 5xx answer or a rate limit | Tries the job again, then parks. | No | `engine-unavailable` |
+| A network failure, a 5xx answer or a rate limit | Starts a new pod, then parks. | No | `engine-unavailable` |
 | An expired or refused credential | Parks at once. The `reason` of the observation says that the credential was refused. A person replaces the secret. | No | `engine-unavailable` |
 | A try that runs out of time or spend | The try fails. | Yes | `step-failed` or `attempts-exhausted` |
-| A setup that fails, a command that runs out of memory | The validator reports `error`. Daggry starts a new try of the job. | No | `step-failed` |
+| A setup that fails, a command that runs out of memory | The step ends with `error`. Daggry replaces the pod. | No | None |
 
 An engine entry can list `fallback`: other engines, in order. A specialist tries its engine, and then each engine of the list, and the first that answers does the work. The records of that try carry the name of the engine and the id of the model that did it, in `daggry/engine` and `daggry/model`. See [Stamped keys](/reference/envelope#stamped-keys). The run parks only when no engine answers, and Daggry seals `run-parked`. For where a parked run goes next, see [Parked](/reference/api#parked).
 
@@ -241,21 +250,21 @@ Daggry seals a `usage` observation for each try of a step and for each call of a
 
 ## Start checks
 
-A run needs every check below before work starts. List each cause once: a check before acceptance leaves no run, and a check at the first job ends the run.
+A run needs every check below before work starts. List each cause once: a check before acceptance leaves no run, and a check at the first pod start ends the run.
 
 - **At the trigger or the request.** Daggry reads the default branch and loads the workflow. A cause here accepts no run. A trigger seals `start-refused` only for a load error and posts one line where a thread exists; rows marked "seals nothing" do neither. `daggry run` is refused with the reason.
-- **At the first job.** Daggry reads the baseline, resolves everything again and checks what only the workspace and the registry know. A cause here ends the run `failed` with `run-refused`, with the `reason` and a `detail`. No attempt is spent and no engine money.
+- **At the first pod start.** Daggry reads the baseline, resolves everything again and checks what only the workspace and the registry know. A cause here ends the run `failed` with `run-refused`, with the `reason` and a `detail`. No attempt is spent and no engine money.
 
 | Cause | Checked at | Reason |
 |---|---|---|
-| The file is not YAML, uses a construct outside the [YAML subset](#yaml-subset), or the schema refuses it | The trigger, and the first job | `invalid-document` |
-| A name that nothing defines, such as an area, a group or an engine, and every other [load error](#load-errors) | The trigger, and the first job | The load error code |
-| A catalog entry requires something the project lacks | `daggry run`, and the first job. A trigger skips the repository and seals nothing | `missing-requirement` |
+| The file is not YAML, uses a construct outside the [YAML subset](#yaml-subset), or the schema refuses it | The trigger, and the first pod start | `invalid-document` |
+| A name that nothing defines, such as an area, a group or an engine, and every other [load error](#load-errors) | The trigger, and the first pod start | The load error code |
+| A catalog entry requires something the project lacks | `daggry run`, and the first pod start. A trigger skips the repository and seals nothing | `missing-requirement` |
 | The repository has no such workflow | The trigger. The trigger ignores it, and `daggry run` is refused | None. Seals nothing |
 | The person who starts the run cannot: no write access, or not in `start` | The trigger or the request | None. A label gets one comment, a pull request none, and `daggry run` is refused |
-| A command whose `env` names a variable that is not set in the control plane, or a reserved one | The first job | `secret-unavailable` |
-| An image that cannot be resolved to a digest: the tag does not exist, the registry does not answer or refuses the credential | The first job | `image-unresolved` |
-| A `daggry/rubric` whose rubric digest is not in the tenant's `rubrics` | The first job | `rubric-not-approved` |
+| A command whose `env`, or an engine whose `credential`, names a variable that is not set in the control plane, or a reserved one | The first pod start | `secret-unavailable` |
+| An image that cannot be resolved to a digest: the tag does not exist, the registry does not answer or refuses the credential | The first pod start | `image-unresolved` |
+| A `daggry/rubric` whose rubric digest is not in the tenant's `rubrics` | The first pod start | `rubric-not-approved` |
 
 ## Load errors
 
@@ -266,7 +275,7 @@ The loader refuses a file it cannot fully understand, before anything runs. Each
 | `invalid-document`, a YAML or schema error | The text is not YAML, uses a construct outside the [YAML subset](#yaml-subset); has an unknown key; lacks a required key; or holds a value that is not a list where a list is needed. |
 | `unresolved-reference` | A known origin does not define the name. See [The origin rule](/reference/names#the-origin-rule). |
 | `unknown-origin` | The origin is not `daggry`, `project` or an alias of a catalog, or, in an image reference, not a registry host or an alias of a registry. `catalog/` outside a catalog file is one. |
-| `secret-unavailable` | A name in `env` of a command that is not set in the control plane, or that is reserved. The `detail` names the variable, never a value. |
+| `secret-unavailable` | A name in `env` of a command, or the `credential` of an engine, that is not set in the control plane, or that is reserved. The `detail` names the variable, never a value. |
 | `alias-taken` | A catalog alias in the project config that the tenant config already holds. Choose another alias. |
 | `wrong-sort` | A name is not the sort its place needs, such as a validator in `lead`, `of` that names a rubric, a person, a limit or a list, a list name in a slot for one entry, an effect in `approvals`, or an `else` that is not a person validator. |
 | `missing-requirement` | A `project/` reference in a catalog entry that the project lacks. The workflow is treated as missing for that repository: no run starts there. See [What a catalog requires of a project](/reference/catalog#what-a-catalog-requires-of-a-project). |
@@ -295,7 +304,7 @@ The loader refuses a file it cannot fully understand, before anything runs. Each
 
 One case is not an error. Where the tenant forces an approval and the step lists no person validator that decides on the kind, the loader adds `daggry/human` to the step's `approvals` and prints it. See [Forced approvals](/reference/approvals#forced-approvals).
 
-Some checks depend on the workspace and the registry, so Daggry makes them when the first job starts, and a failure ends the run with `run-refused`: see [Start checks](#start-checks). Everything the run resolved is pinned in the run lock. For when each file is checked, see [When each check runs](/reference/names#when-each-check-runs).
+Some checks depend on the workspace and the registry, so Daggry makes them when the run's pod first starts, and a failure ends the run with `run-refused`: see [Start checks](#start-checks). Everything the run resolved is pinned in the run lock. For when each file is checked, see [When each check runs](/reference/names#when-each-check-runs).
 
 ::: details Examples the loader refuses
 | Input | Refusal |
@@ -349,7 +358,7 @@ During a run, each step has a state, shown with its reason.
 |---|---|
 | `blocked` | A kind it consumes does not exist yet. The reason names the kind. |
 | `ready` | It can start. |
-| `running` | A job is active, or an effect is being applied. A step that waits for required status checks is `waiting`. |
+| `running` | A step is running, or an effect is being applied. A step that waits for required status checks is `waiting`. |
 | `validating` | Its `approvals` are running. |
 | `waiting` | It waits for a person or for required status checks. The reason names for whom and about which digest, or the checks. |
 | `passed` | It sealed what it produces, and everything in `approvals` passed. |

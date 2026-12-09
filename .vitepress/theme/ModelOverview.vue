@@ -16,7 +16,7 @@ const steps = [
   {
     "who": "Daggry runs",
     "t": "A run",
-    "d": "One workflow on one workspace, for one objective, such as an issue. Agents work in throwaway runners.",
+    "d": "One workflow on one workspace, for one objective, such as an issue. Agents work in the run's pod.",
     "tone": "warm"
   },
   {

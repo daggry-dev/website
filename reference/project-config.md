@@ -2,7 +2,7 @@
 
 The project config is one YAML file in the workspace, `.daggry/project.yaml`. It says what is true of one repository: its areas, commands, validators and kinds, and the paths no agent can change. To write your first file, follow [Set up a project](/guide/how-to/set-up-a-project).
 
-Daggry uses only what this file names, with two conventions: the folders `specialists/` and `workflows/` beside it. It never finds a script or a path by its folder or file name. A run reads the file from the baseline, the head of the default branch when the first job starts, and pins what it read in the run lock, the first record of the run. The evidence trail therefore shows which validators and specialists a run ran under, and an agent's edit to the file changes nothing for its own run.
+Daggry uses only what this file names, with two conventions: the folders `specialists/` and `workflows/` beside it. It never finds a script or a path by its folder or file name. A run reads the file from the baseline, the head of the default branch when the run's pod first starts, and pins what it read in the run lock, the record after the work item. The evidence trail therefore shows which validators and specialists a run ran under, and an agent's edit to the file changes nothing for its own run.
 
 The files on this page are illustrative. `engine: coder` names an entry of `engines` in your tenant config, the coding-agent engine a specialist or a rubric uses.
 
@@ -26,7 +26,7 @@ Only `format` is required. The other keys are optional.
 |---|---|
 | `format` | Always `daggry/project@1`. |
 | [`image`](#image-and-setup) | The image that every command and setup step runs in. |
-| [`setup`](#image-and-setup) | The commands that prepare a fresh copy. |
+| [`setup`](#image-and-setup) | The commands that prepare the workspace. |
 | [`catalogs`](#catalogs) | Catalogs that only this project uses. |
 | [`areas`](#areas) | Named groups of paths. |
 | [`commands`](#commands) | The programs a command step or a command validator runs. Build, test and lint live here. |
@@ -44,7 +44,7 @@ The file never says which workflow runs, who is in a group, what starts a run or
 
 ## Image and setup {#image-and-setup}
 
-Say which image your commands run in, and what prepares a fresh copy of the workspace before a validator runs.
+Say which image your commands run in, and what prepares the workspace before a validator runs.
 
 ```yaml
 image: docker.io/library/node:22
@@ -54,7 +54,7 @@ setup: [project/install]
 | Key | Type | Meaning |
 |---|---|---|
 | `image` | image reference | The image that every command and setup step of the project runs in. The image alone holds the tools: the project config lists none. It holds no Daggry software: see [What the image needs, and what Daggry adds](/guide/how-to/prepare-images#what-the-image-needs-and-what-daggry-adds). Absent: the installation's runner image. See [Image references](#image-references). |
-| `setup` | array of command references | Commands that prepare a fresh copy, in order. Daggry runs them in the runner container, as the user 10001, at the start of every pod (each try of the job and each resume), on the baseline and before the agent step. `HOME` and the tool caches such as `CARGO_HOME` live on the volume `cache` of that pod. Each names a command: `project/<name>` for an entry of [`commands`](#commands), or an entry of a catalog. |
+| `setup` | array of command references | Commands that prepare the workspace, in order. Daggry runs them in the run's pod when it starts, before the first step, and again in a replacement pod before the interrupted step continues. `HOME` and the tool caches such as `CARGO_HOME` live on the `cache` volume of the pod. Each names a command: `project/<name>` for an entry of [`commands`](#commands), or an entry of a catalog. |
 
 A setup command is a command like any other. It reaches the network like every command, so an install can download packages.
 
@@ -78,7 +78,7 @@ catalogs:
 | `source` | yes | The workspace that holds the catalog. |
 | `digest` | yes | The commit id that the catalog is pinned at, as 40 or 64 lowercase hexadecimal digits. Runs read the catalog at this commit and at no other. |
 
-The key is the alias, and the alias is the origin of the entries: `team/devgate`. The alias follows the rules of a [tenant alias](/reference/tenant-config#catalogs): a name that is not `daggry`, `project` or `catalog`. The catalogs of the tenant config apply to every project, and these apply to this project only. An alias that the tenant config already holds refuses the run (`alias-taken`): choose another alias. Daggry checks `digest` when the first job of a run loads the project config, by the rule of the tenant entry: it must be a commit id, the commit must exist in `source`, and its `catalog.yaml` must load. A new digest is a change to a file in `.daggry/`, so a person accepts it. See [Protected paths](/reference/protected-paths#protected-paths).
+The key is the alias, and the alias is the origin of the entries: `team/devgate`. The alias follows the rules of a [tenant alias](/reference/tenant-config#catalogs): a name that is not `daggry`, `project` or `catalog`. The catalogs of the tenant config apply to every project, and these apply to this project only. An alias that the tenant config already holds refuses the run (`alias-taken`): choose another alias. Daggry checks `digest` when the run's pod first starts and loads the project config, by the rule of the tenant entry: it must be a commit id, the commit must exist in `source`, and its `catalog.yaml` must load. A new digest is a change to a file in `.daggry/`, so a person accepts it. See [Protected paths](/reference/protected-paths#protected-paths).
 
 ## `areas`
 
@@ -151,9 +151,9 @@ Ask in the thread when the plan leaves a choice open.
 | `description` | yes | One or two sentences that say what the specialist is for. |
 | `engine` | yes | The name of an entry of `engines` in the [Tenant config](/reference/tenant-config#engines). |
 | `skills` | no | The skills the specialist can use, each a folder under `skills/` with a `SKILL.md`. |
-| `tools` | no | The tools the specialist can use. It narrows what the specialist does. The limit that code enforces is `writes`. The values are those the engine module defines. `read`, `search`, `edit` and `run` are the common ones, and `run` runs commands. |
+| `tools` | no | The tools the specialist can use. It narrows what the specialist does. The limit that code enforces is `writes`. The values are those the engine module defines. For `daggry/claude-code` they are `read`, `search`, `edit` and `run`, and `run` runs commands. |
 | `delegates` | no | Other specialists this one can hand part of its step to. |
-| `writes` | no | Area references. What the specialist can write, in a step that produces `daggry/change`. In any other step the workspace is read-only. |
+| `writes` | no | Area references. What the specialist can write, in a step that produces `daggry/change`. In any other step its writes are discarded when the step ends. |
 | `timeout` | no | The longest one try of a step can run, in seconds. At most the tenant's `limits.timeout`. |
 | `max_spend` | no | The most one try of a step can spend, as a whole number in the tenant's `limits.unit`. At most the tenant's `limits.max_spend`. |
 
@@ -189,7 +189,7 @@ Only `run` is required.
 
 ### Environment variables {#environment-variables}
 
-Daggry sets three variables for a command. They hold paths, never secrets.
+Daggry sets three `DAGGRY_` variables for a command. They hold paths, never secrets. It also sets `HOME` and `CARGO_HOME` to directories on the `cache` volume. Every other variable comes from the image's own environment, so `PATH` and the other tool homes of the image stay as the image sets them.
 
 | Variable | Holds | Set for |
 |---|---|---|
@@ -197,7 +197,7 @@ Daggry sets three variables for a command. They hold paths, never secrets.
 | `$DAGGRY_ARTIFACTS` | The path of a directory with one file for each kind the step reads, named by the kind. A command step that hands in a kind that is not a change writes the file `<kind>` here. | Every command in a step or a validator |
 | `$DAGGRY_CATALOG` | The path of the catalog's files, read-only. | A command of a catalog |
 
-Other variables reach a command only when `env` names them.
+A variable of the control plane reaches a command only when `env` names it.
 
 ### Secrets {#secrets}
 
@@ -208,9 +208,9 @@ commands:
   install: { run: [npm, ci], env: [NPM_TOKEN] }
 ```
 
-`NPM_TOKEN` is a variable of the control plane, set at install time. See [Secrets](/reference/helm-chart#secrets). A name that is not set, or that starts with `DAGGRY_` or is an engine or registry `credential`, refuses the run at the first job (`secret-unavailable`). Three things follow.
+`NPM_TOKEN` is a variable of the control plane, set at install time. See [Secrets](/reference/helm-chart#secrets). A name that is not set, or that starts with `DAGGRY_` or is an engine or registry `credential`, refuses the run at the first pod start (`secret-unavailable`). Three things follow.
 
-- **An agent can read a secret of a command that it runs.** With open egress it can send the secret to any host. Name a secret on a `setup` command only, which runs on the baseline before the agent step. Validator commands run code that the agent wrote, so name no secret on them. The commands that an agent runs itself run in the `agent` container and see no secret that is not named on them.
+- **An agent can read a secret of a command that it runs.** With open egress it can send the secret to any host. Name a secret on a `setup` command only, which runs before the agent step of the pod. Validator commands run code that the agent wrote, so name no secret on them. The runner starts the commands that an agent runs itself with no secret that is not named on them.
 - **Daggry does not scrub output.** A command must not print a secret, and a secret in a report is sealed with it.
 - **Every project of the tenant can name any variable.** No setting limits a project to some of them.
 
@@ -222,7 +222,7 @@ No shell reads the list, so no quoting, pipe or variable applies. A command that
 
 ## `services` {#services}
 
-Declare the external services that your commands need, such as a database, a cache or a queue. A workflow never mentions a service: you declare it here, and Daggry starts every service with the pod of each job.
+Declare the external services that your commands need, such as a database, a cache or a queue. A workflow never mentions a service: you declare it here, and Daggry starts the services of a run in its pod.
 
 ```yaml
 services:
@@ -245,10 +245,10 @@ commands:
 
 How a service runs:
 
-- **Beside the commands.** Each service runs as a sidecar container in the pod of the job, with its own entrypoint. Daggry does not change the image. Commands reach it on `localhost`, at the port the image listens on, such as 5432 for Postgres. Daggry sets no variable for it: the script of the command holds the address, for example `postgresql://test:test@localhost:5432/app`. Services share `localhost`, so each one needs a port of its own.
-- **Fresh for every try of a job.** The services start with the pod, and no data survives from one try of the job to the next. All commands of one try share the same services, so the project resets state itself inside a job, for example by running migrations in `setup`.
-- **Ready before any command.** The runner starts a command only when every service is ready. The wait does not count against the `timeout` of a command.
-- **`error` when a service is not ready.** If a service does not become ready within `ready_timeout`, the try of the job ends with the outcome `error`, not `fail`: Daggry could not run the work. It is a retry of the job and costs no attempt. See [Reruns and flaky tests](/reference/validators#reruns-and-flaky-tests) and [`jobs.maxAttempts`](/reference/helm-chart#chart-values).
+- **Beside the commands.** Each service runs as a sidecar container in the pod of the run, with its own entrypoint. Daggry does not change the image. Commands reach it on `localhost`, at the port the image listens on, such as 5432 for Postgres. Daggry sets no variable for it: the script of the command holds the address, for example `postgresql://test:test@localhost:5432/app`. Services share `localhost`, so each one needs a port of its own.
+- **Started with the first command, kept for the run.** Daggry starts the services when the first command of the run runs, a `setup` command included, and keeps them until the run ends. Commands share the services, so the project resets state itself, for example by running migrations in `setup`. A service restarts only when its pod does, and then it is empty.
+- **Ready before the command.** The runner starts a command only when every service is ready. The wait does not count against the `timeout` of a command.
+- **`error` when a service is not ready.** If a service does not become ready within `ready_timeout`, the command ends with the outcome `error`, not `fail`: Daggry could not run the work. The pod ends and Daggry replaces it, which costs one pod start and no attempt. See [Pod starts](/reference/workflow-rules#pod-starts).
 
 A service has no volumes, no networks of its own and no dependency on another service. A service name is a name like any other in the project config. See [Unique names](/reference/names#unique-names).
 
@@ -279,7 +279,7 @@ For the keys of each module, see [A command validator](/reference/validators#a-c
 
 ### Report formats {#report-formats}
 
-The `report` key says how Daggry reads what a command validator reported. Whatever the format, Daggry seals the result in one form, a [measurement](/reference/kinds#daggry-measurement).
+The `report` key says how Daggry reads what a command validator reported. The command writes its report to `report_file`, or to standard output when `report_file` is absent, and the runner reads it. Whatever the format, Daggry seals the result in one form, a [measurement](/reference/kinds#daggry-measurement).
 
 | `report` | Daggry reads | The measurement holds |
 |---|---|---|
@@ -310,7 +310,7 @@ A result document is how a command reports more than pass or fail. The command w
 | Key | Type | Required | Meaning |
 |---|---|---|---|
 | `format` | string | yes | Always `daggry/result@1`. |
-| `outcome` | string | yes | What the command decided: `pass`, `fail` or `error`. `error` means the command could not do its job: it is a retry of the job and costs no attempt. A command that ran and found a problem reports `fail`. |
+| `outcome` | string | yes | What the command decided: `pass`, `fail` or `error`. `error` means the command could not do its job: Daggry replaces the pod, which costs one pod start and no attempt. A command that ran and found a problem reports `fail`. |
 | `findings` | array | no | What the command found. |
 | `findings[].id` | string | yes | The name of the finding, such as a rule or a test. Two findings can share an id. |
 | `findings[].outcome` | string | yes | `pass`, `fail`, `error` or `skip`. |
@@ -334,12 +334,12 @@ The outcome is the command's decision. Findings and metrics explain it and do no
 
 ### Who runs a validator
 
-A command validator is declared once and can run in two ways. Only the first produces evidence. The clean copy is the sealed change, and it reads the caches that `setup` filled. Install what a validator needs in `setup`.
+A command validator is declared once and can run in two ways. Only the first produces evidence. It runs on the sealed change and reads the caches that `setup` filled. Install what a validator needs in `setup`.
 
 | Use | Where it runs | Evidence |
 |---|---|---|
-| As an entry of a step's `approvals` | On a clean copy of the last sealed version, as an unprivileged user, after the agent process has ended. | Yes. One sealed measurement. |
-| A preview, for a validator with `preview: true` | In the agent's runner, on its working copy. | Never. A preview seals nothing. |
+| As an entry of a step's `approvals` | On the tree of the last sealed change, in the run's pod, after the agent step has ended. | Yes. One sealed measurement. |
+| A preview, for a validator with `preview: true` | In the run's pod, on the agent's working copy. | Never. A preview seals nothing. |
 
 ## `canonical`
 
@@ -349,7 +349,7 @@ Name the command validator that the shipped validators `daggry/coverage`, `daggr
 canonical: project/test
 ```
 
-Point `canonical` at a fast subset of your tests. Daggry runs the canonical validator on every try, and once on the change of the test step for the red proof. Put slow suites in a validator of their own.
+Point `canonical` at a fast subset of your tests. Daggry runs the canonical validator on every try, and once on the change of the test step for the red proof, which holds one `red` measurement for each criterion. Put slow suites in a validator of their own.
 
 The shipped validators read the findings of the canonical validator. To use `daggry/coverage` or `daggry/no_regression`, give the canonical validator `report: document` or a tool format: a validator with `exit-code` has no findings and covers no criterion.
 
@@ -395,7 +395,7 @@ Daggry protects the script a command names and not the files the script reads. P
 
 A config that lives inside a writable manifest, such as the `scripts` or `jest` key of `package.json`, or the `[tool.pytest.ini_options]` table of `pyproject.toml`, is not protected. Move it to a file of its own, and protect that file. A `conftest.py` can sit in any folder, so protect all of them with `**/conftest.py`. The limit: no run can then add one, so keep shared test fixtures in an ordinary module under `tests/`.
 
-A dependency is added in one of two ways: a specialist changes the manifest and the lock file, or a person opens a pull request first. `setup` runs at the start of every pod, on the baseline, so a dependency that a step adds shows in the diff of the pull request as a changed lock file. See [Protected paths](/reference/protected-paths#enforcement).
+A dependency is added in one of two ways: a specialist changes the manifest and the lock file, or a person opens a pull request first. `setup` runs when the pod starts, before the first step, so a dependency that a step adds shows in the diff of the pull request as a changed lock file. See [Protected paths](/reference/protected-paths#enforcement).
 
 ## Workspaces and work items
 
@@ -405,7 +405,7 @@ The files use general names, so the same keys describe any sort of work.
 |---|---|
 | Workspace | A git repository, named `<owner>/<name>`. |
 | Revision | A commit, named by its 40 hex digits. |
-| Baseline | The head of the default branch when the first job starts, for every trigger. The run lock seals its commit id. |
+| Baseline | The head of the default branch when the run's pod first starts, for every trigger. The run lock seals its commit id. |
 | Change | The commits a step adds to the run's branch, `daggry/<run-id>`. |
 | Work item | An issue, named by its URL. |
 | Delivered result | A pull request, opened by `daggry/open_pull_request`. |
@@ -694,7 +694,7 @@ The project config and the result document each have a published JSON Schema (dr
       "items": {
         "$ref": "#/$defs/reference"
       },
-      "description": "Commands that prepare a fresh copy, as references such as project/install, in order. Daggry runs them before the first validator."
+      "description": "Commands that prepare the workspace, as references such as project/install, in order. Daggry runs them when the run's pod starts and again in a replacement pod."
     },
     "catalogs": {
       "type": "object",
@@ -734,7 +734,7 @@ The project config and the result document each have a published JSON Schema (dr
       "propertyNames": {
         "$ref": "#/$defs/name"
       },
-      "description": "The external services the project's commands need, such as a database, keyed by service name. Daggry starts every service as a sidecar of the pod of each job, empty for every try of the job."
+      "description": "The external services the project's commands need, such as a database, keyed by service name. Daggry starts every service as a sidecar of the run's pod, when the first command runs, and keeps it for the run."
     },
     "validators": {
       "type": "object",
@@ -947,7 +947,7 @@ The project config and the result document each have a published JSON Schema (dr
           "type": "integer",
           "minimum": 1,
           "maximum": 600,
-          "description": "The longest Daggry waits for every service to be ready, in seconds. A service that is not ready in time ends the try of the job with the outcome error. Absent: 60."
+          "description": "The longest Daggry waits for every service to be ready, in seconds. A service that is not ready in time ends the command with the outcome error. Absent: 60."
         },
         "env": {
           "type": "object",

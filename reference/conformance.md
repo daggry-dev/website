@@ -57,17 +57,17 @@ A factory runs work and seals what the work produced.
 - Reads the [Project config](/reference/project-config) from the baseline, a [Catalog](/reference/catalog) at its pinned digest and the [Tenant config](/reference/tenant-config), and refuses a missing `format` and an unknown version in each.
 - Looks up each login and each repository of the tenant config when the document is saved, stores the ids and pins ids, never logins, in a run. See [When each check runs](/reference/names#when-each-check-runs).
 - Resolves every reference in its origin when a run starts: `daggry` in what it ships, an alias in the tenant config, `project` in the project. It refuses the run when a reference matches nothing. See [References](/reference/names).
-- Seals the work item when it accepts a run, as the first record of the run. Pins what a run uses in its [run lock](/reference/kinds#daggry-run-lock), when its first job starts: the derived order, every resolved reference with its digest, the named lists, the groups with their members, the digest of the resolved tenant view, and who started the run and by which rule. It stamps the specialist and the digest of its folder on every record an agent step seals.
+- Seals the work item when it accepts a run, as the first record of the run. Pins what a run uses in its [run lock](/reference/kinds#daggry-run-lock), when the run's pod first starts: the derived order, every resolved reference with its digest, the named lists, the groups with their members, the digest of the resolved tenant view, and who started the run and by which rule. It stamps the specialist and the digest of its folder on every record an agent step seals.
 - Fills `parents` by the map in [What points at what](/reference/evidence-trail#what-points-at-what), and seals the records of each step as [What each step seals](/reference/workflow-schema#what-each-step-seals) says.
 - Seals an approval from the thread only for a member of the group that is asked, as the run lock pinned it, bound to the digest of one version. It counts a verdict and an approval only for the digest they were sealed against. See [What passed means](/reference/evidence-trail#what-passed-means).
-- Runs each command validator on a clean copy of the workspace, reads what it reported by its [`report`](/reference/project-config#report-formats) and seals the result as a measurement.
+- Has the runner run each command validator on the sealed change, reads what it reported by its [`report`](/reference/project-config#report-formats) and seals the result as a measurement.
 - Gives every model validator and shipped validator the same input, the evidence trail of the run so far, and seals one verdict for each. A command validator passes on its own measurement, and a limit seals a verdict from facts.
 - Counts a validator you define as evidence only when it is read from the pinned baseline or from a catalog at its pinned digest, and not from a project when the tenant sets `trust_project: false`, except its person validators.
-- Counts a rubric only when its digest is in the tenant's `rubrics`. At the first job, a rubric that is not listed ends the run `failed` with `run-refused` and the reason `rubric-not-approved`, before any attempt or engine spend.
-- Seals exactly one run-ending observation when a run ends: `attempts-exhausted` (reason `failed` or `code`), `spend-exceeded`, `parking-expired`, `run-timeout` or `run-refused` for `failed`, and `run-stopped` or `wait-expired` for `stopped`. See [How a run ends](/reference/evidence-trail#how-a-run-ends).
-- Checks `limits.run_timeout` at each poll, in every state that is not final, from the start of the first job.
+- Counts a rubric only when its digest is in the tenant's `rubrics`. At the first pod start, a rubric that is not listed ends the run `failed` with `run-refused` and the reason `rubric-not-approved`, before any attempt or engine spend.
+- Seals exactly one run-ending observation when a run ends: `attempts-exhausted` (reason `failed` or `code`), `spend-exceeded`, `parking-expired`, `run-timeout`, `run-refused`, `head-changed` or `base-conflict` for `failed`, and `run-stopped` or `wait-expired` for `stopped`. See [How a run ends](/reference/evidence-trail#how-a-run-ends).
+- Checks `limits.run_timeout` at each poll, in every state that is not final, from the start of the run's first pod.
 - Measures the boundary scan and the limits on files and lines against the `base` of the change, and keeps the run lock's `baseline` for the baseline measurements.
-- Refuses a run at the first job when a check of [Start checks](/reference/workflow-rules#start-checks) fails: it seals `run-refused` with the reason, and spends no attempt.
+- Refuses a run at the first pod start when a check of [Start checks](/reference/workflow-rules#start-checks) fails: it seals `run-refused` with the reason, and spends no attempt.
 - Lets a lower place lower a limit and never raise it, as [What a lower place can narrow](/reference/tenant-config#what-a-lower-place-can-narrow) says.
 - Takes a credential by reference only, and seals a record only after code has checked it.
 
@@ -92,23 +92,23 @@ The files are contracts too: the [Workflow file](/reference/workflow-schema), th
 
 ### Conductor interface
 
-The conductor reads the workflow, the tenant's `limits` and the sealed state of the run. It decides the next step and when a step tries again, and leases one job to one runner for a limited time. The lease is the one authority on liveness. A replacement gives the same sealed trail for the same workflow and the same step results.
+The conductor reads the workflow, the tenant's `limits` and the sealed state of the run. It decides the next step and when a step tries again, and leases the job of a run to one runner for a limited time. The lease is the one authority on liveness. A replacement gives the same sealed trail for the same workflow and the same step results.
 
 ### Runner protocol
 
-A runner claims a job, which is one for the whole run by default, runs the steps of the job one after another and reports.
+A runner claims the job of a run, which is one for the whole run, runs its steps one after another in the run's pod and reports.
 
 | Operation | Rule |
 |---|---|
 | Claim | A runner asks for a job and receives a lease, the step to run and the version of the workspace to start from. |
-| Heartbeat | The runner renews the lease while it works. The answer is `continue` or `abort`. `abort` carries a reason: `stopped` (the run was stopped), `spend` (a limit on spend was reached) or `timeout` (`limits.run_timeout` or the try's `timeout` passed). A lease that lapses ends that try of the job, and a new runner starts from the last sealed version. This is a retry of the job. It is not an attempt of the step. |
+| Heartbeat | The runner renews the lease while it works. The answer is `continue` or `abort`. `abort` carries a reason: `stopped` (the run was stopped), `spend` (a limit on spend was reached) or `timeout` (`limits.run_timeout` or the try's `timeout` passed). A lease that lapses ends that pod, and Daggry starts a new pod that clones the run branch. This costs one pod start. It is not an attempt of the step. |
 | Usage | The engine module reports each provider request. The control plane sums the requests of a try in `limits.unit`, rounds the sum of the try up to one unit once, and checks `max_spend` and `run_max_spend` after each request. The request that crosses a limit is the last one: the heartbeat answers `abort`, and the try stops. |
-| Report | The runner hands in the step's records as drafts. The control plane checks and seals them. See [The job pod](/reference/platform#the-job-pod) for the containers and for how a change travels. |
-| Release | The runner gives the job back when its step ends or when the step waits for a person. |
+| Report | The runner hands in the step's records as drafts. The control plane checks and seals them. See [The run pod](/reference/platform#the-run-pod) for how a change travels. |
+| Release | The runner gives the job back when the run ends. A step that waits for a person keeps the lease and the pod. |
 
-A runner holds four things and nothing else: a read-only clone token for the workspace (Contents: read), the token of its one job, the address of the egress proxy, and the variables that the commands of its job name in `env`. The changes leave the runner as the sealed change, and the control plane pushes the branch `daggry/<run-id>`. Egress from a runner pod is open: it can reach any host. A project's image holds no runner: an init container copies the runner bundle into the pod, and the image's container starts it as its entrypoint. See [What the image needs, and what Daggry adds](/guide/how-to/prepare-images#what-the-image-needs-and-what-daggry-adds).
+A runner holds four things and nothing else: a read-only clone token for the workspace (Contents: read), the token of its one job, the address of the egress proxy, and the variables that the commands of its job name in `env`. The changes leave the runner as the sealed change, and the control plane pushes the branch `daggry/<run-id>`. Egress from a runner pod is open: it can reach any host. A project's image holds no runner: Daggry installs the runner into the pod when it starts, and the image's container starts it as its entrypoint. See [What the image needs, and what Daggry adds](/guide/how-to/prepare-images#what-the-image-needs-and-what-daggry-adds).
 
-The proxy checks the job token and the current step of the job. The engine credential lives in the proxy only. The agent calls the engine through the proxy with its job token, and the proxy rejects the call when the current step is not an agent step. The proxy measures spend where the model call passes it, and `run_max_spend` bounds what an agent can spend. It does not limit which other hosts a runner reaches. A runner that runs a command step or a validator never holds a model credential. A call of a model validator, such as `daggry/rubric`, and a call of the reader run in the control plane. An effect runs in the control plane, never in a runner.
+The proxy checks the job token and the current step of the run. The engine credential lives in the proxy only. The agent calls a relay on `localhost` that the runner serves. The relay adds the job token and forwards the call to the proxy, and the proxy rejects the call when the current step is not an agent step. The proxy measures spend where the model call passes it, and `run_max_spend` bounds what an agent can spend. It does not limit which other hosts a runner reaches. A runner that runs a command step or a validator never holds a model credential. A call of a model validator, such as `daggry/rubric`, and a call of the reader run in the control plane. An effect runs in the control plane, never in a runner.
 
 ### Engine interface
 
@@ -119,8 +119,8 @@ An engine does the work of an agent step. The runner drives every engine the sam
 | Instructions | The folder of the step's specialist, with its `AGENT.md` and its skills. The engine cannot change it. |
 | The trail | The objective and the evidence trail of the run so far, as data and not as instructions. Each input carries its tier. |
 | Tools | `submit`, to hand in a record, and `validate`, to preview a validator. A preview answers with the findings and the tail of the command's output. |
-| A working copy | The workspace. A step that does not produce `daggry/change` gets it read-only. For a step that does, the `writes` of its specialist and the protected paths say what it can change. See [What a step can write](/reference/protected-paths#what-a-step-can-write). |
-| A credential | By reference, from `engines` in the tenant config. The proxy of the control plane holds it. The engine module calls the engine through the proxy with the job token. |
+| A working copy | The workspace. The runner discards the writes of a step that does not produce `daggry/change`. For a step that does, the `writes` of its specialist and the protected paths say what it can change. See [What a step can write](/reference/protected-paths#what-a-step-can-write). |
+| A credential | By reference, from `engines` in the tenant config. The proxy of the control plane holds it. The engine module calls the engine through the relay and the proxy, and the job token is added by the relay. |
 
 Whatever the engine hands in is a claim. An engine never seals a record and never reaches the signing key.
 

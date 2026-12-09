@@ -1,6 +1,6 @@
 # Build an image for your stack
 
-A job starts from an image, and a command runs only the tools that image holds.
+A run starts from an image, and a command runs only the tools that image holds.
 Build an image for your stack, push it to a registry, and name it in `project.yaml`.
 Follow this page when your project is in Python, Node or Java and the first `setup` fails on a missing tool.
 
@@ -26,13 +26,9 @@ A public registry needs nothing else. For an image on Docker Hub, write the host
 
 ### What the image needs, and what Daggry adds
 
-The image needs a Linux userland that matches the architecture of the cluster, and the tools of your project. It holds no Daggry software. Daggry installs the runner into the pod when a job starts:
+The image needs a Linux userland that matches the architecture of the cluster, and the tools of your project. It holds no Daggry software. Daggry puts the runner on the project's `cache` volume when the pod starts, and the container starts it from there as its entrypoint. The runner holds git and the runtime of the engine. The container runs as a non-root user, so an image that runs as root works too. See [The run pod](/reference/platform#the-run-pod).
 
-1. An init container copies a self-contained runner bundle into a shared volume. The bundle holds the runner program, git and the runtime of the engine.
-2. The containers of your image mount that volume read-only and start the bundle as their entrypoint: the runner as the user id 10001, and the agent and the validators as two other users. Daggry sets the users, so an image that runs as root works too. See [The job pod](/reference/platform#the-job-pod).
-3. Daggry hands the runner the job token and the job as it starts. The runner needs nothing else to be configured.
-
-The workspace, the home directory and the temporary directory are writable volumes. The runner needs no shell in the image. A command is an argv list, so the image needs `sh` only for a command that you write as `[sh, -c, ...]`. The pod runs under the `restricted` Pod Security profile, and no container is privileged.
+The workspace and the cache are writable volumes of the pod. The runner needs no shell in the image. A command is an argv list, so the image needs `sh` only for a command that you write as `[sh, -c, ...]`. The pod runs under the `restricted` Pod Security profile, and no container is privileged.
 
 A service image, such as a database, is not changed. It keeps its own entrypoint and runs as a sidecar of the pod.
 
@@ -50,7 +46,7 @@ Use the alias as the origin in the project config: `image: acme/runner-python:3.
 
 ### Give a service an image
 
-A project can declare a service, such as a database, that its commands use. A service names its image the same way, and needs no tenant entry. Daggry starts it with the pod of each job, as the previous section describes.
+A project can declare a service, such as a database, that its commands use. A service names its image the same way, and needs no tenant entry. Daggry starts it in the run's pod, as the previous section describes.
 
 ```yaml
 services:
@@ -63,7 +59,7 @@ See [Add a service](/guide/how-to/set-up-a-project#add-a-service).
 
 ## Install the dependencies
 
-`setup` prepares the baseline before the agent step and fills the caches. Validators run later, on a clean copy that reads those caches, so `setup` must install everything that a test needs.
+`setup` prepares the workspace before the first step and fills the caches. Validators run later, on the sealed change, and read those caches, so `setup` must install everything that a test needs.
 
 A private package index needs a token. Name the variable in `env` of the `setup` command only, as in `sync: { run: [uv, sync, --frozen], env: [UV_INDEX_PRIVATE_TOKEN] }`. See [Secrets](/reference/project-config#secrets).
 
@@ -154,7 +150,7 @@ protect: [project/config]
 
 An agent can write every path that is not protected. Put the files that decide what a pass means in an area, and list the area in `protect`: the test configuration and the build files that set the test task. Keep a manifest that a feature must change, such as `package.json`, `pyproject.toml` or `build.gradle.kts`, and its lock file in an area such as `manifests`, out of `protect`, and run the tool directly in the `run` of a command, as the examples do, instead of through a script that the manifest holds. A script in a writable manifest is a file that an agent can change, and a validator that runs it then runs the agent's version. `build.gradle.kts` holds both the dependencies and the test task, so a writable one can change what a pass means: put it under a limit with `else`, so a person is asked.
 
-`setup` runs at the start of every pod, on the baseline. A specialist that has `writes: [project/manifests]` can add a dependency, and the changed lock file shows in the diff of the pull request. Open a pull request first when a person must decide on a dependency. See [Protected paths](/reference/protected-paths#enforcement).
+`setup` runs when the pod starts, and again in a replacement pod. A specialist that has `writes: [project/manifests]` can add a dependency, and the changed lock file shows in the diff of the pull request. Open a pull request first when a person must decide on a dependency. See [Protected paths](/reference/protected-paths#enforcement).
 
 ## Next steps
 

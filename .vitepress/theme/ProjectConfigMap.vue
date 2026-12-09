@@ -29,7 +29,7 @@ const rows = [
     "code": "services:\n  db:\n    image: docker.io/library/postgres:16\n    ready: [pg_isready, -U, test]",
     "tone": "cool",
     "chips": [],
-    "note": "A database or a cache the commands need. Daggry starts it beside every job."
+    "note": "A database or a cache the commands need. Daggry starts it beside the commands of a run."
   },
   {
     "code": "validators:\n  test:\n    uses: daggry/command\n    runs: project/run_tests\n  no_skips:\n    uses: daggry/limit\n    of: project/test\n    fact: findings.skip\n    max: 0\n  maintainer:\n    uses: daggry/human\n    group: maintainers\n  core: [project/test, project/no_skips]",

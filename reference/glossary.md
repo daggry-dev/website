@@ -11,7 +11,7 @@ Look up a term here and follow the link to the page that defines it. The first t
 | module | What a `uses` key names: code that Daggry ships, such as `daggry/agent`. The module sets the other keys of the entry. A part runs modules. | [Modules](/reference/platform#modules) |
 | part | A process of the deployment: the conductor, the control plane, the runner or the store. No file names a part. | [The parts and where they run](/guide/concepts/parts) |
 | control plane | The part that holds the keys, checks results and writes the evidence trail. | [The parts and where they run](/guide/concepts/parts) |
-| runner | The part that runs the steps of one job in a throwaway environment. It never holds the signing key. | [The parts and where they run](/guide/concepts/parts) |
+| runner | The part that runs the steps of one run in the run's pod. It never holds the signing key. | [The parts and where they run](/guide/concepts/parts) |
 | engine | The coding-agent program a specialist runs on. The tenant config names it in `engines` and links it to an engine module. | [engines](/reference/tenant-config#engines) |
 | tenant | An organisation with its own factory: its own groups, settings and evidence trail. | [Tenant config](/reference/tenant-config) |
 | project | A body of work with its own project config. | [Project config](/reference/project-config) |
@@ -74,17 +74,15 @@ Look up a term that only the reference pages use. The terms are in alphabetical 
 | `assessed` | The class of a fact that a model validator answered. A pass rests on it only once a person has approved the rubric. | [Fact classes](/reference/evidence-trail#fact-classes) |
 | area | A named group of paths in a workspace. `writes`, `freeze` and a limit name areas, never paths. | [areas](/reference/project-config#areas) |
 | artifact | A record: a sealed value with a kind. | [Evidence envelope](/reference/envelope) |
-| attempt (of a step) | One try of an agent step, counted against the step's `attempts`. | [Bounds](/reference/workflow-rules#bounds) |
-| baseline | The head of the default branch when the first job of a run starts, for every trigger. The run lock seals its commit id, and the workflow and the project config are read from it. | [Where a workflow comes from](/reference/workflow-rules#where-a-workflow-comes-from) |
+| baseline | The head of the default branch when the run's pod first starts, for every trigger. The run lock seals its commit id, and the workflow and the project config are read from it. | [Where a workflow comes from](/reference/workflow-rules#where-a-workflow-comes-from) |
 | baseline proof | The proof that the frozen tests of a change fail on the baseline, which shows they say something about the work. The shipped validator `daggry/fails_on_baseline` decides it. | [Baseline proof](/reference/validators#baseline-proof) |
 | body | What a step hands in for a kind that is not a change. Daggry seals it in the trail. It is not a file in the workspace. | [Kinds of your own](/reference/kinds#kinds-of-your-own) |
 | boundary scan | The comparison of a step's change against the protected paths, the frozen paths and what the step can write. | [Enforcement](/reference/protected-paths#enforcement) |
 | canonical validator | The command validator a project names in `canonical`. The shipped validators `daggry/coverage`, `daggry/no_regression` and `daggry/fails_on_baseline` read its measurements. | [canonical](/reference/project-config#canonical) |
 | channel | Where the thread of a run lives: `github-issue` or `cli`. A workflow never names one. | [One thread for each run](/reference/conversation#one-thread-for-each-run) |
-| clean copy | A fresh copy of the workspace at one sealed version, where no agent can write. Validators run on one. | [A command validator](/reference/validators#a-command-validator) |
 | closed kind | A kind that an effect that cannot be repeated has delivered from, as the change is after a merge. Nothing can amend it in the run. | [Rework](/reference/workflow-rules#rework) |
 | command | A named program and its arguments, with its limits, in the project config or a catalog. A command step names one in `runs`. | [commands](/reference/project-config#commands) |
-| conductor | The part that decides which step runs next and starts runners. It holds no key and seals nothing. | [The parts and where they run](/guide/concepts/parts) |
+| conductor | The part that decides which step runs next. The launcher creates the pod of the run. It holds no key and seals nothing. | [The parts and where they run](/guide/concepts/parts) |
 | `consumes`, `produces` | The kinds that must exist before a step starts, and the kinds the step must seal. They set the order of the steps and the lineage of the records. | [Consumes and produces](/reference/workflow-schema#consumes-and-produces) |
 | creator, amender, reader | Of one kind: the step that produces it without consuming it, a step that consumes and produces it, and a step that only consumes it. | [Order](/reference/workflow-rules#order) |
 | `fail_fast` | The key of a step that stops its `approvals` at the first entry that does not pass. | [Approvals](/reference/approvals) |
@@ -98,9 +96,9 @@ Look up a term that only the reference pages use. The terms are in alphabetical 
 | forced approval | A point where the tenant always requires a person, whatever the workflow lists: every plan, every merge, every effect step, or more than one. | [Forced approvals](/reference/approvals#forced-approvals) |
 | forge | Where work comes from and where results go. For software, a git host. The installation provides it. | [What the installation provides](/reference/platform#what-the-installation-provides) |
 | `freeze` | The key of a step that lists areas. The whole of each area is frozen for every later step, from the end of the step. | [Freeze](/reference/workflow-schema#freeze) |
-| job | A group of steps that share one runner. A run is one job by default. | [States and reasons](/reference/api#states-and-reasons) |
+| job | The steps of one run, which one runner runs in one pod. A run has one job. | [States and reasons](/reference/api#states-and-reasons) |
 | kind of your own | A kind that a project or a catalog defines as data, such as `project/review`. A step hands it in as a body. | [Kinds of your own](/reference/kinds#kinds-of-your-own) |
-| launcher | The program that turns each try of a job into a pod, watches it and deletes it when it ends. By default it runs in the control-plane process. | [Run the launcher in its own pod](/reference/helm-chart#run-the-launcher-in-its-own-pod) |
+| launcher | The program that turns each run into a pod, watches it and deletes it when the run ends. By default it runs in the control-plane process. | [Run the launcher in its own pod](/reference/helm-chart#run-the-launcher-in-its-own-pod) |
 | lineage | The records a record builds on, named in its `parents`. It lets you walk from a version back to what caused it. | [What points at what](/reference/evidence-trail#what-points-at-what) |
 | image reference | The value of `image`, as `<origin>/<name>`: the origin is a registry host or the alias of a private registry. A tag or a digest can follow. Daggry pins the digest in the run lock. | [Image references](/reference/names#image-references) |
 | link | The hash that ties a record to the one sealed before it, in `prev`. The signature covers it. | [Chain link](/reference/envelope#chain-link) |
@@ -122,16 +120,16 @@ Look up a term that only the reference pages use. The terms are in alphabetical 
 | `rubrics` | The key of the tenant config that lists the digests of the rubrics an admin approved. A run whose rubric is not listed is refused. | [`rubrics`](/reference/tenant-config#rubrics) |
 | resolved view | What `daggry inspect` prints for a workflow file: the derived order, every named list with its members and every reference with its digest. | [The resolved view](/reference/workflow-rules#the-resolved-view) |
 | result document | What a validator writes with `report: document`: an outcome, findings and metrics. | [Result document](/reference/project-config#result-document) |
-| `run-refused` | The observation that ends a run `failed` when a check at its first job fails, such as an image that cannot be resolved or a rubric that the tenant has not approved. | [Start checks](/reference/workflow-rules#start-checks) |
-| try (of a job) | A new runner taking over a job after a crash or a lost lease, or a new start after an engine did not answer or a service was not ready. `jobs.maxAttempts` counts the first start too, and counts consecutive starts with no sealed record in between. See [Bounds](/reference/workflow-rules#bounds). It is never an attempt of a step. | [States and reasons](/reference/api#states-and-reasons) |
+| `run-refused` | The observation that ends a run `failed` when a check at its first pod start fails, such as an image that cannot be resolved or a rubric that the tenant has not approved. | [Start checks](/reference/workflow-rules#start-checks) |
+| pod start | The start of the pod of a run: the first start, or a new pod that replaces one that was lost or ended with an `error`. `jobs.maxAttempts` counts them for the run. It is never an attempt of a step. | [Pod starts](/reference/workflow-rules#pod-starts) |
 | revision | The name of one version of a workspace. For software, a commit. | [Workspaces and work items](/reference/project-config#workspaces-and-work-items) |
 | run input | A kind in a workflow's `inputs` other than `daggry/work_item`, such as a spec. A person hands it in through the thread, and the run waits for it. | [File shape](/reference/workflow-schema#file-shape) |
-| queued | A run state: no job is active, and the run waits for its repository, a trigger slot or a free job. | [States and reasons](/reference/api#states-and-reasons) |
+| queued | A run state: no step is running, and the run waits for its repository, a trigger slot or a free place for its pod. | [States and reasons](/reference/api#states-and-reasons) |
 | urgent | A trigger key and a flag of `daggry run`: the run goes first among the runs that wait. | [Queue](/reference/workflow-rules#queue) |
 | read token | A token that can only read runs, records and usage, for people who watch. | [HTTP API](/reference/api#conventions) |
-| run lock | The record that Daggry seals when the first job of a run starts, after the work item: what the run pinned, including the workflow, the order of its steps, every reference it resolved with its digest, the groups with their members, who started the run, and the digest of the resolved tenant view (`view_digest`). | [daggry/run_lock](/reference/kinds#daggry-run-lock) |
+| run lock | The record that Daggry seals when the run's pod first starts, after the work item: what the run pinned, including the workflow, the order of its steps, every reference it resolved with its digest, the groups with their members, who started the run, and the digest of the resolved tenant view (`view_digest`). | [daggry/run_lock](/reference/kinds#daggry-run-lock) |
 | shipped validator | One of the validators that ship with Daggry and that a step lists by name: `daggry/coverage`, `daggry/no_regression` and `daggry/fails_on_baseline`. | [Shipped validators](/reference/validators#shipped-validators) |
-| service | An external dependency of the commands, such as a database, declared in `services` of the project config. Daggry starts it as a sidecar of the job's pod, empty for every try of the job. | [`services`](/reference/project-config#services) |
+| service | An external dependency of the commands, such as a database, declared in `services` of the project config. Daggry starts it as a sidecar of the run's pod when the first command runs, and keeps it for the run. | [`services`](/reference/project-config#services) |
 | `subjects` | The key of a command, model or person validator that lists the kinds it decides on. | [What a validator decides on](/reference/validators#what-a-validator-decides-on) |
 | stale step | A step that already ran on a version that rework has replaced. It runs again, and that is not one of its attempts. | [Stale steps](/reference/workflow-rules#stale-steps) |
 | store | The part that keeps the evidence trail. | [The parts and where they run](/guide/concepts/parts) |

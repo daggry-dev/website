@@ -15,8 +15,8 @@ Daggry enforces the rule twice. The runner puts back a protected file when a ste
 ## Three groups of files are off limits
 
 - **What instructs it.** The folder of its specialist, with its `AGENT.md` and its skills, and your project's own agent configuration: instruction files, agent folders, skills, commands, hooks and project settings. The agent reads them and cannot change them. A specialist can never rewrite itself: a project's folder is read from the baseline, and a catalog's from the digest your tenant pinned.
-- **What constrains it.** The workflow, the areas each specialist and each command can write, and the protected paths. A run reads its workflow from the head of the default branch when the first job starts and pins its digest, so nothing a step writes changes the workflow of its own run. The tenant config stays in the control plane, outside every runner.
-- **What validates it.** The validators and the commands they run. The files that the `run` of your commands names are protected by default. A run takes a project's validators from the head of the default branch when the first job starts, never from the agent's change.
+- **What constrains it.** The workflow, the areas each specialist and each command can write, and the protected paths. A run reads its workflow from the head of the default branch when the run's pod first starts and pins its digest, so nothing a step writes changes the workflow of its own run. The tenant config stays in the control plane, outside every runner.
+- **What validates it.** The validators and the commands they run. The files that the `run` of your commands names are protected by default. A run takes a project's validators from the head of the default branch when the run's pod first starts, never from the agent's change.
 
 A project owner can add protected paths in the project config. For the exact list, see [Protected paths](/reference/protected-paths).
 
@@ -24,7 +24,7 @@ A project owner can add protected paths in the project config. For the exact lis
 
 Protected files are what no step can write. You also need to know what one step can write, because the limits are set outside the workflow.
 
-- **Only a step that produces a change can write at all.** A step that produces a spec, a plan or a review gets the workspace read-only.
+- **Only a step that produces a change can write at all.** The runner discards the writes of a step that produces a spec, a plan or a review.
 - **A step writes inside the areas of its specialist or its command.** An area is a named group of paths in your project config. A specialist or a command lists the areas it can write in `writes`.
 
 A write outside these limits is put back and sealed as a record, the same as a write to a protected file, and the step does not fail for it. A workflow cannot widen any of them. For the rules, see [What a step can write](/reference/protected-paths#what-a-step-can-write).

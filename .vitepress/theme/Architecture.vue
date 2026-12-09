@@ -33,9 +33,9 @@
       <text x="550" y="156" text-anchor="middle" class="sm">holds no key</text>
       <!-- pod -->
       <rect x="648" y="60" width="292" height="240" rx="18" class="rose"/>
-      <text x="794" y="88" text-anchor="middle" class="lbl">Runner · throwaway · one job</text>
+      <text x="794" y="88" text-anchor="middle" class="lbl">Runner · one pod · one run</text>
       <rect x="662" y="104" width="128" height="64" rx="12" class="box"/><text x="726" y="131" text-anchor="middle" class="md">Engine</text><text x="726" y="150" text-anchor="middle" class="sm">the agent at work</text>
-      <rect x="798" y="104" width="128" height="64" rx="12" class="box"/><text x="862" y="131" text-anchor="middle" class="md">Validators</text><text x="862" y="150" text-anchor="middle" class="sm">on a clean copy</text>
+      <rect x="798" y="104" width="128" height="64" rx="12" class="box"/><text x="862" y="131" text-anchor="middle" class="md">Validators</text><text x="862" y="150" text-anchor="middle" class="sm">on the sealed change</text>
       <text x="794" y="196" text-anchor="middle" class="sm">holds a token for one workspace</text>
       <text x="794" y="214" text-anchor="middle" class="sm">only the variables its commands name</text>
       <text x="794" y="246" text-anchor="middle" class="md">The signing key never enters the runner</text>
@@ -75,13 +75,13 @@
     </ScrollFrame>
     <figcaption v-if="run" class="cap">
       One run in five numbered stages. 1: work comes in from the forge. 2: the conductor picks the next step and
-      starts a throwaway runner. 3: the runner does the work, as a script or with an agent on the engine. 4: the
+      starts the pod of the run. 3: the runner does the work, as a script or with an agent on the engine. 4: the
       control plane has a validator check the claim, signs the result and adds it to the trail in the store. 5:
       the result goes out to the forge. The signing key never enters a runner.
     </figcaption>
     <figcaption v-else class="cap">
       Where each part runs. The control plane keeps the trail and the keys. The conductor orders the steps and
-      starts a throwaway runner for each job. The signing key never enters a runner. What the runner sends back
+      starts one pod for each run. The signing key never enters a runner. What the runner sends back
       is only a claim until a validator checks it and the control plane seals it.
     </figcaption>
   </figure>
@@ -92,7 +92,7 @@ import ScrollFrame from './ScrollFrame.vue'
 // `run` numbers the five stages of a run on the same picture (How it works).
 defineProps<{ run?: boolean }>()
 
-const label = 'Architecture: on your cluster, the control plane holds the store and the keys, and the conductor orders the steps and starts a throwaway runner for each job. The runner holds the engine and the validators you define, a token for one workspace and the variables its commands name, never the signing key; a runner holds no model credential, because an agent step calls the engine through the proxy of the control plane, and egress from a runner is open. The forge sends work in and takes the result. You use the CLI on your machine.'
+const label = 'Architecture: on your cluster, the control plane holds the store and the keys, and the conductor orders the steps and starts one pod for each run. The runner holds the engine and the validators you define, a token for one workspace and the variables its commands name, never the signing key; a runner holds no model credential, because an agent step calls the engine through the proxy of the control plane, and egress from a runner is open. The forge sends work in and takes the result. You use the CLI on your machine.'
 const runLabel =
   'One run in five numbered stages: 1, work comes in from the forge; 2, the conductor picks the next step; 3, the runner does the work; 4, the control plane checks and seals; 5, the result goes out to the forge. '
 // Each marker sits in free space beside its edge, or on the top edge of the module it numbers.

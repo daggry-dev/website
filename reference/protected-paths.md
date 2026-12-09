@@ -23,7 +23,7 @@ No workflow, no step and no `writes` widens the set, and no grant opens a protec
 
 A change that adds a symbolic link or a git submodule, changes the type of a path or adds a case collision is a violation too. A case collision is detected on every directory component, so `Docs/x.md` is refused where `docs/` exists.
 
-**A specialist cannot rewrite itself.** A specialist is read from the baseline, or from a catalog at its pinned digest, as a read-only volume. The run lock pins the digest of each folder.
+**A specialist cannot rewrite itself.** A specialist is read from the baseline, or from a catalog at its pinned digest. The folder is part of the workspace, and a change to it is a protected-path violation that Daggry puts back. The run lock pins the digest of each folder.
 
 **A run cannot rewrite its workflow.** A run reads the workflow from the baseline, or from a catalog at its pinned digest, and the run lock pins the digest of the file. See [Where a workflow comes from](/reference/workflow-rules#where-a-workflow-comes-from).
 
@@ -46,7 +46,7 @@ A workflow does not say what a step can write. These limits, set outside the wor
 
 | Limit | Where it is set | Rule |
 |---|---|---|
-| The step produces a change | `produces` of the step | Only a step that produces `daggry/change` can write the workspace. Any other step gets the workspace read-only. |
+| The step produces a change | `produces` of the step | Only a step that produces `daggry/change` can write the workspace. The runner discards the writes of any other step when it ends. |
 | The `writes` of its specialist or its command | `AGENT.md` of the specialist the step names in `lead`, or the command it names in `runs` | The step can write only paths inside these areas. |
 | The protected set | [Protected paths](#protected-paths) | No step can write a protected path, whatever its specialist or command can write. |
 | Frozen paths | `freeze` of an earlier step | No later step can change a frozen file. See [Frozen paths](#frozen-paths). |
@@ -122,13 +122,13 @@ The boundary scan runs twice for each step, in the pod and in the control plane,
 
 ## Pod boundary
 
-A step runs in a pod, and these rules hold for every pod, whatever the step.
+The steps of a run share one pod, and these rules hold for it, whatever the step.
 
-- The folder of the step's specialist sits in a volume that is read-only for the agent.
+- The folder of the step's specialist is read from the baseline. A change to it is put back like any change to a protected path.
 - The project's own agent configuration (instruction files, agent folders, skills, commands, hooks and project settings) is read from the working copy. The boundary scan under [Enforcement](#enforcement) guards it: a changed path is put back and recorded, and the step fails only if the recheck in the control plane still finds a violation.
 - The signing key and the workspace store's own key never enter the pod.
-- Validators run on a clean copy of the latest sealed version of the workspace, in their own container with their own user id, after the agent has ended, with command lines read from the baseline. The agent container holds no job token. See [The job pod](/reference/platform#the-job-pod).
-- If the validators cannot run, Daggry measures nothing and the try ends with `error`: a retry of the job, not a `fail` of the step.
+- Validators run on the tree of the latest sealed change, in the run's pod, after the agent step has ended, with command lines read from the baseline. See [The run pod](/reference/platform#the-run-pod), which states what the pod does not isolate.
+- If the validators cannot run, Daggry measures nothing and the step ends with `error`: Daggry replaces the pod, which is not a `fail` of the step.
 - A service runs as a sidecar container of the same pod, from an image that the project names, with its own entrypoint. It holds no key. The agent cannot change the `services` of the project config or the image, because `.daggry/**` is protected and a run reads it from the baseline.
 
 ## Next steps

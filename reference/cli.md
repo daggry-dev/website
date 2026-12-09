@@ -2,7 +2,7 @@
 
 Look up the exact form of any `daggry` command, flag, output, exit code or environment variable. To learn the commands by using them, follow [Run your first workflow](/guide/getting-started).
 
-Five commands add to the evidence trail. `run` starts a run: Daggry seals the work item as the first record when it accepts the run, and the run lock when the first job starts. `approve` seals your yes, bound to the digest you give. `stop` seals that a run was stopped. `tenant apply` seals that a tenant config was applied. `key rotate` seals that the signing key changed. All other commands only read: `inspect`, `runs`, `status`, `logs`, `show`, `usage`, `export` and `verify`. `verify` recomputes the trail on your machine, and `export` writes it to a directory for `verify` to check offline. For what the trail holds, see [The evidence trail](/reference/evidence-trail).
+Five commands add to the evidence trail. `run` starts a run: Daggry seals the work item as the first record when it accepts the run, and the run lock when the run's pod first starts. `approve` seals your yes, bound to the digest you give. `stop` seals that a run was stopped. `tenant apply` seals that a tenant config was applied. `key rotate` seals that the signing key changed. All other commands only read: `inspect`, `runs`, `status`, `logs`, `show`, `usage`, `export` and `verify`. `verify` recomputes the trail on your machine, and `export` writes it to a directory for `verify` to check offline. For what the trail holds, see [The evidence trail](/reference/evidence-trail).
 
 <CliFlow />
 
@@ -64,7 +64,7 @@ The HTTP client uses a 10-second connect timeout and a 60-second timeout for eac
 
 ## `daggry inspect`
 
-Prints what Daggry made of a workflow file, and starts nothing. Run it before you commit a workflow, and read its output when a step runs in an order you did not expect. It runs on your machine and preflights the workflow, the project config, the specialist folders and the rubric files beside it.
+Prints what Daggry made of a workflow file, and starts nothing. Run it before you commit a workflow, and read its output when a step runs in an order you did not expect. It reads the workflow, the project config, the specialist folders and the rubric files beside it on your machine, and asks the control plane for what only the tenant knows (the forced approvals, each login with its id, who can start a run in each project, and each trigger as live or "no workflow"), through [`/v1/inspect`](/reference/api#routes). Set `DAGGRY_URL` and the tenant token in `DAGGRY_TOKEN`: the read token cannot call it.
 
 ```text
 daggry inspect <file>
@@ -116,7 +116,7 @@ A run with no issue takes its objective from the command line.
 daggry run --workflow project/fix_docs --workspace example/shop-web --objective "Correct the install steps in docs/setup.md."
 ```
 
-Daggry seals the objective as the work item when it accepts the run, and the run lock when the first job starts. A run reads its workflow and its project config from the baseline: the head of the default branch when the first job starts. A file you have not committed and pushed is not part of the run.
+Daggry seals the objective as the work item when it accepts the run, and the run lock when the run's pod first starts. A run reads its workflow and its project config from the baseline: the head of the default branch when the run's pod first starts. A file you have not committed and pushed is not part of the run.
 
 The control plane refuses the run with a 400 and a reason when:
 
@@ -125,7 +125,7 @@ The control plane refuses the run with a 400 and a reason when:
 - `--revert` names a run that did not merge in this workspace;
 - the request has neither an item nor an objective;
 - the item is not in the form of a work item, or is not a work item of that workspace;
-- the workflow does not load, and the reason names the load error. A check that only the first job can make, such as an image that cannot be resolved, ends an accepted run with `run-refused` instead: see [Start checks](/reference/workflow-rules#start-checks). To check that a specialist folder is found, see [Add the team](/guide/how-to/set-up-a-project#add-the-team);
+- the workflow does not load, and the reason names the load error. A check that only the first pod start can make, such as an image that cannot be resolved, ends an accepted run with `run-refused` instead: see [Start checks](/reference/workflow-rules#start-checks). To check that a specialist folder is found, see [Add the team](/guide/how-to/set-up-a-project#add-the-team);
 - the workspace or the work item is not found where it is kept, such as the git host.
 
 For `start` and `workflows`, see [defaults](/reference/tenant-config#defaults).
@@ -148,13 +148,14 @@ daggry status run-0123456789abcdef --json
 ```
 
 ```json
-{"state":"waiting","attempts":[{"job":"main","n":1,"state":"waiting"}],"waiting_for":"approval","asking":{"id":"plan-2","digest":"3f6e1b7a90c2d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d"},"spend":340,"unit":"cent"}
+{"state":"waiting","attempts":[{"job":"main","n":1,"state":"waiting"}],"steps":[{"step":"architect","state":"waiting"},{"step":"test_writer","state":"blocked"},{"step":"dev","state":"blocked"},{"step":"open","state":"blocked"}],"waiting_for":"approval","asking":{"id":"plan-2","digest":"3f6e1b7a90c2d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d"},"spend":340,"unit":"cent"}
 ```
 
 | Field | Type | Meaning |
 |---|---|---|
 | `state` | string | The run state. See [States and reasons](/reference/api#states-and-reasons). |
-| `attempts` | array | Every try of every job, oldest first, as `{job, n, state}`. A new entry is a new try of a job after a runner stopped. It is not an attempt of a step, which the `attempts` key of a workflow counts. |
+| `attempts` | array | Every pod start of the run, oldest first, as `{job, n, state}`. A new entry is a new pod after the earlier one was lost or ended with an `error`. It is not an attempt of a step, which the `attempts` key of a workflow counts. |
+| `steps` | array | One `{step, state}` for each step of the workflow, in the derived order. The state is one of `blocked`, `ready`, `running`, `validating`, `waiting`, `passed`, `stale` and `failed`. See [The resolved view](/reference/workflow-rules#the-resolved-view). |
 | `waiting_for` | string or null | The reason a person is needed: `approval`, `answer`, `stuck`, `input`, `workflow` or `merge`. Always present, and `null` unless `state` is `waiting`. See [States and reasons](/reference/api#states-and-reasons). |
 | `asking` | object or null | `{id, digest}` of the version that a person is asked about: the digest to give to `daggry approve --digest`. `null` unless a person is asked: `waiting_for` is `approval`, `stuck` or `workflow`. |
 | `spend` | integer | What the run has spent so far, in `unit`. Daggry seals a [`usage`](/reference/kinds#daggry-observation) observation for each try, and this is their sum. |
@@ -206,7 +207,7 @@ Each line has this form:
 | `<id>` | The artifact ID. |
 | `<producer>` | The identity that produced the artifact. |
 | `<digest-prefix>` | The first 12 hexadecimal digits of the artifact's digest. |
-| `<summary>` | Up to two words. For `daggry/observation`, the `event`, then the `path` or `step`, and for a failure the `reason` as a third word. For `daggry/measurement`, the `label` and the `revision`. For `daggry/approval`, the ID of what was approved, then `superseded-by:<id>` when a later version of that kind is sealed. Other kinds print none. |
+| `<summary>` | A few words. For `daggry/observation`, the `event`, then the `path` or `step`, and for a failure the `reason` as a third word. For `daggry/measurement`, the `label`, the `revision` and the `outcome`. For `daggry/verdict`, the `validator` and the `outcome`. For `daggry/approval`, the ID of what was approved, then `superseded-by:<id>` when a later version of that kind is sealed. Other kinds print none. |
 
 ```sh
 daggry logs run-89abcdef01234567
@@ -223,7 +224,7 @@ daggry logs run-89abcdef01234567
 2026-12-01T09:31:07Z daggry/plan plan-2 control b17d4e02c9a6
 ```
 
-The values are illustrative. They are from a run of the workflow `feature_in_the_open`, whose first step produces a spec and a plan. The approval names `spec-1`, and a later try sealed `spec-2`, so the approval is shown as superseded: nobody has approved `spec-2`. See [Superseded approvals](/reference/evidence-trail#superseded-approvals). The summary is a hint and can gain words. Only the kind and the ID are stable. For the ID of each kind, see [Artifact kinds](/reference/kinds#who-seals-what).
+The values are illustrative. They are from a run of the workflow `feature_in_the_open`, whose first step produces a spec and a plan. The approval names `spec-1`, and a later try sealed `spec-2`, so the approval is shown as superseded: nobody has approved `spec-2`. See [Superseded approvals](/reference/evidence-trail#superseded-approvals). The run's logs also hold the tail of each command's output. `daggry logs` prints it under the measurement of that command, indented by two spaces: read a failing test there. The summary is a hint and can gain words. Only the kind and the ID are stable. For the ID of each kind, see [Artifact kinds](/reference/kinds#who-seals-what).
 
 ## `daggry show`
 
@@ -293,7 +294,7 @@ Each form prints nothing and exits with 0 on success. Without `--unfreeze`, what
 | `stuck` | Grants a step that has used its attempts one more allowance. | An approval, bound to the digest of the version the step last failed on. |
 | `workflow` | Accepts a workflow file that a model wrote. | An approval, bound to the digest of the workflow file that the run lock holds. |
 
-The approval records the account in `DAGGRY_USER` as its author, `github:<id>`, with the channel `cli` and the route `command`. A yes counts only from a member of the group that is asked. Daggry checks that when it seals the yes, against the group as the run pinned it, and `daggry verify` checks it again. One member is enough. After a yes, the job continues in a new runner.
+The approval records the account in `DAGGRY_USER` as its author, `github:<id>`, with the channel `cli` and the route `command`. A yes counts only from a member of the group that is asked. Daggry checks that when it seals the yes, against the group as the run pinned it, and `daggry verify` checks it again. One member is enough. After a yes, the run continues in its pod.
 
 `daggry approve` covers these cases. A run that waits with `answer`, `input` or `merge` needs a reply, a hand-in or a review through the thread: no command for these is defined yet. See [Open points](/roadmap#open-points).
 
@@ -338,7 +339,7 @@ daggry tenant apply <file>
 |---|---|---|
 | `<file>` | yes | Path to the tenant config, as YAML. The CLI reads it as UTF-8. |
 
-Daggry validates the file, asks GitHub for each login and each repository, and checks each catalog digest: the commit must exist and load. It refuses on any error with a reason that names the key. On success it stores the resolved view, seals an `observation` with the event `tenant-applied` and prints the digest of the config. It applies to new runs only. See [Apply the config](/reference/tenant-config#apply-the-config).
+Daggry validates the file, asks GitHub for each login and each repository, and checks each catalog digest: the commit must exist and load. It refuses on any error with a reason that names the key. On success it stores the resolved view, seals an `observation` with the event `tenant-applied` and prints the digest of the stored resolved view. It applies to new runs only. See [Apply the config](/reference/tenant-config#apply-the-config).
 
 ## `daggry key rotate` {#daggry-key-rotate}
 
@@ -358,7 +359,7 @@ Writes the evidence trail to a directory, so that `daggry verify` can check it w
 daggry export [--run <run-id>] <dir>
 ```
 
-With `--run <run-id>`, the command writes the records of that run and the chain links between them. It includes the `key-rotated` records up to the last entry of the run, so `daggry verify` can follow a rotation. The directory is created if it is missing, and must be empty. The command writes `chain.json` (every record of your tenant, or of the run, in order), the stored files in `blobs/` (each named by its digest) and `seal-key.pub` (the public key file: one line `<key_id> <public key>` for each key that signed an entry). On success it prints the number of entries and blobs.
+With `--run <run-id>`, the command writes the entries that carry that run's id (`daggry/run`), in chain order, and the chain links between them. It leaves out the entries of other runs. It includes the `key-rotated` records up to the last entry of the run, so `daggry verify` can follow a rotation. The directory is created if it is missing, and must be empty. The command writes `chain.json`, the JSON object `{"entries": [<log entry>, ...]}` with a [log entry](/reference/envelope#log-entry) for every record of your tenant, or of the run, in chain order, the stored files in `blobs/` (each named by its digest) and `seal-key.pub` (the public key file: one line `<key_id> <public key>` for each key that signed an entry). On success it prints the number of entries and blobs.
 
 ## `daggry verify`
 
@@ -368,11 +369,13 @@ Verifies the evidence trail on your machine, and prints the digest of its newest
 daggry verify
 daggry verify --run <run-id>
 daggry verify --dir <dir> --key <file>
+daggry verify --head <digest>
 ```
 
 | Flag | Meaning |
 |---|---|
-| `--run <run-id>` | Walks the records of one run and the chain links between them, not the whole trail. |
+| `--run <run-id>` | Walks the entries that carry that run's id, in chain order. It checks the signature and the link of each entry against its own `prev`, which names the entry before it in the tenant chain. Entries of other runs between two of them are not in the walk, and it cannot show that such an entry was dropped. |
+| `--head <digest>` | The chain head that you kept from an earlier `verify`. The command fails when no entry of the trail has this link, which shows that the newest entries were cut off. It combines with `--dir`. |
 | `--dir <dir>` | Reads a directory that `daggry export` wrote, and needs no variable and no network. |
 | `--key <file>` | With `--dir`: the public key file to check the signatures against, in the form of `seal-key.pub`. Use a file that your team pinned earlier, not the one in the directory. Each entry is checked against the key with its `key_id`, taken from the file or from a `key-rotated` record that a trusted key signed. An entry whose `key_id` neither names comes up as `no public key for key id`. An entry that a retired key signs fails with `signed by a retired key`. Take the first pin on the day you install Daggry, because that first pin rests on trust alone. A key that you take from the control plane you are checking proves less. |
 
@@ -383,7 +386,7 @@ verified <n> entries, <m> blobs
 head <digest>
 ```
 
-`<digest>` is the head: the link of the newest entry that was checked. Keep it somewhere you trust, away from the cluster. The kept head must appear as the `prev` of an entry in the trail you export later, so a trail that lacks it was cut back or rewritten, and records that are dropped after the last head you kept are detectable. On a mismatch it prints a one-line reason to stderr and exits with 1. For the reasons and what each means, see [Verification errors](/reference/envelope#verification-errors). For the task, see [Verify a run](/guide/how-to/verify-a-run).
+`<digest>` is the head: the link of the newest entry that was checked. Keep it somewhere you trust, away from the cluster. Pass a kept head with `--head <digest>`: a trail that lacks that link was cut back or rewritten, so records that are dropped after the last head you kept are detectable. On a mismatch it prints a one-line reason to stderr and exits with 1. For the reasons and what each means, see [Verification errors](/reference/envelope#verification-errors). For the task, see [Verify a run](/guide/how-to/verify-a-run).
 
 The command does not run a validator again and does not decide a verdict again. It is not `daggry inspect`, which reads one workflow file.
 

@@ -62,8 +62,8 @@ The control plane stamps the `daggry/*` keys from its own state. It never takes 
 |---|---|---|
 | `daggry/tenant` | string, the tenant id | every artifact |
 | `daggry/run` | string, the run id | every artifact except a tenant observation |
-| `daggry/job` | string, the job id | an artifact sealed for a job |
-| `daggry/attempt` | integer, 1 or more: which try of the job this is, counted from the last sealed record | an artifact sealed while a runner works on a job |
+| `daggry/job` | string, the job id. A run has one job, and its id is `main` | an artifact sealed for a job |
+| `daggry/attempt` | integer, 1 or more: which pod start of the run this is, counted from 1 | an artifact sealed while a runner works on a job |
 | `daggry/step` | string, the step name | an artifact sealed in a step |
 | `daggry/specialist` | string, the reference of the step's specialist, such as `project/developer` | an artifact an agent step sealed |
 | `daggry/specialist_digest` | string, the digest of that specialist's whole folder | an artifact an agent step sealed |
@@ -76,12 +76,12 @@ The control plane stamps the `daggry/*` keys from its own state. It never takes 
 | `spec`, `plan`, `change`, a body of a kind of your own, `measurement`, `verdict` | tenant, run, job, attempt, step |
 | Any of those, when an agent step sealed it | Also specialist, specialist_digest, engine and model. |
 | A `verdict` of a model validator, and an approval that was read from words | Also engine and model. |
-| An `approval`, and an `input` sealed while a step waits for a person | tenant, run, job, step. No `daggry/attempt`, because no runner works during the wait. |
+| An `approval`, and an `input` sealed while a step waits for a person | tenant, run, job, step. No `daggry/attempt`, because a wait belongs to no pod start. |
 | Any other `input`, and a `spec` a person hands in as a run input | tenant, run |
 | `observation` | tenant, run, and the job, the attempt and the step it happened in, where there is one. An effect runs in the control plane, so the `observation` of an effect step carries the step and no attempt. A `usage` observation also carries engine and model. The `usage` of a call of the reader carries no step, because no step asked for it. |
 | A tenant `observation` (`tenant-applied`, `key-rotated`, `start-skipped`, `start-refused`) | tenant only. It belongs to no run. |
 
-`daggry/attempt` counts the tries of a job by a runner, from 1 for the first start. The count restarts at 1 when a record is sealed. A new runner that takes over after a crash is a retry of the job, and the number goes up. A resume after a wait for a person is not a retry: see [Tries of a job](/reference/workflow-rules#bounds). The key does not count the attempts of a step, which `attempts` in a workflow bounds. To tell the tries of a step apart, read the ids of the versions it sealed: `change-2`, `change-3`. See [Bounds](/reference/workflow-rules#bounds).
+`daggry/attempt` counts the pod starts of a run, from 1 for the first start. A pod that replaces a lost one raises the number. A wait for a person is not a pod start: see [Pod starts](/reference/workflow-rules#pod-starts). The key does not count the attempts of a step, which `attempts` in a workflow bounds. To tell the tries of a step apart, read the ids of the versions it sealed: `change-2`, `change-3`. See [Bounds](/reference/workflow-rules#bounds).
 
 The two specialist keys say who did the work: which specialist, and which version of its folder, with its instructions and skills. The same reference and digest are pinned in the [run lock](/reference/kinds#daggry-run-lock). The two engine keys say which engine entry and which model did it. When an engine falls back to another, the record of each try names the one that answered. See [Engine failure](/reference/workflow-rules#engine-failure). Trace ids and a retention class are not stamped.
 
@@ -158,7 +158,7 @@ Each entry holds a digest, a link made from the previous link and that digest, a
 
 ## Signature and key id
 
-One Ed25519 key, held by the control plane, signs every artifact. The signature covers the 32 raw bytes of the entry's link. A signature therefore binds an artifact to its position in the chain. The key never enters a job's pod.
+One Ed25519 key, held by the control plane, signs every artifact. The signature covers the 32 raw bytes of the entry's link. A signature therefore binds an artifact to its position in the chain. The key never enters a run's pod.
 
 | Item | Rule |
 |---|---|

@@ -21,7 +21,7 @@ Every validator is an entry of `validators`, and `uses` says who decides. Daggry
 | A person | `daggry/human` | An `approval` for a yes, an `input` for any other reply | An `approval` exists for the digest, from a member of the group that was asked. |
 
 - **Each record is bound to a digest.** It holds for one version of one kind, so the trail shows what passed on which version.
-- **`daggry/no_regression` seals one more record.** It makes Daggry measure the baseline too, a `base` measurement once in a run.
+- **`daggry/no_regression` seals one more record.** It makes the runner measure the baseline too, a `base` measurement once in a run. The runner takes it at run start, after `setup` and before the first step, on the baseline checkout. A replacement pod takes it again if it is not sealed yet. Its id is `base` and it carries no step.
 - **An agent never decides.** `daggry/agent` cannot appear in `approvals`. Daggry writes every measurement, verdict and approval itself.
 
 For the order of the entries and how a step passes, see [Approvals](/reference/approvals).
@@ -55,13 +55,13 @@ run_export:
 | `uses` | yes | `daggry/command`. |
 | `runs` | yes | The reference of a command: `project/<name>` for a key of `commands`. The command is an argv array, and it holds `timeout`, `env` and `needs`. A timeout stops the command and the measurement is `fail`. |
 | `report` | no | How Daggry reads what the command reported: one of `exit-code`, `document`, `junit`, `tap`, `sarif` or `cobertura`. Default: `exit-code`. See [How Daggry reads the report](#how-daggry-reads-the-report). |
-| `report_file` | no | The file the command writes. Absent: Daggry reads standard output. Required for `junit` and `cobertura`. |
+| `report_file` | no | The file the command writes its report to, relative to the workspace root. The runner reads it. Absent: the runner reads standard output. Required for `junit` and `cobertura`. |
 | `reruns` | no | Project config only: the catalog schema does not take it. A whole number from 0 to 5. After a fail, the command runs up to this many more times. Default: `0`. See [Reruns and flaky tests](#reruns-and-flaky-tests). |
 | `preview` | no | `true` lets the agent also run the validator on its working copy, as a preview that seals nothing. Default: `false`. See [Who runs a validator](/reference/project-config#who-runs-a-validator). |
 | `subjects` | no | The kinds the validator decides on. Default: `[daggry/change]`. See [What a validator decides on](#what-a-validator-decides-on). |
 | `reads` | no | More kinds the command needs. See [What a validator decides on](#what-a-validator-decides-on). |
 
-The command runs on a clean copy of the workspace at the latest sealed version. See [Who runs a validator](/reference/project-config#who-runs-a-validator).
+The command runs on the tree of the latest sealed change, in the run's pod. A sealed commit is the unit that the trail records. See [Who runs a validator](/reference/project-config#who-runs-a-validator).
 
 ### From command to measurement {#from-command-to-verdict}
 
@@ -71,7 +71,7 @@ The command reports and Daggry seals the report as a measurement. The validator 
 
 ### How Daggry reads the report
 
-The `report` key picks how Daggry turns what the command reported into a [measurement](/reference/kinds#daggry-measurement). The default is `exit-code`: 0 is `pass`, non-zero is `fail`, and a command that could not run is `error`. For `document` and the formats of tools, see [Report formats](/reference/project-config#report-formats). Code that an agent wrote can forge the report of a validator that runs it. The runner writes the report outside the workspace, and the human review of the pull request is the backstop.
+The `report` key picks how Daggry turns what the command reported into a [measurement](/reference/kinds#daggry-measurement). The default is `exit-code`: 0 is `pass`, non-zero is `fail`, and a command that could not run is `error`. For `document` and the formats of tools, see [Report formats](/reference/project-config#report-formats). The command writes its report to `report_file`, or to standard output when `report_file` is absent. The runner reads the file or the output and parses it by `report`. Code that an agent wrote can forge the report of a validator that runs it, and the human review of the pull request is the backstop.
 
 To require a level of code coverage, read a Cobertura report with a command validator, and list a `daggry/limit` on its `metrics.line_coverage` after it.
 
@@ -81,7 +81,7 @@ A test that fails now and then wastes attempts. Set `reruns: 2` and the command 
 
 - **A pass in any run is a pass.** Daggry seals every run.
 - **A finding that passed on a rerun is marked `flaky: true`.** The trail shows which tests needed it.
-- **A command that ran is `fail` or `pass`, never `error`.** A command that ran and exited non-zero is `fail`, with or without a report. A Rust compile error is a `fail`, so the work goes back for rework. `error` means the command could not run: setup failed, a service was not ready, the runner was lost, or a report that is required is unreadable after exit 0. An `error` costs no attempt. Daggry retries it as a job retry, counted by [`jobs.maxAttempts`](/reference/workflow-rules#bounds).
+- **A command that ran is `fail` or `pass`, never `error`.** A command that ran and exited non-zero is `fail`, with or without a report. A Rust compile error is a `fail`, so the work goes back for rework. `error` means the command could not run: setup failed, a service was not ready, the pod was lost, or a report that is required is unreadable after exit 0. An `error` costs no attempt. The pod ends and Daggry replaces it, which costs one pod start: see [Pod starts](/reference/workflow-rules#pod-starts).
 
 `reruns` lets the work pass. It does not repair the test. Read the `flaky: true` marks in the trail and fix those tests.
 
@@ -113,7 +113,7 @@ List it after the command validators. When `criterion` is set, the step must hol
 - **It answers `pass` or `fail`.** It must cite text that it quotes from the trail or the diff. Code confirms that each quotation exists in that text. It does not confirm that the quotation supports the pass, so a rubric alone never decides a step. A finding that code cannot confirm is advice, and no pass rests on it.
 - **It runs in the control plane.** The credential of its engine stays there, and the cost is sealed as `usage`.
 - **Its answer has the class `assessed`.** The rubric file is read from the baseline. Keep it in the area `rubrics`, which is protected by default.
-- **A rubric counts when a tenant admin approved it.** The digest, the sha256 of the rubric file at the baseline, must be in the tenant's `rubrics`. Daggry checks this at the first job. A rubric that is not approved ends the run `failed` with `run-refused` and the reason `rubric-not-approved`. No attempt is spent and no engine money. `daggry inspect` prints the digest. See [`rubrics`](/reference/tenant-config#rubrics).
+- **A rubric counts when a tenant admin approved it.** The digest, the sha256 of the rubric file at the baseline, must be in the tenant's `rubrics`. Daggry checks this at the first pod start. A rubric that is not approved ends the run `failed` with `run-refused` and the reason `rubric-not-approved`. No attempt is spent and no engine money. `daggry inspect` prints the digest. See [`rubrics`](/reference/tenant-config#rubrics).
 - **It runs again on an update from the base.** A `fail` on the result is a finding that sends the work back, like any other non-pass.
 
 A rubric is advice that a person chose to count. It is never the only validator of a step.
@@ -387,7 +387,7 @@ A baseline proof shows that the test for a criterion says something about the wo
 |---|---|
 | Where | `daggry/fails_on_baseline` is valid only on a step with `freeze`. Elsewhere the file is refused (`proof-without-freeze`). |
 | What it decides on and reads | It decides on the change of that step and reads the plan. |
-| The `red` measurement | The canonical validator's result on the sealed change of that step: the baseline plus everything the step wrote, the stub that makes a test compile included. Daggry takes one for each criterion of the plan when it seals the change. They share one id, and the field `criterion` tells them apart. |
+| The `red` measurement | The canonical validator's result on the sealed change of that step: the baseline plus everything the step wrote, the stub that makes a test compile included. Daggry runs the canonical validator once on that change and seals one `red` measurement for each criterion of the plan, each read from that one run. They share one id, and the field `criterion` tells them apart. |
 | Red | The exit code is not 0, and a finding that carries the criterion id has the outcome `fail`. |
 | The verdict | `pass` when the measurement of every criterion of the plan is red. The verdict holds the fact `red`. |
 | What freezes | After the step passes, only the paths of the tests are frozen. A stub is ordinary code that a later step replaces. |

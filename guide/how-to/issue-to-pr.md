@@ -6,7 +6,7 @@ Follow the whole flow once before you set it up for your own repository.
 
 The short version: you label an issue. A product manager and a software architect shape a spec and a plan with you. A test engineer writes the tests first, and a developer does the work until the validators pass. You read the pull request and a review of it, and Daggry merges what you approved.
 
-The example is software on GitHub, and it is illustrative. It follows `issue_to_pr`, the workflow of the example project `example/shop-web`. Daggry ships no team and no workflow, so the flow needs four things in place first:
+The example is software on GitHub, and it is illustrative. It leads with a catalog, a `reader`, replies in words and a merge, which come in wave 2. For the first run, use [A first set for a Rust crate](/guide/how-to/write-a-workflow#a-first-set-for-a-rust-crate). It follows `issue_to_pr`, the workflow of the example project `example/shop-web`. Daggry ships no team and no workflow, so the flow needs four things in place first:
 
 - the workflow file, at the end of this page, and the project config in the repository: see [Set up a project](/guide/how-to/set-up-a-project);
 - five specialist folders in the repository: `product_manager`, `software_architect`, `test_engineer`, `developer` and `code_reviewer`. [Start with a team](/guide/how-to/start-with-a-team) has all five, complete;
@@ -33,7 +33,7 @@ Follow one issue from the label to the merge. Anna is a product owner and a main
 **The tests: `test_writer`.** The test engineer writes one test for each criterion of the plan. A validator decides on them: `daggry/fails_on_baseline` passes when each test fails on the baseline. A test that already passes proves nothing. When the step passes, the whole area `tests` is frozen, and no later step can change a file there or add one.
 *In the trail: a change with the frozen tests, a measurement for each criterion and a verdict.*
 
-**The work: `dev`.** The developer writes the code that makes the frozen tests pass. After each try the validators run on a clean copy and decide. While something does not pass, the developer gets what still fails and tries again. Everything passes on the third of the 5 tries the workflow allows. Once, the developer edits `.npmrc`, which no run can change. Daggry puts it back and names the path on its request post and in the pull request description.
+**The work: `dev`.** The developer writes the code that makes the frozen tests pass. After each try the validators run on the sealed change and decide. While something does not pass, the developer gets what still fails and tries again. Everything passes on the third of the 5 tries the workflow allows. Once, the developer edits `.npmrc`, which no run can change. Daggry puts it back and names the path on its request post and in the pull request description.
 *In the trail: for each try, a change, a measurement for each command validator and a verdict for each limit or shipped validator, and an observation for the put-back.*
 
 **The pull request: `open`.** Daggry opens a draft pull request, with the criteria as a checklist and a link to the trail. Marcus comments on a line. He is heard: his comment is sealed as input, and the next specialist reads it. He cannot approve. If he pushed a commit to the branch instead, the run would end `failed` with the reason `head-changed`: see [A commit that Daggry did not make](/reference/conversation#a-commit-that-daggry-did-not-make).
@@ -60,7 +60,7 @@ Each draft has its own digest, and the approval is bound to one of them. A reply
 - **A yes is bound to one version.** An approval names the digest of what was approved. A new spec, a new plan or a new change needs a new yes. An approving review, a reply to Daggry's latest request and `daggry approve` with the digest count, from a member of the group that is asked and from nobody else. At a step with an effect, such as `merge`, only a review or `daggry approve --digest` counts. If Daggry seals a new version after you last read, it says so in the thread and asks again, and a yes to the older version is never applied.
 - **A request for change is input, and the work goes back.** You never need a keyword. What you say is sealed, and the step that made the work tries again with it. Steps that already used the old version run again. When Daggry is not sure what you meant, it asks you in plain words and does not guess.
 - **You are asked only after the code before you has passed.** A change that the validators reject goes back to the developer, not to you. See [Order](/reference/approvals#order).
-- **Validators decide what passes.** A specialist never marks its own work. Tests are written first and frozen, validators run on a clean copy and decide.
+- **Validators decide what passes.** A specialist never marks its own work. Tests are written first and frozen, validators run on the sealed change and decide.
 
 You can speak at any time, and a specialist can ask when it needs to. For every rule of the thread, see [Comments and approvals](/reference/conversation). For where work goes when it does not pass, see [When work does not pass](/guide/how-to/rework-and-attempts).
 

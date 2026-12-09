@@ -19,7 +19,7 @@ dev:
   attempts: 5
 ```
 
-The developer seals a change. The validators then run on a clean copy and decide. If one does not pass, the developer gets every finding that still fails and seals a new change. That is the second of its 5 attempts.
+The developer seals a change. The validators then run on the sealed change and decide. If one does not pass, the developer gets every finding that still fails and seals a new change. That is the second of its 5 attempts.
 
 <AttemptRounds />
 
@@ -66,9 +66,9 @@ Decide what happens at the limit before the run, because it is what stops an age
 
 `daggry status` shows a run that waits this way as `waiting_for: stuck`. Your yes is sealed like any approval.
 
-A failure that is not the work's fault costs no attempt. When the setup fails or the machine runs out of memory, the outcome is `error`, and Daggry retries the job. A command that ran and exited non-zero is a `fail`, and the work goes back: see [Reruns and flaky tests](/reference/validators#reruns-and-flaky-tests).
+A failure that is not the work's fault costs no attempt. When the setup fails or the machine runs out of memory, the outcome is `error`, and Daggry replaces the pod. A command that ran and exited non-zero is a `fail`, and the work goes back: see [Reruns and flaky tests](/reference/validators#reruns-and-flaky-tests).
 
-Two more limits stop a try early: the time and the spend a specialist is allowed for one try. A try that reaches either one fails and counts as an attempt. An engine that does not answer is different: it costs no attempt, and after the retries the run is parked. See [Engine failure](/reference/workflow-rules#engine-failure). For every limit, see [Bounds](/reference/workflow-rules#bounds).
+Two more limits stop a try early: the time and the spend a specialist is allowed for one try. A try that reaches either one fails and counts as an attempt. An engine that does not answer is different: it costs no attempt, and after the pod starts are used the run is parked. See [Engine failure](/reference/workflow-rules#engine-failure). For every limit, see [Bounds](/reference/workflow-rules#bounds).
 
 ## Flaky checks
 
@@ -93,7 +93,7 @@ test_writer:
 1. `test_writer` writes one test for each criterion of the plan. Each criterion names behaviour that the baseline lacks, never behaviour that must not change: `daggry/no_regression` guards that.
 2. `daggry/fails_on_baseline` decides on the proof. It passes when each of those tests fails on the change of the test step. A test that passes there proves nothing, and the step tries again. Each test imports the module under test inside the test, so a module that does not exist yet fails as a test case and not as a broken file. See [Baseline proof](/reference/validators#baseline-proof).
 3. When the step passes, the whole area `tests` is frozen, including files the step did not write. No later step can change or add a file there.
-4. `dev` consumes the change with the frozen tests and amends it. Its work passes when the validators pass on a clean copy and `daggry/coverage` finds every criterion covered.
+4. `dev` consumes the change with the frozen tests and amends it. Its work passes when the validators pass on the sealed change and `daggry/coverage` finds every criterion covered.
 
 `freeze` takes references to areas, such as `project/tests`, and an area is a named group of paths in your project config. If the developer believes a frozen test is wrong, it asks in the thread and names the file. Your yes opens that one file for the next attempt. The file can be a new one. See [What an agent cannot change](/guide/concepts/protection).
 

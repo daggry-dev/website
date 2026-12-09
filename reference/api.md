@@ -2,7 +2,7 @@
 
 The `daggry` CLI calls an HTTP API, and a tool of your own can call the same routes. Use the routes, fields, status codes and run states here to write a client or a script that starts or watches runs. If you only use the CLI, the [CLI reference](/reference/cli) is enough.
 
-Five routes add to the evidence trail: `/v1/run` accepts a run and seals its work item (Daggry seals the run lock later, when the first job starts), `/v1/approve` seals a person's yes as an approval bound to a digest, `/v1/stop` seals that a run was stopped, `/v1/tenant` seals that a tenant config was applied and `/v1/key-rotate` seals that the signing key changed. The other routes only read. Three of them serve the trail so that a client can verify it: `/v1/chain`, `/v1/blob` and `/v1/seal-key`.
+Five routes add to the evidence trail: `/v1/run` accepts a run and seals its work item (Daggry seals the run lock later, when the run's pod first starts), `/v1/approve` seals a person's yes as an approval bound to a digest, `/v1/stop` seals that a run was stopped, `/v1/tenant` seals that a tenant config was applied and `/v1/key-rotate` seals that the signing key changed. The other routes only read. Three of them serve the trail so that a client can verify it: `/v1/chain`, `/v1/blob` and `/v1/seal-key`.
 
 ## Conventions
 
@@ -43,7 +43,7 @@ A client treats any 4xx as a refusal. It treats a 5xx as a failure that it can r
 
 ## Routes
 
-Send the tenant token with every route.
+Send a token with every route. The tenant token calls them all. The read token calls only the routes that [Conventions](#conventions) lists.
 
 | Path | Request body | Response body | Used by |
 |---|---|---|---|
@@ -51,6 +51,7 @@ Send the tenant token with every route.
 | `/v1/runs` | runs request | runs response | `daggry runs` |
 | `/v1/status` | status request | status report | `daggry status` |
 | `/v1/show` | show request | show response | `daggry show` |
+| `/v1/inspect` | inspect request | inspect response | `daggry inspect` |
 | `/v1/approve` | approve request | accepted | `daggry approve` |
 | `/v1/stop` | stop request | accepted | `daggry stop` |
 | `/v1/logs` | logs request | log entries | `daggry logs` |
@@ -72,17 +73,19 @@ Each body has these fields.
 | runs response | `runs` (array of `{run, state, reason, workspace, workflow, trigger, spend, pull_request, started}`, newest first, where `started` is the ISO time the run was accepted, `trigger` is absent for a run a client started, `reason` is absent unless the run is `failed` or `stopped`, `spend` is a whole number in `unit` and `pull_request` is the URL, absent until one is opened) |
 | show request | `run`, `record` (the id of a record of the run) |
 | show response | `kind`, `body` (the full body of the record, for every kind) and, for an approval, `author` (the login at the time), `route`, `validator`, `group`, `digest`, `replied_at`, `posted_at`, `cited` (the phrase that was read as a yes, if any) and `intent_read` (what was understood). For an input, `author` and `text` |
-| status report | `state` (a state), `workspace`, `workflow`, `reason` (the reason a run failed or stopped, absent otherwise), `attempts` (array of `{job, n, state}`, one for each try of each job, where `n` is a number), `waiting_for` (a reason or `null`), `asking` (`{id, digest}` of what the run asks a person about, or `null`), `spend` (a whole number in `unit`, what the run has spent so far), `unit` (the label of `limits.unit`, absent where the tenant sets none), `trigger` (the name of the trigger that started the run, absent for a run a client started) |
+| status report | `state` (a state), `workspace`, `workflow`, `reason` (the reason a run failed or stopped, absent otherwise), `attempts` (array of `{job, n, state}`, one for each pod start of the run, where `n` is a number), `steps` (array of `{step, state}`, one for each step, in the derived order), `waiting_for` (a reason or `null`), `asking` (`{id, digest}` of what the run asks a person about, or `null`), `spend` (a whole number in `unit`, what the run has spent so far), `unit` (the label of `limits.unit`, absent where the tenant sets none), `trigger` (the name of the trigger that started the run, absent for a run a client started) |
 | approve request | `run`, `digest` (string, the digest of the version, or `null` with `unfreeze`), `unfreeze` (string path or `null`), `as` (string, the GitHub login that the yes is recorded for) |
 | stop request | `run` or `trigger` (one of the two: a run id, or a trigger name to stop every open run of that trigger at the moment of the call, queued ones included; a pull request stays open), `as` (string, the GitHub login that stopped the run) |
 | accepted | no fields |
+| inspect request | `workflow` (string, the text of the workflow file) |
+| inspect response | `view` (string, the part of the resolved view that depends on the tenant config, as the CLI prints it) |
 | logs request | `run` |
 | usage request | `workspace` (string, `owner/name`, or absent for every project), `by` (`trigger` or `workflow`, optional: split each amount) |
 | usage report | `unit` (string, absent where the tenant sets none), `usage` (array of `{workspace, amount}`, one for each project, where `amount` is a whole number; with `by`, each entry also has `trigger` or `workflow`) |
 | tenant request | `config` (string, the tenant config as YAML) |
 | tenant response | `digest` (string, the digest of the config), `view_digest` (string, the digest of the stored resolved view), `changes` (array of strings, as sealed, one set for every top-level key), `view` (the resolved view, with the missing requirement of each repository). |
 | chain request | `run` (string, optional). Absent: the whole trail. `daggry export --run <run-id>` sends it. |
-| log entries | `entries` (array of [log entries](/reference/envelope#log-entry)). The `/v1/chain` call answers with your tenant's whole evidence trail, or with the records of one run and the chain links between them. Each entry carries its `prev` and its `parents`, so a client can walk both orders. See [The evidence trail](/reference/evidence-trail). |
+| log entries | `entries` (array of [log entries](/reference/envelope#log-entry)). The `/v1/chain` call answers with your tenant's whole evidence trail, or with the entries of one run, in chain order. Each entry carries its `prev` and its `parents`, so a client can walk both orders. The `/v1/logs` call also answers with `tails`, a map from the id of a measurement to the tail of the output of its command. See [The evidence trail](/reference/evidence-trail). |
 | blob request | `digest` (a blob, such as the resolved view that `view_digest` names) |
 | blob response | `bytes` (hex) |
 | key-rotate response | `key_id` (the id of the new signing key). The tenant token is required: the read token cannot call the route. |
@@ -91,7 +94,7 @@ Each body has these fields.
 
 A client accepts a status report with `waiting_for` missing as `null`.
 
-The run request names a workflow and never carries its text. The control plane reads the file from the baseline of the workspace, or from a catalog at its pinned digest, and the caller must be able to write to the workspace and, where the workspace's `start` names groups, be a member of one. An `urgent` run goes first among the runs that wait. An `after` run records the earlier run as `related`, with `related_revision` when it merged, and starts from its last sealed change only when that run is in the same workspace and did not merge. A workspace that is not a project is refused: the reason is `unknown-repository` when the installation lacks the repository, and the other causes are listed under [`daggry run`](/reference/cli#daggry-run). See [Where a workflow comes from](/reference/workflow-rules#where-a-workflow-comes-from). `daggry inspect` has no route in the table: it reads a file on your machine, and how it reaches the loader is an [open point](/roadmap#open-points).
+The run request names a workflow and never carries its text. The control plane reads the file from the baseline of the workspace, or from a catalog at its pinned digest, and the caller must be able to write to the workspace and, where the workspace's `start` names groups, be a member of one. An `urgent` run goes first among the runs that wait. An `after` run records the earlier run as `related`, with `related_revision` when it merged, and starts from its last sealed change only when that run is in the same workspace and did not merge. A workspace that is not a project is refused: the reason is `unknown-repository` when the installation lacks the repository, and the other causes are listed under [`daggry run`](/reference/cli#daggry-run). See [Where a workflow comes from](/reference/workflow-rules#where-a-workflow-comes-from).
 
 ## States and reasons
 
@@ -103,8 +106,8 @@ A run is open until it reaches `succeeded`, `failed` or `stopped`. The repositor
 
 | State | Meaning |
 |---|---|
-| `queued` | No job is active. The run waits for the repository lock, for a `concurrency` slot or for `limits.max_jobs`. Urgent runs start first, then runs that resumed, in the order they resumed, then runs in the order they were accepted. The lower repository id goes first at one tick. A `queued` run pins nothing. |
-| `running` | A job is active, or an effect is being applied. Daggry sealed the run lock when the first job started, and the run holds the repository. A merge that waits for required status checks is `waiting`, not `running`. |
+| `queued` | No step is running. The run waits for the repository lock, for a `concurrency` slot or for a free place under `limits.max_jobs`. Urgent runs start first, then runs that resumed, in the order they resumed, then runs in the order they were accepted. The lower repository id goes first at one tick. A `queued` run pins nothing. |
+| `running` | A step is running, or an effect is being applied. Daggry sealed the run lock when the run's pod first started, and the run holds the repository. A merge that waits for required status checks is `waiting`, not `running`. |
 | `waiting` | A person is needed, or required status checks are running. `waiting_for` names the reason. No runner works during a wait, and the run holds neither the repository nor a slot. |
 | `parked` | The work waits for something that is not a person: an engine that does not answer. The run holds nothing and keeps its place. See [Parked](#parked). |
 | `succeeded` | Final. Every step has passed. |
@@ -114,12 +117,12 @@ A run is open until it reaches `succeeded`, `failed` or `stopped`. The repositor
 | From | To | Cause |
 |---|---|---|
 | (accepted) | `queued` | A trigger or `daggry run` started the run. An urgent run goes first among the runs that wait. |
-| `queued` | `running` | The repository lock, a slot and a free job are available. Daggry seals the run lock and the first job starts. |
-| `queued` | `failed` | A check at the first job refuses the run, and Daggry seals `run-refused` with the reason. See [Start checks](/reference/workflow-rules#start-checks). |
-| `running` | `waiting` | A step needs a person, or the merge step waits for required status checks. The run releases the repository lock and its slot. |
-| `running` | `parked` | No engine answers after `jobs.maxAttempts` tries of the job. Daggry seals `run-parked`. |
+| `queued` | `running` | The repository lock, a slot and a free place for its pod are available. Daggry seals the run lock and starts the pod. |
+| `queued` | `failed` | A check at the first pod start refuses the run, and Daggry seals `run-refused` with the reason. See [Start checks](/reference/workflow-rules#start-checks). |
+| `running` | `waiting` | A step needs a person, or the merge step waits for required status checks. The run releases the repository lock and its slot, and keeps its pod. |
+| `running` | `parked` | No engine answers after `jobs.maxAttempts` pod starts. Daggry seals `run-parked`. |
 | `running` | `succeeded` | Every step has passed. |
-| `running` | `failed` | `attempts-exhausted` (with the reason `failed` or `code`), `spend-exceeded`, `head-changed`, `base-conflict` or a pass of `limits.run_timeout`. The reason `failed` also covers a command step that exits non-zero, a job that uses up `jobs.maxAttempts` after crashes or lost leases, and an `error` that cannot be tried again. |
+| `running` | `failed` | `attempts-exhausted` (with the reason `failed` or `code`), `spend-exceeded`, `head-changed`, `base-conflict` or a pass of `limits.run_timeout`. The reason `failed` also covers a command step that exits non-zero, a run that uses up `jobs.maxAttempts` pod starts, and an `error` after the last start. |
 | `waiting` | `queued` | A yes, a reply, a grant or the end of a check wait arrives. The run resumes in the order of resumption and keeps its run lock. |
 | `parked` | `queued` | The engine answers again. The run resumes in the order of resumption and keeps its place. See [Queue](/reference/workflow-rules#queue). |
 | `parked` | `failed` | `jobs.parkingTimeoutSeconds` passes, and Daggry seals `parking-expired`. |
@@ -153,10 +156,10 @@ A parked run waits for something that no person can answer: the provider of an e
 
 The run continues when an engine answers. A credential that expired needs a person to replace the secret first. After `jobs.parkingTimeoutSeconds` the run ends `failed` with `parking-expired`. `daggry stop` ends it `stopped`.
 
-::: details Steps, jobs and the two meanings of "attempt"
+::: details Steps, pods and the two meanings of "attempt"
 A run state says nothing about a single step. Each step has a state of its own: `blocked`, `ready`, `running`, `validating`, `waiting`, `passed`, `stale` or `failed`. See [The resolved view](/reference/workflow-rules#the-resolved-view).
 
-A job is a group of steps that share one runner, and a run is one job by default. `attempts` in a status report lists the tries of a job: a new entry is a new try of the job, when a new runner takes over after a crash. The count restarts when a record is sealed. See [Tries of a job](/reference/workflow-rules#bounds). An attempt of a step is something else: one try of an agent step, counted against `attempts` in the workflow. A try of a job is never an attempt of a step.
+A run has one job and one pod. `attempts` in a status report lists the pod starts of the run: a new entry is a new pod, after the earlier one was lost or ended with an `error`. See [Pod starts](/reference/workflow-rules#pod-starts). An attempt of a step is something else: one try of an agent step, counted against `attempts` in the workflow. A pod start is never an attempt of a step.
 :::
 
 ## Next steps

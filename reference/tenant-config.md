@@ -2,7 +2,7 @@
 
 The tenant config is one YAML document that holds what your organisation decides for its factory: who can say yes, what starts a run, which variables hold your credentials, and how much a run can spend. Write it once, as the tenant admin. To write one, follow [Set up a tenant](/guide/how-to/set-up-a-tenant).
 
-The control plane holds the document outside every runner, so no agent can change it. A run pins what it uses from it in the run lock, which Daggry seals when the first job starts: who started the run, the groups it can ask with their members, the digest of every catalog entry it names, and the digest of the whole resolved view (`view_digest`). So the evidence trail shows which rules a run ran under. A later change applies to new runs only. See [What a run pins](#what-a-run-pins).
+The control plane holds the document outside every runner, so no agent can change it. A run pins what it uses from it in the run lock, which Daggry seals when the run's pod first starts: who started the run, the groups it can ask with their members, the digest of every catalog entry it names, and the digest of the whole resolved view (`view_digest`). So the evidence trail shows which rules a run ran under. A later change applies to new runs only. See [What a run pins](#what-a-run-pins).
 
 The documents on this page are illustrative.
 
@@ -198,7 +198,7 @@ engines:
 | `engines.<name>` | Your name for the engine. A specialist names it in the `engine` setting of its `AGENT.md`, and the name resolves here and nowhere else. |
 | `engines.<name>.uses` | The engine module, as `daggry/claude-code`. Two entries can use one module with two credentials. See [The module rule](/reference/names#the-module-rule). |
 | `engines.<name>.credential` | The name of the environment variable of the control plane that holds the engine's credential. The document never holds a value. |
-| `engines.<name>.fallback` | Other engines, as names from `engines`, in the order to try when this one does not answer. Each try of a job goes through the engine list in order, and the retries are counted for the whole list. A name that is not an entry, or the entry itself, refuses the document. |
+| `engines.<name>.fallback` | Other engines, as names from `engines`, in the order to try when this one does not answer. Each pod goes through the engine list in order, and the pod starts are counted for the whole list. A name that is not an entry, or the entry itself, refuses the document. |
 
 ```yaml
 engines:
@@ -235,7 +235,7 @@ rubrics:
 |---|---|
 | `rubrics` | A list of rubric digests. A `daggry/rubric` validator counts only when the digest of its rubric file is in the list. Absent: no rubric counts. |
 
-Daggry checks the list when the first job of a run starts. A run whose rubric digest is not listed ends `failed` with `run-refused` and the reason `rubric-not-approved`, before any attempt or engine spend. The digest is the sha256 of the rubric file at the baseline, in the area `rubrics`, which is protected by default. `daggry inspect` prints it. See [A model validator](/reference/validators).
+Daggry checks the list when the run's pod first starts. A run whose rubric digest is not listed ends `failed` with `run-refused` and the reason `rubric-not-approved`, before any attempt or engine spend. The digest is the sha256 of the rubric file at the baseline, in the area `rubrics`, which is protected by default. `daggry inspect` prints it. See [A model validator](/reference/validators).
 
 ## `registries`
 
@@ -269,12 +269,12 @@ limits:
 | `attempts` | Tries | The most tries a step can have. A step can lower it with its own `attempts`. | 10 |
 | `wait` | Seconds | How long a run waits for a person before the run ends `stopped`. | 1209600 |
 | `timeout` | Seconds | The longest one try of a step can run. | 3600 |
-| `run_timeout` | Seconds | The longest one run can last, counted from the start of its first job. Waits and parking count, so set it above `limits.wait`. The control plane checks it at each poll, and a run that passes it ends `failed` with `run-timeout`. | None |
+| `run_timeout` | Seconds | The longest one run can last, counted from the start of the run's first pod. Waits and parking count, so set it above `limits.wait`. The control plane checks it at each poll, and a run that passes it ends `failed` with `run-timeout`. | None |
 | `unit` | A label | The short label of the number that spend is counted in, such as `eur` or `cent`. It is a label only: Daggry converts no currency. | No label |
 | `max_spend` | `unit` | The most one try of a step can spend, as a whole number. | No limit |
 | `run_max_spend` | `unit` | The most one run can spend. A run that reaches it fails. | No limit |
 | `body_bytes` | Bytes | The largest body a step can hand in for a kind that is not a change. A larger one is refused. | 1048576 |
-| `max_jobs` | Jobs | The most jobs that run at one time for this tenant. | No limit of its own |
+| `max_jobs` | Pods | The most run pods that exist at one time for this tenant. A run that waits for a person keeps its pod and counts. | No limit of its own |
 
 Set `run_max_spend` before you install the App on a whole organisation. With no spend limit, a repository that becomes a project spends without a bound. The engine module reports the cost of each provider request in `unit`. Daggry sums the requests of each try, rounds the sum up once per try and seals it. Choose a fine `unit`, such as `cent`: Daggry cannot match an invoice below one unit. The run lock pins these limits. See [Cost](/reference/workflow-rules#cost).
 
@@ -363,7 +363,7 @@ A label that is already on an issue starts nothing again. To start another run, 
 
 Several triggers can start the same workflow. Keep four rules in mind about triggers.
 
-- **A repository that lacks the workflow ignores the trigger.** It does nothing there and says nothing. The resolved view lists the trigger as "no workflow" for that repository. A catalog workflow with a requirement that the repository lacks (`missing-requirement`) is treated the same way: the trigger starts no run there, nothing refuses the save, and the resolved view shows the trigger as "missing requirement". `daggry run` and the first job refuse it with `run-refused`.
+- **A repository that lacks the workflow ignores the trigger.** It does nothing there and says nothing. The resolved view lists the trigger as "no workflow" for that repository. A catalog workflow with a requirement that the repository lacks (`missing-requirement`) is treated the same way: the trigger starts no run there, nothing refuses the save, and the resolved view shows the trigger as "missing requirement". `daggry run` and the first pod start refuse it with `run-refused`.
 - **Every run has an objective.** For `daggry/issue_labeled` and `daggry/issue_typed`, the objective is the title and the body of the issue, and the run talks to you there. For `daggry/pull_request_opened`, it is the title and the body of the pull request. For `daggry/schedule`, it is the trigger's `objective`. Daggry seals the objective as the work item when the run starts, with the trigger's name and the fields of the event beside it. The text takes no placeholders: a specialist reads the event fields from the same record.
 - **A schedule has no issue to start from.** On the channel `github-issue`, Daggry opens one issue for each scheduled run, with the objective as its text, and the run reports and asks there. Daggry closes the issue when the run succeeds. When the run fails, it leaves the issue open with the reason. The trigger `nightly` sets its own channel, `cli`, so it opens no issue: read its runs with `daggry status` and `daggry logs`. A team that wants to see them on GitHub adds `github-issue` to the channels.
 - **The trail names the trigger.** The work item of the run holds the objective, the author and their tier, and the trigger that started it. `daggry status` shows the trigger. The objective is data for every specialist. The text of a bot or of someone without write access is data at the tier of its author.
@@ -429,7 +429,7 @@ A repository that is not in the installation refuses the document (`unknown-repo
 Some names depend on the repository, so Daggry checks them when a run starts and refuses the run if one fails. The others it checks when you save the document. The checks of a run are in [Start checks](/reference/workflow-rules#start-checks).
 
 - **When you save:** a group in `start`; `default_group`; a group in `effect_needs_group_of`; a repository that the installation holds; the `uses` of an engine, which must be an engine module of Daggry.
-- **When the first job of a run starts:** the `engine` of a specialist, which must name an entry of `engines` (specialists live in the repository); the `group` of a person validator, which must name a group; an area the project config lacks; an image that cannot be resolved to a digest (`image-unresolved`), or that names a registry alias the document lacks (`unknown-origin`).
+- **When the run's first pod start starts:** the `engine` of a specialist, which must name an entry of `engines` (specialists live in the repository); the `group` of a person validator, which must name a group; an area the project config lacks; an image that cannot be resolved to a digest (`image-unresolved`), or that names a registry alias the document lacks (`unknown-origin`).
 
 A catalog workflow with a requirement that the repository lacks is not checked at all: see [Triggers](#triggers).
 
@@ -484,7 +484,7 @@ Daggry does these things, and refuses the whole file on any error.
 2. It asks GitHub for each login and each repository.
 3. It checks each catalog digest: the commit must exist and load. A failure refuses the apply.
 4. It stores the resolved view as a blob.
-5. It seals an `observation` with the event `tenant-applied`. The record holds the digest of the config, the digest of the resolved view, and what changed since the config before. The tenant credential is the actor. The `changes` list covers every top-level key.
+5. It seals an `observation` with the event `tenant-applied`. The record holds the digest of the stored resolved view as `config_digest`, and what changed since the config before. The tenant credential is the actor. The `changes` list covers every top-level key.
 6. It answers with the digest and the resolved view.
 
 A catalog pin is the git commit id of the catalog's workspace, so no command is needed to find it: copy the id from the repository. Read the sealed `changes` to see who joined a group and which catalog moved, and keep the digest with your records.
@@ -522,8 +522,8 @@ The control plane holds the document outside every runner and every repository. 
 | `effect_needs_group_of: [owners]` with no group `owners` | An unknown group. | Loader, when saved |
 | `registries` with the key `daggry`, `project` or `catalog` | A reserved origin. | Schema |
 | A `registries` entry with `credential: {value: ...}`, or with no `host` | A registry names a host and the name of a variable. | Schema |
-| A specialist with `engine: fast` and no `engines.fast` | An unknown engine. | Loader, at the first job of a run |
-| A person validator with `group: owners` and no group `owners` | An unknown group. | Loader, at the first job of a run |
+| A specialist with `engine: fast` and no `engines.fast` | An unknown engine. | Loader, when the run's pod first starts |
+| A person validator with `group: owners` and no group `owners` | An unknown group. | Loader, when the run's pod first starts |
 | `require_approval: [plan]` or `model_workflows: {}`, and no `default_group` | A forced approval and a model's workflow need a group to ask. | Schema |
 | A workflow that lists `daggry/human`, and no `default_group` | The run is refused when it starts. | Loader |
 | `catalogs` with the key `daggry`, `project` or `catalog` | A reserved origin. | Schema |
@@ -721,7 +721,7 @@ The tenant config has a published JSON Schema (draft 2020-12): [daggry-tenant-v1
         "max_jobs": {
           "type": "integer",
           "minimum": 1,
-          "description": "The most jobs that run at one time. Absent: no limit of its own."
+          "description": "The most run pods that exist at one time. A run that waits for a person keeps its pod and counts. Absent: no limit of its own."
         },
         "unit": {
           "$ref": "#/$defs/text",
@@ -730,7 +730,7 @@ The tenant config has a published JSON Schema (draft 2020-12): [daggry-tenant-v1
         "run_timeout": {
           "type": "integer",
           "minimum": 1,
-          "description": "The longest one run can last, in seconds, counted from the start of its first job. Waits and parking count. The control plane checks it at each poll, and a run that passes it ends failed. Absent: none."
+          "description": "The longest one run can last, in seconds, counted from the start of the run's first pod. Waits and parking count. The control plane checks it at each poll, and a run that passes it ends failed. Absent: none."
         }
       },
       "description": "The number for everything that repeats. A lower place can lower a number and never raise it."

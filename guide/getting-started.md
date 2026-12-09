@@ -97,7 +97,7 @@ A workflow holds no command line, only names. So you write two files in the scra
      1  hello   creates daggry/change
    ```
 
-4. Commit both files and push them to the default branch. A run reads them from the head of the default branch when its first job starts.
+4. Commit both files and push them to the default branch. A run reads them from the head of the default branch when the run's pod first starts.
 
 A run needs three things: a workflow, a workspace and an objective, which says what the run is asked to do. Here the objective is an issue.
 
@@ -113,7 +113,7 @@ A run needs three things: a workflow, a workspace and an objective, which says w
    run-0123456789abcdef
    ```
 
-   Daggry has already sealed the work item, the first record of the run. It holds the objective: the title and the body of your issue. Daggry seals the run lock when the first job starts. It pins what the run started under: the workflow, every reference it uses and the members of each group.
+   Daggry has already sealed the work item, the first record of the run. It holds the objective: the title and the body of your issue. Daggry seals the run lock when the run's pod first starts. It pins what the run started under: the workflow, every reference it uses and the members of each group.
 
 6. Read the state of the run.
 
@@ -155,7 +155,7 @@ The run waits because the step `hello` lists `daggry/human`. A step passes only 
 
    `<digest>` is the digest from `asking` in the step before. The command prints nothing and exits with 0. Daggry seals your approval, bound to that digest, the one of `change-1`. It holds for that version only. The step `hello` has passed, and the run has the change that `outputs` names. Run `daggry status` again, and `state` is `succeeded`. The run also pushed its commit to the branch `daggry/run-0123456789abcdef`.
 
-   You can also say yes with a review on the pull request, or with a reply when the tenant sets a `reader`. See [Comments and approvals](/reference/conversation).
+   In wave 1 you say yes with `daggry approve` only. A review on the pull request or a reply in words comes in wave 2, and a reply needs a tenant `reader`. See [Comments and approvals](/reference/conversation).
 
 ## Verify the trail
 

@@ -6,8 +6,8 @@ const cols = [
     "t": "The run is working",
     "tone": "cool",
     "items": [
-      "queued: no job is active, and the run waits for its repository, a trigger slot or a free job",
-      "running: a job is active or an effect is being applied, so the run holds the repository"
+      "queued: no step is running, and the run waits for its repository, a trigger slot or a free place for its pod",
+      "running: a step is running or an effect is being applied, so the run holds the repository"
     ]
   },
   {
@@ -15,8 +15,8 @@ const cols = [
     "t": "The run waits",
     "tone": "warm",
     "items": [
-      "waiting: no runner works and the run holds nothing. A person is needed, for an approval, an answer, a grant, an input, a workflow's approval or a blocked merge, or required status checks are running",
-      "parked: no runner works and the run holds nothing. An engine does not answer"
+      "waiting: no step runs, and the run holds no repository lock and no slot but keeps its pod. A person is needed, for an approval, an answer, a grant, an input, a workflow's approval or a blocked merge, or required status checks are running",
+      "parked: the run has no pod and holds nothing. An engine does not answer"
     ]
   },
   {
@@ -25,7 +25,7 @@ const cols = [
     "tone": "rose",
     "items": [
       "succeeded",
-      "failed: attempts, spend, the run time or the parking time ran out, a command step failed, or a check at the first job refused the run",
+      "failed: attempts, spend, the run time or the parking time ran out, a command step failed, or a check at the first pod start refused the run",
       "stopped: a person, a removed label, a closed issue or an expired wait"
     ]
   }

@@ -14,8 +14,8 @@ const files = [
 // part sits 6 inside it. The forge is drawn twice: work in, result out.
 const parts = [
   { x: 30, w: 100, c: 'box', t: 'Forge', d: ['work item', 'comes in'] },
-  { x: 162, w: 120, c: 'box', t: 'Conductor', d: ['picks the next', 'step and starts', 'a runner'] },
-  { x: 314, w: 150, c: 'rose', t: 'Runner', d: ['does the work,', 'then is thrown away'], in: { t: 'Engine', d: 'runs the agent' } },
+  { x: 162, w: 120, c: 'box', t: 'Conductor', d: ['picks the next', 'step and starts', 'the pod'] },
+  { x: 314, w: 150, c: 'rose', t: 'Runner', d: ['does the work', 'in the run\'s pod'], in: { t: 'Engine', d: 'runs the agent' } },
   { x: 496, w: 120, c: 'cool', t: 'Validators', d: ['decide whether', 'the work passes'] },
   { x: 648, w: 150, c: 'warm', t: 'Control plane', d: ['holds the keys,', 'signs the result'], in: { t: 'Store', d: 'keeps the trail' } },
   { x: 830, w: 100, c: 'box', t: 'Forge', d: ['result', 'goes out'] },
@@ -25,7 +25,7 @@ const parts = [
 <template>
   <figure class="dgm">
     <ScrollFrame label="Factory kit diagram">
-    <svg viewBox="0 0 960 440" role="img" aria-label="The factory kit. On top, the files you write: workflow, project config, catalog and tenant config. The parts read these files, and an agent can change none of them. In the middle, the parts and what they reach, in a row: work comes in from the forge, the conductor picks the next step and starts a runner, the runner does the work on an engine, validators decide whether the work passes, the control plane holds the keys, signs the result and keeps it in the store, and the checked result goes out to the forge. At the bottom, the evidence trail, which Daggry writes.">
+    <svg viewBox="0 0 960 440" role="img" aria-label="The factory kit. On top, the files you write: workflow, project config, catalog and tenant config. The parts read these files, and an agent can change none of them. In the middle, the parts and what they reach, in a row: work comes in from the forge, the conductor picks the next step and starts the pod, the runner does the work on an engine, validators decide whether the work passes, the control plane holds the keys, signs the result and keeps it in the store, and the checked result goes out to the forge. At the bottom, the evidence trail, which Daggry writes.">
       <defs>
         <marker id="kit-ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="arrow"/></marker>
         <marker id="kit-ah-hot" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="arrow hot"/></marker>

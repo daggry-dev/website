@@ -17,7 +17,7 @@ const rows = [
         "t": "run_lock"
       }
     ],
-    "note": "A run starts. The work item holds the objective, and the run lock follows when the first job starts. Each step then seals its own records."
+    "note": "A run starts. The work item holds the objective, and the run lock follows when the run's pod first starts. Each step then seals its own records."
   },
   {
     "code": "daggry runs",
@@ -100,6 +100,6 @@ const rows = [
 
 <template>
   <DgRows :rows="rows" left="you run" right="in the trail">
-    The commands and what each does to the evidence trail. <code>daggry inspect</code> reads a workflow file and starts nothing. <code>daggry run</code> starts a run, which seals the work item and, when the first job starts, the run lock. <code>daggry runs</code>, <code>daggry status</code>, <code>daggry logs</code>, <code>daggry show</code>, and <code>daggry usage</code> read. <code>daggry approve</code> seals an approval bound to the digest you give. <code>daggry stop</code> stops a run and seals that it stopped. <code>daggry tenant apply</code> loads the tenant config and seals what changed. <code>daggry key rotate</code> starts a new signing key and seals that it changed. <code>daggry export</code> writes the trail to a directory. <code>daggry verify</code> recomputes the trail on your machine and prints its head.
+    The commands and what each does to the evidence trail. <code>daggry inspect</code> reads a workflow file and starts nothing. <code>daggry run</code> starts a run, which seals the work item and, when the run's pod first starts, the run lock. <code>daggry runs</code>, <code>daggry status</code>, <code>daggry logs</code>, <code>daggry show</code>, and <code>daggry usage</code> read. <code>daggry approve</code> seals an approval bound to the digest you give. <code>daggry stop</code> stops a run and seals that it stopped. <code>daggry tenant apply</code> loads the tenant config and seals what changed. <code>daggry key rotate</code> starts a new signing key and seals that it changed. <code>daggry export</code> writes the trail to a directory. <code>daggry verify</code> recomputes the trail on your machine and prints its head.
   </DgRows>
 </template>

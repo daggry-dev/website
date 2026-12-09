@@ -16,7 +16,7 @@ The install is for software work, with GitHub as the code host. The commands and
 
 Each missing item stops the install.
 
-- A Kubernetes cluster with a storage class for the data volume (`storage.className`) and a network plugin that enforces NetworkPolicy.
+- A Kubernetes cluster of version 1.28 or later, with a storage class for the data volume (`storage.className`) and a network plugin that enforces NetworkPolicy. The control plane and the runner are published for `amd64` and `arm64`. The project image must match the architecture of the nodes.
 - `kubectl` and `helm` on the machine you work from.
 - A container registry your cluster can pull from.
 - A GitHub account or organisation where you can create a GitHub App.
@@ -90,7 +90,7 @@ Nine steps take you from an empty namespace to a working CLI.
 
    Pick `<size>` as [Storage and retention](#storage-and-retention) says. For every value, see [Helm chart values](/reference/helm-chart).
 
-7. **Wait for the control plane.**
+7. **Wait for the control plane.** `<fullname>` is `<release>-daggry`, and `<token-secret>` in step 8 is `<release>-daggry-tenant-token`.
 
    ```sh
    kubectl --namespace <namespace> rollout status deployment/<fullname>
@@ -120,7 +120,10 @@ Nine steps take you from an empty namespace to a working CLI.
    export DAGGRY_URL=http://127.0.0.1:<port>
    export DAGGRY_TOKEN=$(kubectl --namespace <namespace> get secret <token-secret> \
      --output jsonpath='{.data.token}' | base64 --decode)
+   export DAGGRY_USER=<login>
    ```
+
+   `<login>` is your GitHub login. `run`, `approve` and `stop` record it.
 
 9. **Install the CLI.** Put the `daggry` binary on your path and check that it runs.
 
@@ -133,14 +136,14 @@ Nine steps take you from an empty namespace to a working CLI.
 ::: details What gets installed?
 The chart creates one control-plane Deployment with a single replica, a Service, a data volume, three token Secrets and a Secret for your `secrets`, the runner namespace, the RBAC of the control plane and a NetworkPolicy for runner pods. See [What the chart creates](/reference/helm-chart#what-the-chart-creates). Four parts run on your cluster, and a coding-agent engine runs beside them.
 
-- **Control plane.** Takes in work, seals results and serves the API. It holds the signing key, the forge key and the evidence trail. It runs the calls of model validators and the reader. It also turns each job into a pod, watches it and deletes it when it ends. That part can run in a pod of its own: see [Helm chart values](/reference/helm-chart).
+- **Control plane.** Takes in work, seals results and serves the API. It holds the signing key, the forge key and the evidence trail. It runs the calls of model validators and the reader. It also turns each run into a pod, watches it and deletes it when the run ends. That part can run in a pod of its own: see [Helm chart values](/reference/helm-chart).
 - **Conductor.** Decides which step runs next. It holds no key and seals nothing. By default it runs inside the control plane process.
-- **Runner.** Runs the steps of one job inside a pod in its own namespace, away from the Secrets, with a read-only clone token and a token for that one job. Egress is open: it can reach any host. It calls the engine through the egress proxy of the control plane.
+- **Runner.** Runs the steps of one run inside a pod in its own namespace, away from the Secrets, with a read-only clone token and a job token. Egress is open: it can reach any host. It calls the engine through the egress proxy of the control plane.
 - **Store.** Keeps the evidence trail and each tenant's state.
 
 The engine is the coding-agent program that a specialist runs on. It runs inside the runner's pod and is not a part of Daggry.
 
-Every connection goes out from the pod. Nothing dials into a pod. If a runner stops responding, Daggry deletes its pod and starts a new one from the last sealed change. See [The parts and where they run](/guide/concepts/parts).
+Every connection goes out from the pod. Nothing dials into a pod. If a pod stops responding, Daggry deletes it and starts a new one that clones the run branch, up to `jobs.maxAttempts` starts. See [The parts and where they run](/guide/concepts/parts).
 :::
 
 ::: details Do I need to install validators?
@@ -162,9 +165,10 @@ Every connection goes out. Allow at least these hosts from the cluster.
 | Who dials | To | Why |
 |---|---|---|
 | Control plane | The GitHub API: `api.github.com`, or the host in `github.api` | Read events, issues, pull requests and permissions. Push branches, post in the thread and merge. |
-| Control plane, and its egress proxy | The engine hosts of each entry of `engines` in the tenant config | Model validators, the reader and the agent steps. |
+| Control plane, and its egress proxy | The API host of the provider of each entry of `engines` in the tenant config. The engine module of the entry fixes the host, and the credential is the provider's API key. | Model validators, the reader and the agent steps. The agent reaches the engine only through this proxy. |
+| Control plane | The registry of each project image | Resolve a tag to a digest when a run starts. |
 | Nodes | Your container registry | Pull the control-plane, runner and project images. |
-| Runner | The control plane inside the cluster, the egress proxy, and any other host that a step reaches | Claim a job, hand in records, call the engine through the proxy, and anything the step does, such as installing packages. |
+| Runner | The control plane inside the cluster, and any other host that a step reaches | Claim a job, hand in records, call the engine through the relay and the proxy, and anything the step does, such as installing packages. |
 
 To limit where a runner can connect, use the network controls of your cluster. Daggry does not limit it. See [Roadmap](/roadmap#open-points).
 
@@ -186,7 +190,7 @@ The default `storage.size` is small. Choose a storage class that can grow, and r
 
 ### The signing key
 
-Daggry generates the signing key when the control plane first starts. It stays on the data volume and never enters a runner. Take the first pin the day you install: run `daggry export <dir>` and keep `seal-key.pub` outside the cluster. A verifier trusts that first key because you pinned it, and no check can prove it. Treat the key as follows.
+Daggry generates the signing key when the control plane first starts. It stays on the data volume and never enters a runner. Nothing is signed until the first `daggry tenant apply`, which seals the `tenant-applied` record. Take the first pin right after it: run `daggry export <dir>` and keep `seal-key.pub` outside the cluster. A verifier trusts that first key because you pinned it, and no check can prove it. Treat the key as follows.
 
 - **Back it up with the trail.** A trail you restore without its key cannot be extended under the same `key_id`.
 - **Rotate it after a suspected leak.** See [`daggry key rotate`](/reference/cli#daggry-key-rotate).
@@ -197,7 +201,7 @@ Daggry generates the signing key when the control plane first starts. It stays o
 Upgrade when you have new images. Runs that are in progress keep their old ones.
 
 1. Build the new images and push them to your registry.
-2. Install the chart again with the same values and the new digests.
+2. Run `helm upgrade <release> <chart> --namespace <namespace> --reuse-values` with the new `--set-string images.controlPlane=...` and `images.runner=...` digests.
 3. Wait for the rollout, as in the first install.
 
 The chart keeps the generated tokens across upgrades, so the CLI variables stay valid. The control plane has one replica and is recreated on upgrade, because the data volume attaches to one pod at a time. The evidence trail survives on the volume.

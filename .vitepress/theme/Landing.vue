@@ -90,8 +90,8 @@ const doors = [
       <p class="sub">
         A software example: you label an issue, and it becomes a pull request. You agree the plan with the team in
         plain replies on the issue. One agent writes a test for every criterion, and Daggry shows that each test fails.
-        Another works until they pass, and Daggry runs them again on a clean copy. If a machine dies at 03:00, a new
-        runner starts from the last sealed change. You review the pull request, and your reply is part of the trail.
+        Another works until they pass, and Daggry runs them again on the sealed change. If a machine dies at 03:00, a new
+        pod starts from the last sealed change. You review the pull request, and your reply is part of the trail.
       </p>
       <Overnight />
     </section>

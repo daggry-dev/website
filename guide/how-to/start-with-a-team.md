@@ -17,7 +17,7 @@ The workflow and the specialists name four things that your project defines. Def
 | `project/core` | `validators` of the project config | A named list of validators that decide on a change. It must hold the canonical validator, your test command, because `devgate` and `daggry/coverage` read its findings. A limit on skipped tests belongs in it too. |
 | `project/product_owner`, `project/maintainer` | `validators` of the project config | Two person validators. Each names a group of the tenant config. |
 
-A loader reads the catalog against your project. A trigger skips a project that lacks one of these and says nothing. `daggry run` and the first job refuse with `missing-requirement`. See [What a catalog requires of a project](/reference/catalog#what-a-catalog-requires-of-a-project). The validator `daggry/no_regression` also needs `canonical` in the project config, and `canonical` must be a member of `project/core`. For the project file, see [Set up a project](/guide/how-to/set-up-a-project).
+A loader reads the catalog against your project. A trigger skips a project that lacks one of these and says nothing. `daggry run` and the first pod start refuse with `missing-requirement`. See [What a catalog requires of a project](/reference/catalog#what-a-catalog-requires-of-a-project). The validator `daggry/no_regression` also needs `canonical` in the project config, and `canonical` must be a member of `project/core`. For the project file, see [Set up a project](/guide/how-to/set-up-a-project).
 
 ## Publish the catalog
 
@@ -124,8 +124,8 @@ Writes one failing test for each criterion. Save it as `specialists/test_enginee
 ---
 description: Writes one test for each criterion of the plan, before any code exists.
 engine: coder
-tools: [read, search, edit]
-writes: [project/tests]
+tools: [read, search, edit, run]
+writes: [project/tests, project/app]
 timeout: 3600
 ---
 
@@ -148,7 +148,7 @@ fixtures and data in a file of that area, because when this step passes, Daggry 
 area and no later step can change a file there or add one.
 ```
 
-In Rust the test engineer also writes the stub, so list the area of the stub, such as `project/app`, in its `writes`. Only the tests area is frozen when the step passes. The stub is ordinary code that the developer replaces.
+The test engineer writes the stub in `project/app` and runs the tests to see them fail, so it has `writes: [project/tests, project/app]` and the `run` tool. Only the tests area is frozen when the step passes. The stub is ordinary code that the developer replaces.
 
 ### Developer
 
@@ -169,11 +169,11 @@ Read the plan and the tests. The tests are frozen: you cannot change them, and y
 test file. Write the smallest change that makes every test pass and keeps the rest of the tests
 green. Follow the conventions of the repository.
 
-After each try, the validators run on a clean copy and send back what still fails. Read the
+After each try, the validators run on the sealed change and send back what still fails. Read the
 findings and change the code. Do not try to make a test pass by special-casing its input.
 
 You can write only in the app area. A change to a configuration file, a script or a manifest is
-outside it. If the plan needs one, say so in the thread and leave it to a person.
+outside it. If the plan needs one, leave it to a person.
 
 Work from the plan and the frozen tests. You have no question tool.
 ```

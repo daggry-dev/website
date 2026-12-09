@@ -99,7 +99,7 @@ Start with one step so that you can run the file at once. This workflow, `nightl
    run-0123456789abcdef
    ```
 
-When the step ends, Daggry seals a `change`: the version of the workspace the command produced and the paths it changed. The validator then runs on a [clean copy](/reference/validators) of that version, and Daggry seals its measurement. If the measurement is not a pass, the run fails, because no agent is there to fix the export.
+When the step ends, Daggry seals a `change`: the version of the workspace the command produced and the paths it changed. The validator then runs on the sealed change, and Daggry seals its measurement. If the measurement is not a pass, the run fails, because no agent is there to fix the export.
 
 ::: details What if the file is refused?
 Daggry reads the file again when a run starts. If the file is not valid, no run starts. `daggry run` prints the reason and exits with 1.
@@ -229,7 +229,7 @@ No step asks anyone to approve this spec: the person who handed it in wrote it. 
 
 ## A first set for a Rust crate
 
-This is a complete set for a first run on a Rust crate: an issue becomes a pull request, a person approves the plan, the tests fail first, and code decides. It uses no catalog, no service and no reader. The files are illustrative. The three specialists are the architect, the test engineer and the developer of [Start with a team](/guide/how-to/start-with-a-team), kept in `.daggry/specialists/`. The test engineer also lists the area of the stub in `writes`. In wave 1 an agent works from the issue and has no question tool.
+This is a complete set for a first run on a Rust crate: an issue becomes a pull request, a person approves the plan, the tests fail first, and code decides. It uses no catalog, no service and no reader. The files are illustrative. The three specialists are the architect, the test engineer and the developer of [Start with a team](/guide/how-to/start-with-a-team), kept in `.daggry/specialists/`. The test engineer needs `writes: [project/tests, project/app]` and the `run` tool, so that it can write a stub and run the tests: the file in [Start with a team](/guide/how-to/start-with-a-team) has both. That page leads with a catalog, a `reader` and replies in words, which come in wave 2: copy its specialist files and leave the catalog out. In wave 1 an agent works from the issue and has no question tool.
 
 The tenant config:
 
@@ -240,6 +240,9 @@ groups:
 default_group: maintainers
 engines:
   coder: { uses: daggry/claude-code, credential: MODEL_CREDENTIAL }
+limits:
+  unit: cent
+  run_max_spend: 5000
 defaults:
   triggers:
     factory_label: { uses: daggry/issue_labeled, label: factory, workflow: project/issue_to_pr }
@@ -270,6 +273,18 @@ canonical: project/test
 protect: [project/config]
 ```
 
+`.config/nextest.toml` in the crate:
+
+```toml
+[profile.ci]
+fail-fast = false
+
+[profile.ci.junit]
+path = "junit.xml"
+```
+
+`fail-fast = false` runs every test after the first failure, so each new test of the stub reports its own failing finding with its criterion id. That is what makes the test step red on behaviour that is missing. The `junit` section writes `target/nextest/ci/junit.xml`, the `report_file` above. The `config` area holds the file, so no agent can change it.
+
 `.daggry/workflows/issue_to_pr.yaml`:
 
 ```yaml
@@ -298,7 +313,7 @@ workflow:
       lead: project/developer
       consumes: [daggry/plan, daggry/change]
       produces: [daggry/change]
-      approvals: [project/core, daggry/no_regression]
+      approvals: [project/core, daggry/coverage, daggry/no_regression]
       attempts: 5
     open:
       uses: daggry/open_pull_request
@@ -306,6 +321,6 @@ workflow:
       produces: [daggry/pull_request]
 ```
 
-`daggry/human` asks the `default_group` about the plan, and a member answers with `daggry approve`. `test_writer` writes the tests and a stub that compiles, and `daggry/fails_on_baseline` passes when each test fails at run time. `dev` replaces the stub until `project/core` passes and `daggry/no_regression` finds no test lost.
+`daggry/human` asks the `default_group` about the plan, and a member answers with `daggry approve`. `test_writer` writes the tests and a stub that compiles, and `daggry/fails_on_baseline` passes when each test fails at run time. `dev` replaces the stub until `project/core` passes, `daggry/coverage` finds every criterion covered and `daggry/no_regression` finds no test lost. `limits.unit` is the label of the spend that `status` shows, and `run_max_spend` stops a run that spends 5000 `cent`.
 
 Next, [add a validator](/guide/how-to/add-a-validator) to write the rule a step measures against.

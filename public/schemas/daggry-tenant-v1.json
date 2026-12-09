@@ -173,7 +173,7 @@
         "max_jobs": {
           "type": "integer",
           "minimum": 1,
-          "description": "The most jobs that run at one time. Absent: no limit of its own."
+          "description": "The most run pods that exist at one time. A run that waits for a person keeps its pod and counts. Absent: no limit of its own."
         },
         "unit": {
           "$ref": "#/$defs/text",
@@ -182,7 +182,7 @@
         "run_timeout": {
           "type": "integer",
           "minimum": 1,
-          "description": "The longest one run can last, in seconds, counted from the start of its first job. Waits and parking count. The control plane checks it at each poll, and a run that passes it ends failed. Absent: none."
+          "description": "The longest one run can last, in seconds, counted from the start of the run's first pod. Waits and parking count. The control plane checks it at each poll, and a run that passes it ends failed. Absent: none."
         }
       },
       "description": "The number for everything that repeats. A lower place can lower a number and never raise it."

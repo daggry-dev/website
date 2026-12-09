@@ -6,7 +6,7 @@ The tenant admin, the person who runs Daggry for a team, writes this file. Proje
 
 The control plane holds the file outside every runner, so no agent can change it. Each run pins what it used from the file in its run lock, so the evidence trail shows who started the run and who could approve.
 
-The files on this page are illustrative.
+The files on this page are illustrative. Wave 1 uses no catalog, no `reader` and no registry: for a first run, copy the tenant config of [A first set for a Rust crate](/guide/how-to/write-a-workflow#a-first-set-for-a-rust-crate). See the [Roadmap](/roadmap#what-wave-1-builds).
 
 ## Start with five things
 
