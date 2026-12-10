@@ -95,7 +95,7 @@ const doors = [
 
     <section class="wide">
       <p class="eyebrow">A short film</p>
-      <h2>One criterion, <em>from the plan to the review</em>.</h2>
+      <h2>Watch an agent’s “done” <em>become proof</em>.</h2>
       <figure class="film">
         <video
           ref="film"
@@ -106,15 +106,6 @@ const doors = [
           aria-label="A film of 90 seconds with narration, music and optional captions. It says why an agent's own report is not enough, then shows how code decides on the work, how every result is signed into an evidence trail, how a workflow orders its steps, and how one acceptance criterion links to its test, its verdict and the pull request."
         ></video>
       </figure>
-    </section>
-
-    <section class="wide">
-      <p class="eyebrow">The problem</p>
-      <h2>A night of work, and <em>only its word</em> for it.</h2>
-      <p class="sub">
-        By morning, all you have is the agent's own report.
-      </p>
-      <Compare />
       <p class="more"><a :href="withBase('/guide/why')">Why use it</a></p>
     </section>
 
@@ -128,6 +119,26 @@ const doors = [
         pod starts from the last sealed change. You review the pull request, and your reply is part of the trail.
       </p>
       <Overnight />
+    </section>
+
+    <section class="wide">
+      <p class="eyebrow">Proof, not promises</p>
+      <h2>Trust the <em>trail</em>, not the agent.</h2>
+      <p class="sub">
+        This is what you read in the morning: every step, what passed and who decided, and a link to the record before.
+      </p>
+      <MorningTrail />
+      <div class="proof">
+        <a v-for="p in proof" :key="p.t" class="card" :href="withBase(p.l)">
+          <h3>{{ p.t }}</h3>
+          <p>{{ p.d }}</p>
+        </a>
+      </div>
+      <p class="honest">
+        A seal proves that a validator decided on the result and that the record is unchanged. It does not prove that you chose
+        the right validators.
+        <a :href="withBase('/guide/concepts/trust')">Read the limits</a>
+      </p>
     </section>
 
     <section class="wide">
@@ -164,26 +175,6 @@ const doors = [
         <a :href="withBase('/guide/how-it-works')">See the parts</a>
         <a :href="withBase('/guide/configure')">Configure Daggry</a>
         <a :href="withBase('/guide/how-to/add-a-validator')">Add a validator</a>
-      </p>
-    </section>
-
-    <section class="wide">
-      <p class="eyebrow">Proof, not promises</p>
-      <h2>Trust the <em>trail</em>, not the agent.</h2>
-      <p class="sub">
-        This is what you read in the morning: every step, what passed and who decided, and a link to the record before.
-      </p>
-      <MorningTrail />
-      <div class="proof">
-        <a v-for="p in proof" :key="p.t" class="card" :href="withBase(p.l)">
-          <h3>{{ p.t }}</h3>
-          <p>{{ p.d }}</p>
-        </a>
-      </div>
-      <p class="honest">
-        A seal proves that a validator decided on the result and that the record is unchanged. It does not prove that you chose
-        the right validators.
-        <a :href="withBase('/guide/concepts/trust')">Read the limits</a>
       </p>
     </section>
 
