@@ -1,0 +1,88 @@
+WEBVTT
+
+00:00:04.600 --> 00:00:07.418
+Agents now write real software.
+
+00:00:07.633 --> 00:00:11.641
+But when an agent says the work is done, that is only a claim.
+
+00:00:11.833 --> 00:00:15.032
+A team cannot tell what is really finished.
+
+00:00:17.033 --> 00:00:23.856
+Daggry starts from a simple idea. Agents build. Code decides. Every step is on record.
+
+00:00:25.200 --> 00:00:26.716
+An agent does the work.
+
+00:00:26.766 --> 00:00:28.390
+It never grades it.
+
+00:00:28.533 --> 00:00:31.336
+Your own commands decide pass or fail.
+
+00:00:31.386 --> 00:00:33.371
+They cannot be persuaded.
+
+00:00:33.567 --> 00:00:35.175
+Each test fails first.
+
+00:00:35.225 --> 00:00:37.161
+Then the work makes it pass.
+
+00:00:38.833 --> 00:00:44.290
+Every result is sealed in an evidence trail: signed, and linked to the one before.
+
+00:00:44.500 --> 00:00:47.989
+Change one byte, and daggry verify shows where.
+
+00:00:49.767 --> 00:00:54.796
+The work is a short file of steps, each with its specialist and what must pass.
+
+00:00:55.000 --> 00:00:56.659
+Nobody writes the order.
+
+00:00:56.709 --> 00:01:00.455
+It follows from what each step consumes and produces.
+
+00:01:02.567 --> 00:01:06.206
+Now follow one acceptance criterion.
+
+00:01:06.500 --> 00:01:09.514
+It becomes a test that carries its name.
+
+00:01:09.667 --> 00:01:11.865
+The test runs on the sealed change.
+
+00:01:11.915 --> 00:01:14.621
+Red before the work, green after.
+
+00:01:14.767 --> 00:01:18.115
+A verdict confirms the criterion is covered.
+
+00:01:18.267 --> 00:01:21.666
+In the pull request, it is a line of the checklist.
+
+00:01:21.967 --> 00:01:23.755
+Every link is in the trail.
+
+00:01:23.805 --> 00:01:25.381
+All the way back.
+
+00:01:27.933 --> 00:01:29.486
+So review gets easier.
+
+00:01:29.536 --> 00:01:32.926
+You read sealed results that code already checked.
+
+00:01:33.133 --> 00:01:36.476
+Your attention goes where a person is needed.
+
+00:01:37.933 --> 00:01:41.685
+You still decide what is worth building, and what ships.
+
+00:01:44.000 --> 00:01:45.385
+Agents do the work.
+
+00:01:45.435 --> 00:01:47.156
+Code decides.

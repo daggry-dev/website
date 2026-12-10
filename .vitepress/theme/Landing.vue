@@ -75,6 +75,22 @@ const doors = [
     <Signup v-if="SIGNUP_OPEN" />
 
     <section class="wide">
+      <p class="eyebrow">A short film</p>
+      <h2>One criterion, <em>from the plan to the review</em>.</h2>
+      <figure class="film">
+        <video
+          controls playsinline preload="metadata"
+          width="1920" height="1080"
+          :poster="withBase('/film/daggry-explainer-poster.jpg') + '?v=5'"
+          aria-label="A film of 112 seconds with narration, music and optional captions. It says why an agent's own report is not enough, then shows how code decides on the work, how every result is signed into an evidence trail, how a workflow orders its steps, and how one acceptance criterion links to its test, its verdict and the pull request."
+        >
+          <source :src="withBase('/film/daggry-explainer.mp4') + '?v=5'" type="video/mp4" />
+          <track kind="captions" srclang="en" label="English" :src="withBase('/film/daggry-explainer.vtt') + '?v=5'" />
+        </video>
+      </figure>
+    </section>
+
+    <section class="wide">
       <p class="eyebrow">The problem</p>
       <h2>A night of work, and <em>only its word</em> for it.</h2>
       <p class="sub">
@@ -260,6 +276,12 @@ const doors = [
 .code .v { color: var(--dg-ink); }
 .code .p { color: var(--dg-muted); }
 .code figcaption { margin-top: 10px; font-size: .85rem; line-height: 1.6; color: var(--dg-muted); }
+.film { margin: 40px 0 0; }
+.film video {
+  display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 32px;
+  border: 1px solid var(--vp-c-divider); background: var(--vp-c-bg-alt); box-shadow: var(--g-shadow);
+}
+.film video:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 3px; }
 .more { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 24px 0 0; }
 .more a { color: var(--vp-c-brand-1); text-decoration: none; font-weight: 500; }
 .more a:hover { text-decoration: underline; text-underline-offset: 3px; }
@@ -288,6 +310,7 @@ const doors = [
   .cta { margin-top: 36px; }
   .cta .btn { flex: 1 1 140px; }
   .card, .door { padding: 22px; border-radius: 18px; }
+  .film video { border-radius: 18px; }
   .code pre { padding: 16px; font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
