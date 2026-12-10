@@ -1,6 +1,25 @@
 <script setup lang="ts">
 import { withBase } from 'vitepress'
+import { ref, onMounted } from 'vue'
 import { SIGNUP_OPEN } from './features'
+
+// Mobile Safari stalls a video that declares its captions track in the markup,
+// so the track is added after the video's metadata has loaded.
+const film = ref<HTMLVideoElement | null>(null)
+onMounted(() => {
+  const v = film.value
+  if (!v) return
+  const add = () => {
+    const t = document.createElement('track')
+    t.kind = 'captions'
+    t.srclang = 'en'
+    t.label = 'English'
+    t.src = withBase('/film/daggry-explainer.vtt') + '?v=8'
+    v.appendChild(t)
+  }
+  if (v.readyState >= 1) add()
+  else v.addEventListener('loadedmetadata', add, { once: true })
+})
 
 const proof = [
   { t: 'A changed record shows', d: 'Every result is signed and linked to the one before. Change one byte, and daggry verify shows where.', l: '/guide/concepts/trust' },
@@ -79,14 +98,13 @@ const doors = [
       <h2>One criterion, <em>from the plan to the review</em>.</h2>
       <figure class="film">
         <video
+          ref="film"
           controls playsinline preload="metadata"
           width="1920" height="1080"
-          :poster="withBase('/film/daggry-explainer-poster.jpg') + '?v=5'"
-          aria-label="A film of 112 seconds with narration, music and optional captions. It says why an agent's own report is not enough, then shows how code decides on the work, how every result is signed into an evidence trail, how a workflow orders its steps, and how one acceptance criterion links to its test, its verdict and the pull request."
-        >
-          <source :src="withBase('/film/daggry-explainer.mp4') + '?v=5'" type="video/mp4" />
-          <track kind="captions" srclang="en" label="English" :src="withBase('/film/daggry-explainer.vtt') + '?v=5'" />
-        </video>
+          :src="withBase('/film/daggry-explainer.mp4') + '?v=8'"
+          :poster="withBase('/film/daggry-explainer-poster.jpg') + '?v=8'"
+          aria-label="A film of 90 seconds with narration, music and optional captions. It says why an agent's own report is not enough, then shows how code decides on the work, how every result is signed into an evidence trail, how a workflow orders its steps, and how one acceptance criterion links to its test, its verdict and the pull request."
+        ></video>
       </figure>
     </section>
 
