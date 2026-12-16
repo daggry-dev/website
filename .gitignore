@@ -1,7 +1,31 @@
-node_modules
-.vitepress/cache
-.vitepress/dist
-research/
-Dockerfile
-.dockerignore
-deploy/
+# Dependencies and build output
+node_modules/
+.vitepress/cache/
+.vitepress/dist/
+.wrangler/
+
+# Local files that stay out of the public repo
+/.claude/
+/.ovis/
+/deploy/
+/research/
+/Dockerfile
+/.dockerignore
+/public/scratch/
+
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+.dev.vars
+
+# Logs
+*.log
+npm-debug.log*
+
+# Editor and system files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
