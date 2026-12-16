@@ -75,7 +75,7 @@
     "reference": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9_]*/[a-z][a-z0-9_]*$",
-      "description": "A reference, origin/name. The origin is daggry, project or an alias of the tenant config."
+      "description": "A reference, origin/name. The origin is daggry, project or an alias of the team config."
     },
     "areaReference": {
       "type": "string",
@@ -195,7 +195,7 @@
         "attempts": {
           "type": "integer",
           "minimum": 1,
-          "description": "With daggry/agent: the most tries the step gets, counting the first. Absent: the tenant's limits.attempts."
+          "description": "With daggry/agent: the most tries the step gets, counting the first. Absent: the team's limits.attempts."
         },
         "update": {
           "enum": [

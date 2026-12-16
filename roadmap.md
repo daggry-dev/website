@@ -9,20 +9,20 @@ A wave is a milestone, accepted when its exit test passes. The exit test is writ
 | Wave | What you can do |
 |---|---|
 | 1. Spine | Install Daggry on Kubernetes with Helm charts. Describe work as a YAML workflow and run it with `run`, `status`, `logs`, `verify` and `approve`. Turn a work item into a delivered change, red then green: an agent step writes the plan and its criteria, you approve the plan, a test for each criterion is shown to fail first, and code decides on the result. The agent runs through the live agent adapter. Wave 1 builds software work only: an issue becomes a pull request, and facts are measured against the base commit for Rust projects. |
-| 2. Team and conversation | Define specialists for your team and let a lead hand parts of the work to a delegate. Apply a project's own agent instructions on top of a run. Approve a plan or answer a question by a verified comment on the work item. Hold a dialogue with the agent on a work item, and let an agent ask a person a question with `ask_human`. Settle a disagreement about a frozen path. |
+| 2. Crew and conversation | Define specialists for your crew and let a lead hand parts of the work to a delegate. Apply a project's own agent instructions on top of a run. Approve a plan or answer a question by a verified comment on the work item. Hold a dialogue with the agent on a work item, and let an agent ask a person a question with `ask_human`. Settle a disagreement about a frozen path. |
 | 3. Model validator and review | Let a model decide one criterion you name, under a rubric you approve, labelled `assessed`. Set, for each criterion of a plan, how it is decided. Keep transcripts with secrets scrubbed. Run a review of a finished run that opens a work item whose citations code confirms. |
 
 ### What wave 1 builds
 
 Wave 1 is the first working path from an issue to a pull request. Build these parts, at the depth the exit test needs.
 
-- One tenant, installed on Kubernetes with the Helm chart, and the runner that Daggry installs into the project's image when the run's pod starts.
+- One installation on Kubernetes with the Helm chart, holding one team, and the runner that Daggry installs into the project's image when the run's pod starts.
 - One forge: GitHub. A labelled issue starts a run, and the run ends in a pull request. One project language: Rust.
-- The three config files, as in [A first set for a Rust crate](/guide/how-to/write-a-workflow#a-first-set-for-a-rust-crate): a workflow, a project config with command validators, and a tenant config with `groups`, `default_group`, `engines` and one trigger.
+- The three config files, as in [A first set for a Rust crate](/guide/how-to/write-a-workflow#a-first-set-for-a-rust-crate): a workflow, a project config with command validators, and a team config with `groups`, `default_group`, `engines` and one trigger.
 - The shipped rules that the exit test needs: `daggry/fails_on_baseline` (red first), `daggry/coverage` and `daggry/no_regression`, which the Rust first set lists on its steps. Code decides. Protected paths and `freeze` keep a step from changing what decides.
-- Plan approval by a person, with `daggry approve` only. Plain comments on the issue move nothing, because replies in words need a `reader`, which comes in wave 2: see [Without a `reader`](/reference/conversation#how-daggry-reads-a-reply). Everyone who runs `approve` shares the tenant token, and the approval names the login that the caller types. The hardening list below holds the follow-up.
+- Plan approval by a person, with `daggry approve` only. Plain comments on the issue move nothing, because replies in words need a `reader`, which comes in wave 2: see [Without a `reader`](/reference/conversation#how-daggry-reads-a-reply). Everyone who runs `approve` shares the team token, and the approval names the login that the caller types. The hardening list below holds the follow-up.
 - The evidence trail, the signed log and `daggry verify`.
-- The commands `run`, `status`, `logs`, `verify`, `approve`, `stop` and `tenant apply`, and the read-only `export`, `inspect`, `runs` and `show`.
+- The commands `run`, `status`, `logs`, `verify`, `approve`, `stop` and `team apply`, and the read-only `export`, `inspect`, `runs` and `show`.
 - The agent through the live agent adapter.
 - A lost pod is replaced by a new pod that clones the run branch and continues at the interrupted step.
 
@@ -30,7 +30,7 @@ Wave 1 is the first working path from an issue to a pull request. Build these pa
 
 These parts stay in the design and come later. The reference pages still describe them.
 
-- Services, and the catalogs and registries of a project or a tenant. Wave 1 pulls public images only: a private project image has no path.
+- Services, and the catalogs and registries of a project or a team. Wave 1 pulls public images only: a private project image has no path.
 - Specialists that hand parts of the work to a delegate.
 - Conversation beyond approving the plan: replies in words, reviews as approvals, questions from an agent and a `reader`.
 - The replay engine. Wave 1 uses the live adapter only.
@@ -49,12 +49,11 @@ The design holds more than the three waves build. No item in the table belongs t
 
 | Area | Design |
 |---|---|
-| Parts and open formats | The project config, the catalog, the tenant config, the workflow `format` header, the report formats and the conductor as its own part. See [The parts and where they run](/guide/concepts/parts) and [Formats and versioning](/reference/open-formats). |
+| Parts and open formats | The project config, the catalog, the team config, the workflow `format` header, the report formats and the conductor as its own part. See [The parts and where they run](/guide/concepts/parts) and [Formats and versioning](/reference/open-formats). |
 | Kinds of work other than software | The result document, the report formats and work that is not software. See [Workspaces and work items](/reference/project-config#workspaces-and-work-items). |
 | Sharing across projects | Catalogs, the references to their entries and the pinning of each entry by digest. See [Catalog](/reference/catalog). |
 | Your own validators | Command, model and person validators in a project config or a catalog, listed in `approvals`, and the `trust_project` switch. A model validator uses a rubric that a person approves. See [Validators](/reference/validators). |
 | Deciding from the size of a change | Limits, and a merge with no person where one holds. See [A limit](/reference/validators#a-limit). |
-| Workflows a model writes | A workflow file that a model writes for one request, held to the tenant's `model_workflows`. See [Workflows a model writes](/reference/workflow-rules#workflows-a-model-writes). |
 | Replaceable parts | Each part behind a published contract with published tests. See [Part contracts](/reference/conformance#part-contracts). |
 | Signed head | A chain head that Daggry signs and publishes outside the cluster. A team can keep the head that `daggry verify` prints. |
 | Revocation and tombstoning | Revoking an approval as its own artifact. Removing a transcript blob without breaking the chain. See [Plans for later waves](#plans-for-later-waves). |
@@ -62,7 +61,6 @@ The design holds more than the three waves build. No item in the table belongs t
 | Validators from outside Daggry | A way for a party outside Daggry to ship validators that read sealed records. |
 | `retry` | A CLI command to retry a run. |
 | `doctor` and `update` | Commands to repair an installation and to update it with a health-gated rollback. |
-| `harness_change` workflow | The one path for changing agent instruction and tool-setting files. |
 | More approval reasons | `answer-to-question` and `review-of-handover`, the second being a review of what one step passes to the next. |
 
 The design leaves these out on purpose, and a workflow cannot express them:
@@ -84,6 +82,9 @@ Daggry plans these for a later wave. Until then, the pages state the limit where
 - **A login for each person on the command line.** A person signs in with a GitHub device login, and each approval or stop from the command line is recorded as that person. Until then, see the limit in [CLI](/reference/cli#environment-variables).
 - **A read area.** Daggry has no way to keep a path from the model: a step can read the whole workspace. A read area names paths that a step cannot read. Until then, keep secrets and personal data out of the repositories Daggry works on. See [What a seal does not prove](/guide/concepts/trust#what-a-seal-does-not-prove).
 - **Erasing personal data.** A way to remove personal data from a comment or an objective without breaking the chain. Until then a sealed record cannot be erased, so keep personal data out of issues, pull requests and comments.
+- **Triggers from outside.** A trigger module can start a run from a signal such as an incident, and a run can watch production after a merge, so that a loop closes after the merge. This comes after the first release.
+- **Test a validator.** A validator can hold examples that must pass and examples that must fail, so that a weak validator shows before a run relies on it.
+- **A loop that improves the rules.** A scheduled workflow proposes edits to a path that is not protected, such as `proposals/`, and a person moves them into `.daggry/` through review. How such a workflow reads the trails of earlier runs is open.
 
 ## Open points
 
@@ -107,7 +108,7 @@ Read the group that concerns what you build on. The design leaves these points u
 - **A reply by an agent.** An agent's post in the thread is sealed as an input, and a question that makes the run wait is sealed as an `asked` observation.
 - **A disagreement about a frozen path.** The design has the unfreeze grant. Wave 2 names more: a way to settle a disagreement. Its form is open.
 
-**The tenant config and catalogs**
+**The team config and catalogs**
 
 - **The catalog file.** The name `catalog.yaml` at the root of the catalog's workspace is a choice.
 - **Egress control.** A runner can reach any host. Whether a step can limit the hosts it reaches, and who sets the limit, is not designed.
@@ -121,9 +122,9 @@ Read the group that concerns what you build on. The design leaves these points u
 **Names and modules**
 
 - **`else` on a limit.** A limit with `else` asks a person only when a change touches an area, such as a migration. It is the one conditional in the language. Whether it stays is open.
-- **Extensions.** Daggry ships every module. A tenant cannot add code, and a file cannot carry keys of its own. Whether and how a tenant adds modules and annotation keys is not designed.
+- **Extensions, after the first release.** Daggry ships every module in the first release. Later, a catalog can register a script under a name in one line, and a project selects it with `uses: <alias>/<name>`; the keys of the entry reach the script as JSON. A module that holds a secret, such as an effect, a trigger or an engine, is registered by the team, which names the credential. A module that holds no secret needs no registration. Not designed in detail.
 - **Other forges.** A forge is a module that `uses` names, its identities are written `<forge>:<name>` as `github:<login>` is, and its events map to the same trigger modules. Not designed yet.
-- **The word "limit".** The entry `daggry/limit` shares its word with the tenant's `limits`. Whether `daggry/limit` gets another name is open.
+- **The word "limit".** The entry `daggry/limit` shares its word with the team's `limits`. Whether `daggry/limit` gets another name is open.
 
 **Choices that can still change**
 
@@ -139,9 +140,9 @@ Where the design gives a direction and no detail, Daggry makes a choice. Each ch
 - **The fields of the observation events.** `kind`, `version`, `revision` and `approved_change` on `effect-delivered`, `step` and `reason` on `attempts-exhausted`, `step-stale` and `wait-expired`, and the closed lists of `reason` on `run-stopped` and `start-skipped`. See [daggry/observation](/reference/kinds#daggry-observation).
 - **The baseline proof in a record.** The `validator` of the verdict is `daggry/fails_on_baseline`, and its fact is `red`. See [Baseline proof](/reference/validators#baseline-proof).
 - **The tiers of an input and how a yes is read.** Four tiers. Three routes count as a yes: an approving review, a reply to Daggry's latest request and `daggry approve` with the digest. At a step with an effect, only a review or the command counts. A reply is read as yes, not-yes or unclear. See [What counts as a yes](/reference/conversation#what-counts-as-a-yes).
-- **The reader.** The engine that reads replies is named in `reader`. See [`reader`](/reference/tenant-config#reader).
+- **The reader.** The engine that reads replies is named in `reader`. See [`reader`](/reference/team-config#reader).
 - **How a run starts by name.** `daggry run --workflow <reference>`. See [CLI](/reference/cli).
-- **Defaults for a key a tenant config leaves out.** The defaults Daggry ships for `limits` and for each repository setting. See [Tenant config](/reference/tenant-config).
+- **Defaults for a key a team config leaves out.** The defaults Daggry ships for `limits` and for each repository setting. See [Team config](/reference/team-config).
 - **How a reader shows a superseded approval.** `daggry logs` prints `superseded-by:<id>`. No field records it. See [Superseded approvals](/reference/evidence-trail#superseded-approvals).
 
 ### Security hardening
@@ -150,12 +151,12 @@ Daggry guards against an agent that makes mistakes. These points harden it again
 
 - **Secrets.** Scoping a secret to one repository, and giving a secret to `setup` only for the baseline.
 - **Images.** Tags that move, and how a person pins an image by digest.
-- **Credentials and people.** A credential that is narrower than the tenant token, a checked identity for the person who approves, separation of duties, and runs that bots start.
+- **Credentials and people.** A credential that is narrower than the team token, a checked identity for the person who approves, separation of duties, and runs that bots start.
 - **Workflow files.** Protection of `.github/**` and `CODEOWNERS` by default, and the App permission for workflows.
 - **Scope of rules.** Approval and concurrency for each workflow, instead of for each repository and across repositories by trigger name.
 - **Operation.** Monitoring, upgrade, restore and break-glass access, and how long data is kept.
-- **The trail.** Anchoring it outside the control of the operator, a person on `tenant-applied` records, the production approval inside the trail, and staged delivery gates.
-- **Isolating the agent from the validators.** A separate validators pod that starts from a fresh clone of the sealed commit, supervision of the processes that the agent starts, a read-only cache, per-container sockets, and a separate container for the agent that holds no token. Until then the agent shares the pod with the runner and the validators: see [The run pod](/reference/platform#the-run-pod).
+- **The trail.** Anchoring it outside the control of the operator, a person on `team-applied` records, the production approval inside the trail, and staged delivery gates.
+- **Isolating the agent from the validators.** A separate validators pod that starts from a fresh clone of the sealed commit, supervision of the processes that the agent starts, a read-only cache, per-container sockets, and a separate container for the agent that holds no token. A process sandbox such as bubblewrap is one way to do it. Until then the agent shares the pod with the runner and the validators: see [The run pod](/reference/platform#the-run-pod).
 
 ### Performance
 

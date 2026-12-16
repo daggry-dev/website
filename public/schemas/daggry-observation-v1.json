@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "daggry/observation@1",
-  "title": "daggry/observation@1: something that happened in a run or in the tenant, selected by event",
-  "description": "The body of an observation. Daggry seals one for each thing that happens in a run, and a few for the tenant: a config applied, a signing key rotated and a start that was skipped or refused. The event selects the other fields. A run ends with exactly one of attempts-exhausted, spend-exceeded, parking-expired, run-timeout, run-refused, head-changed and base-conflict for failed, and run-stopped and wait-expired for stopped.",
+  "title": "daggry/observation@1: something that happened in a run or in the team, selected by event",
+  "description": "The body of an observation. Daggry seals one for each thing that happens in a run, and a few for the team: a config applied, a signing key rotated and a start that was skipped or refused. The event selects the other fields. A run ends with exactly one of attempts-exhausted, spend-exceeded, parking-expired, run-timeout, run-refused, head-changed and base-conflict for failed, and run-stopped and wait-expired for stopped.",
   "type": "object",
   "required": [
     "event"
@@ -30,7 +30,7 @@
         "base-conflict",
         "reverted-by",
         "merge-blocked",
-        "tenant-applied",
+        "team-applied",
         "start-skipped",
         "start-refused",
         "key-rotated"
@@ -53,7 +53,7 @@
       "type": "string",
       "minLength": 1,
       "x-fact-class": "derived",
-      "description": "Why it happened. With attempts-exhausted: stuck, failed or code. With engine-unavailable: the cause, such as a rate limit or a credential the provider refused. With run-stopped: stopped-by-person, label-removed, closed or trigger-stopped. With run-refused: a load error code or rubric-not-approved, image-unresolved, secret-unavailable or missing-requirement. With merge-blocked: checks, protection or scan. With start-skipped: previous-run-open or max-prs. With start-refused: the load error code, such as unresolved-reference."
+      "description": "Why it happened. With attempts-exhausted: stuck, failed or code. With engine-unavailable: the cause, such as a rate limit or a credential the provider refused. With run-stopped: stopped-by-person, label-removed, closed or trigger-stopped. With run-refused: a load error code or image-unresolved, secret-unavailable or missing-requirement. With merge-blocked: checks, protection or scan. With start-skipped: previous-run-open, max-prs or failed-streak. With start-refused: the load error code, such as unresolved-reference."
     },
     "path": {
       "type": "string",
@@ -86,7 +86,7 @@
     "engine": {
       "$ref": "#/$defs/name_text",
       "x-fact-class": "derived",
-      "description": "With engine-unavailable: the engine that did not answer, by its name in the tenant config."
+      "description": "With engine-unavailable: the engine that did not answer, by its name in the team config."
     },
     "amount": {
       "type": "integer",
@@ -98,7 +98,7 @@
       "type": "string",
       "minLength": 1,
       "x-fact-class": "derived",
-      "description": "With tenant-applied: the digest of the stored resolved view of the tenant config that was applied."
+      "description": "With team-applied: the digest of the stored resolved team view of the config that was applied."
     },
     "changes": {
       "type": "array",
@@ -107,7 +107,7 @@
         "minLength": 1
       },
       "x-fact-class": "derived",
-      "description": "With tenant-applied: what changed in the groups and in the catalog pins since the config before, one string for each change."
+      "description": "With team-applied: what changed in the groups and in the catalog pins since the config before, one string for each change."
     },
     "trigger": {
       "$ref": "#/$defs/name",
@@ -615,8 +615,6 @@
               "freeze-without-change",
               "extends-not-allowed",
               "attempts-over-limit",
-              "workflow-limit",
-              "rubric-not-approved",
               "image-unresolved",
               "secret-unavailable",
               "missing-requirement"
@@ -1070,7 +1068,7 @@
         ],
         "properties": {
           "event": {
-            "const": "tenant-applied"
+            "const": "team-applied"
           }
         }
       },
@@ -1126,7 +1124,8 @@
           "reason": {
             "enum": [
               "previous-run-open",
-              "max-prs"
+              "max-prs",
+              "failed-streak"
             ]
           },
           "step": false,
@@ -1247,12 +1246,12 @@
     "reference": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9_]*/[a-z][a-z0-9_]*$",
-      "description": "A reference, origin/name. The origin is daggry, project or an alias of the tenant config."
+      "description": "A reference, origin/name. The origin is daggry, project or an alias of the team config."
     },
     "name_text": {
       "type": "string",
       "minLength": 1,
-      "description": "A name from the tenant config."
+      "description": "A name from the team config."
     }
   }
 }

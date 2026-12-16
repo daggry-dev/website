@@ -40,7 +40,7 @@ The result document a validator you define writes is not a sealed kind. Its sche
 | `daggry/approval` | A person's yes, bound to one digest. | Control plane, when a member of the group that is asked says yes: an approving review, a reply or `daggry approve`. |
 | `daggry/input` | Something said in the thread of a run. | Control plane, when a comment arrives, an agent posts in the thread or Daggry reports something, such as the reason a merge failed. |
 | `daggry/change` | A version of the workspace, the paths it changed and the frozen set. | Control plane, after it accepts the work of a step that produces `daggry/change`. |
-| `daggry/observation` | Something that happened in a run or in the tenant: an effect delivered its result, a protected path was restored, a step will run again, a try failed, a step used its attempts, a wait expired, an engine did not answer, a run was parked, stopped or refused, a try or call spent something, a group was asked, the head of a branch changed, a merge was blocked, a tenant config was applied, a signing key was rotated or a start was skipped or refused. | Control plane, from the runner's report or from its own state. |
+| `daggry/observation` | Something that happened in a run or in the team: an effect delivered its result, a protected path was restored, a step will run again, a try failed, a step used its attempts, a wait expired, an engine did not answer, a run was parked, stopped or refused, a try or call spent something, a group was asked, the head of a branch changed, a merge was blocked, a team config was applied, a signing key was rotated or a start was skipped or refused. | Control plane, from the runner's report or from its own state. |
 | `daggry/run_lock` | What a run pins. | Control plane, when the run's pod first starts. |
 | `daggry/work_item` | The objective of a run, and the workspace and request it is for. | Control plane, when the run is accepted. |
 
@@ -57,7 +57,7 @@ Each field table has these two columns besides the name, the type and the constr
 | Column | Meaning |
 |---|---|
 | Req | Whether the schema requires the field. |
-| Class | The field's fact class: `claimed` (an agent, a person or an engine module reported it), `derived` (code computed it from sealed records), `assessed` (a model validator's answer) or `-` (no class). A pass rests on `derived` fields, and on `assessed` fields once a person has approved the rubric. See [Fact classes](/reference/evidence-trail#fact-classes). |
+| Class | The field's fact class: `claimed` (an agent, a person or an engine module reported it), `derived` (code computed it from sealed records), `assessed` (a model validator's answer) or `-` (no class). A pass rests on `derived` fields, and on `assessed` fields of a rubric that a person reviewed. See [Fact classes](/reference/evidence-trail#fact-classes). |
 
 ### Who seals what
 
@@ -73,9 +73,9 @@ The control plane seals every kind.
 | A body of a [kind of your own](#kinds-of-your-own) | `<kind>-<n>`, such as `review-1` | The same, with the version before it of its own kind. |
 | `measurement` | `<step>-head` for the canonical validator, `<step>-head-<name>` for any other validator, `base`, `<step>-red` | The version it measured. None for `base`. |
 | `verdict` | `verdict-<n>` | The version it decides on, first. Then the measurements it decided from, and the version of each kind its validator also reads: the plan for `daggry/coverage` and `daggry/fails_on_baseline`. |
-| `approval` | `approval-<n>` | The one version it approves. For a person's answer to a limit that did not hold: that version, then the limit's verdict. For a grant to a stuck step: the version the step last failed on. For an unfreeze grant: the latest change. For a yes to a workflow that a model wrote: the run lock. |
+| `approval` | `approval-<n>` | The one version it approves. For a person's answer to a limit that did not hold: that version, then the limit's verdict. For a grant to a stuck step: the version the step last failed on. For an unfreeze grant: the latest change. |
 | `input` | `input-<n>` | The version it answers. For a reply from the group that is asked: the version it was asked about. For any other input: the latest sealed spec, plan or change when it arrived, or the work item before the first. |
-| `observation` | `<step>-delivered-<n>` for a delivery, `<step>-restored-<n>` for a path put back, `observation-<n>` for any other. A tenant observation (`tenant-applied`, `key-rotated`, `start-skipped`, `start-refused`) is `observation-<n>`, counted in the tenant. | For a delivery: the versions its effect step consumes. For `usage`: the version the try produced, or the one it was asked about. For `asked`: the version it is asked about. For any other: what it concerns, such as the new version that made a step stale, or the latest change for a path put back. A tenant observation has none. |
+| `observation` | `<step>-delivered-<n>` for a delivery, `<step>-restored-<n>` for a path put back, `observation-<n>` for any other. A team observation (`team-applied`, `key-rotated`, `start-skipped`, `start-refused`) is `observation-<n>`, counted in the team. | For a delivery: the versions its effect step consumes. For `usage`: the version the try produced, or the one it was asked about. For `asked`: the version it is asked about. For any other: what it concerns, such as the new version that made a step stale, or the latest change for a path put back. A team observation has none. |
 
 Read the table with these rules.
 
@@ -170,7 +170,7 @@ For `subjects` and `reads` on a validator, see [What a validator decides on](/re
 |---|---|
 | A work product only | A kind of your own is something a step produces. It is never a decision, a fact kind or the work item. |
 | A body, not a file | A body is sealed in the trail. It is not a file in the workspace, and it reaches the repository only when a step writes it there as part of a change. |
-| Size | Daggry refuses a body larger than the tenant's `limits.body_bytes`. See [Limits](/reference/tenant-config#limits). |
+| Size | Daggry refuses a body larger than the team's `limits.body_bytes`. See [Limits](/reference/team-config#limits). |
 | In the trail | A record of its own, with the id `<kind>-<n>`. Every field of the body is `claimed`: an agent reported it. |
 | One lineage for each kind | Versions are counted for the exact reference. `consumes` and `produces` match a kind by its exact reference. A workflow that names two kinds with one name and two origins, such as `project/review` and `acme/review`, is refused (`ambiguous-read`), because ids and paths use the name alone. |
 | `extends` | The fields of the base kind stay as they are, and stay required. The kind of your own only adds fields, described by its own `schema`. Every added field is `claimed`. |
@@ -532,7 +532,7 @@ The third is of a validator that a catalog holds:
     "reference": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9_]*/[a-z][a-z0-9_]*$",
-      "description": "A reference, origin/name. The origin is daggry, project or an alias of the tenant config."
+      "description": "A reference, origin/name. The origin is daggry, project or an alias of the team config."
     },
     "reportFormat": {
       "enum": [
@@ -618,8 +618,6 @@ What a validator decided from the evidence trail: an outcome, findings and facts
 | `facts[].value` | boolean, integer or string | yes | - | A float is refused. |
 
 A verdict is bound to one version: the first of its `parents` is the version it decides on. The measurements it decided from follow. A verdict counts only for the digest of that version, so a new version of the kind has no verdict until the validators have run on it. See [What passed means](/reference/evidence-trail#what-passed-means).
-
-A model validator whose rubric is not approved never runs: at the first pod start the run ends `failed` with `run-refused` and the reason `rubric-not-approved`, and Daggry seals no verdict. See [A model validator](/reference/validators#a-model-validator).
 
 The facts say why the verdict came out as it did, for a person who reads the trail. No key of a workflow and no limit reads a fact of a verdict. For every fact and the validator that emits it, see [Facts a validator emits](/reference/validators#facts-a-validator-emits).
 
@@ -739,7 +737,7 @@ Example: the verdict of the limit `small_change`, which allows 200 changed lines
     "reference": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9_]*/[a-z][a-z0-9_]*$",
-      "description": "A reference, origin/name. The origin is daggry, project or an alias of the tenant config."
+      "description": "A reference, origin/name. The origin is daggry, project or an alias of the team config."
     },
     "outcome": {
       "enum": [
@@ -819,7 +817,7 @@ A person's yes, bound to the digest of one artifact. An approval stays in the tr
 
 All sixteen fields are required. Write an absent value as `null`; do not omit the field. `channel` is never `null`. A `source_ref` that is neither `null` nor decimal digits is refused at `/source_ref` with `` `source_ref` is null or the decimal id of a comment ``.
 
-An approval records one of five acts. Each act fills the body differently.
+An approval records one of four acts. Each act fills the body differently.
 
 | The person | `digest` | `validator`, `group` | `step` | `path` | Parent |
 |---|---|---|---|---|---|
@@ -827,13 +825,12 @@ An approval records one of five acts. Each act fills the body differently.
 | Answers a limit that did not hold | The digest of the version the limit decided on. | The limit's `else` validator and its group. | `null` | `null` | That version, then the limit's verdict. |
 | Grants a stuck step one more allowance | The digest of the version the step last failed on. | The first person validator the step lists, and its group. | The name of the step. | `null` | That version. |
 | Opens a frozen path, with a reply that names the path or with `daggry approve <run-id> --unfreeze <path>` | The frozen file digest that the latest `change` records for the path. | `null`, `null` | `null` | The path. | That `change`. |
-| Says yes to a workflow that a model wrote | The `workflow_digest` of the run lock. | `daggry/human` and the default group. | `null` | `null` | The run lock. |
 
-For the limit's `else`, see [A limit](/reference/validators#a-limit). For the last act, see [Workflows a model writes](/reference/workflow-rules#workflows-a-model-writes).
+For the limit's `else`, see [A limit](/reference/validators#a-limit).
 
 An approval from the thread carries the id of the comment or the review in `source_ref`, and the id of the request post that a reply answered in `request_ref`. When the person wrote words, it also carries the phrase that was read as the yes and how it was read, and the record is stamped with the engine and the model that read it. On the command line, `source_ref`, `request_ref`, `cited_phrase` and `intent_read` are `null`, `channel` is `cli`, `route` is `command` and `author` is the account that the caller named. Daggry cannot check that the caller is that person: see [CLI](/reference/cli#environment-variables).
 
-Daggry seals an approval only when its author is a member of the group the approval names, as the [run lock](#daggry-run-lock) pinned it. For an approval that names no group, such as an unfreeze grant, the author must be a member of a group the run pinned. `daggry verify` checks the same. Daggry refuses an `--unfreeze` of a path that the change does not freeze (`` `<path>` is not a frozen path ``), and a `daggry approve` when the run's `waiting_for` is not `approval`, `stuck` or `workflow`. See [daggry approve](/reference/cli#daggry-approve).
+Daggry seals an approval only when its author is a member of the group the approval names, as the [run lock](#daggry-run-lock) pinned it. For an approval that names no group, such as an unfreeze grant, the author must be a member of a group the run pinned. `daggry verify` checks the same. Daggry refuses an `--unfreeze` of a path that the change does not freeze (`` `<path>` is not a frozen path ``), and a `daggry approve` when the run's `waiting_for` is not `approval` or `stuck`. See [daggry approve](/reference/cli#daggry-approve).
 
 Examples: a yes to a plan in words on the issue, a grant to the stuck step `pm`, and an unfreeze grant from the command line.
 
@@ -1078,7 +1075,7 @@ Examples: a yes to a plan in words on the issue, a grant to the stuck step `pm`,
     "reference": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9_]*/[a-z][a-z0-9_]*$",
-      "description": "A reference, origin/name. The origin is daggry, project or an alias of the tenant config."
+      "description": "A reference, origin/name. The origin is daggry, project or an alias of the team config."
     },
     "channel": {
       "enum": [
@@ -1333,14 +1330,14 @@ Example: the change of a step with `freeze: [project/tests]` that wrote one test
 
 ## `daggry/observation` {#daggry-observation}
 
-Something that happened in a run or in the tenant, kept in the trail for the record. No validator decides from it. One schema admits twenty-three records, selected by `event`.
+Something that happened in a run or in the team, kept in the trail for the record. No validator decides from it. One schema admits twenty-three records, selected by `event`.
 
 | Field | Type | Req | Class | Constraints |
 |---|---|---|---|---|
 | `event` | string | yes | derived | One of the twenty-three events in the table below. |
 | `reason` | string | by event | derived | Non-empty. Why it happened. The closed lists are in the table below. |
 | `path` | string | by event | derived | Non-empty. The path that was put back. |
-| `step` | string | by event | derived | Non-empty. The name of the step. Refused for `protected-restored`, `run-stopped`, `run-refused`, `run-parked`, `parking-expired`, `run-timeout`, `head-changed`, `base-conflict`, `reverted-by`, `tenant-applied`, `key-rotated`, `start-skipped` and `start-refused`. |
+| `step` | string | by event | derived | Non-empty. The name of the step. Refused for `protected-restored`, `run-stopped`, `run-refused`, `run-parked`, `parking-expired`, `run-timeout`, `head-changed`, `base-conflict`, `reverted-by`, `team-applied`, `key-rotated`, `start-skipped` and `start-refused`. |
 | `attempt` | integer | by event | derived | 1 or more. Which pod start of the run failed, counted from 1 for the first start. |
 | `effect` | string | by event | derived | The effect, as a reference, such as `daggry/open_pull_request`. |
 | `ref` | string | by event | derived | Non-empty. For `effect-delivered`: what names the delivered result, such as the URL of a pull request. For `head-changed`: the id of the commit that is not Daggry's. For `reverted-by`: the id of the run that reverts this one. |
@@ -1348,14 +1345,14 @@ Something that happened in a run or in the tenant, kept in the trail for the rec
 | `version` | integer | by event | derived | 1 or more. The version of the fact kind. |
 | `revision` | string | by kind | derived | Non-empty. For a delivery of `daggry/merge_commit`: the commit of the merge. |
 | `approved_change` | string | by kind | derived | Non-empty. For a delivery of `daggry/merge_commit`: the digest of the change that the merge delivers, the version that the approval is bound to. |
-| `engine` | string | no | derived | For `engine-unavailable`: the engine that did not answer, by its name in the tenant config. |
+| `engine` | string | no | derived | For `engine-unavailable`: the engine that did not answer, by its name in the team config. |
 | `amount` | integer | by event | claimed | 0 or more. For `usage`: what the call or the try spent, as a whole number in the unit of the run lock. The engine module reports it. |
 | `group` | string | by event | derived | For `asked`: the group that is asked. |
 | `request` | string | by event | derived | Decimal digits. For `asked`: the id of the post that holds the question. |
 | `posted_at` | integer | by event | derived | 0 or more. For `asked`: the time GitHub gives the post, in Unix milliseconds. |
 | `limit` | integer | by event | derived | 1 or more. For `run-timeout`: the limit that the run passed, in seconds. |
-| `config_digest` | string | by event | derived | Non-empty. For `tenant-applied`: the digest of the stored resolved view. |
-| `changes` | array of strings | by event | derived | For `tenant-applied`: one string for each change, for every top-level key of the config. |
+| `config_digest` | string | by event | derived | Non-empty. For `team-applied`: the digest of the stored resolved team view. |
+| `changes` | array of strings | by event | derived | For `team-applied`: one string for each change, for every top-level key of the config. |
 | `trigger` | string | by event | derived | For `start-skipped` and `start-refused`: the name of the trigger. |
 | `workspace` | string | by event | derived | Non-empty. For `start-skipped` and `start-refused`: the repository, as `owner/name`. |
 | `key_id` | string | by event | derived | Non-empty. For `key-rotated`: the `key_id` of the new signing key. |
@@ -1378,7 +1375,7 @@ Each record holds the fields in its row and no other.
 | `parking-expired` | `event` | A run that was parked waited `jobs.parkingTimeoutSeconds` and ends `failed`. |
 | `run-timeout` | `event`, `limit` | A run passes `limits.run_timeout` and ends `failed`. A call in flight completes first, and its `usage` is sealed. |
 | `run-stopped` | `event`, `reason`, and `as` for the first and last reason | A run stops. `reason` is one of `stopped-by-person` (`daggry stop`), `label-removed`, `closed` (the issue or the pull request was closed) and `trigger-stopped` (`daggry stop --trigger`). `as` is the caller, for the two reasons that a person causes. See [`daggry stop`](/reference/cli#daggry-stop). |
-| `run-refused` | `event`, `reason`, `detail` | A check at the start of the run's first pod fails, and the run ends `failed`. `reason` is a load error code or one of `rubric-not-approved`, `image-unresolved`, `secret-unavailable` and `missing-requirement`. No attempt is spent. See [Start checks](/reference/workflow-rules#start-checks). |
+| `run-refused` | `event`, `reason`, `detail` | A check at the start of the run's first pod fails, and the run ends `failed`. `reason` is a load error code or one of `image-unresolved`, `secret-unavailable` and `missing-requirement`. No attempt is spent. See [Start checks](/reference/workflow-rules#start-checks). |
 | `spend-exceeded` | `event`, optional `step`, `reason` | A call makes the run reach `run_max_spend`, and the run ends `failed`. The try that was working seals no half result. Its `usage` is sealed. See [Cost](/reference/workflow-rules#cost). |
 | `usage` | `event`, optional `step`, `amount` | A try of a step, a call of a model validator or a call of the reader ends. The record is stamped with the engine and the model. The `usage` of the reader has no step. |
 | `asked` | `event`, `step`, `group`, optional `request`, optional `posted_at` | Daggry asks a group in the thread, or an agent asks a question. `request` is the id of the post, so that an answer has something to refer to, and `posted_at` is the time GitHub gives it. A run whose channels are `cli` only has no post, so Daggry records that it asked and seals neither field. |
@@ -1386,10 +1383,10 @@ Each record holds the fields in its row and no other.
 | `base-conflict` | `event`, optional `detail` | Daggry's update of the branch from the base does not merge cleanly. The run ends `failed`. `detail` names the conflicting paths. See [Effects](/reference/platform#effects). |
 | `reverted-by` | `event`, `ref` | A revert run merged. The record is sealed in the trail of the run that was reverted, and `ref` is the id of the revert run. See [Undo a merged change](/guide/how-to/undo-a-merged-change). |
 | `merge-blocked` | `event`, `step`, `reason`, optional `detail` | The merge cannot go on. `reason` is one of `checks` (a required status check failed), `protection` (a branch rule that Daggry cannot satisfy, or no merge method) and `scan` (the head touches a protected or frozen path). The run waits, with `waiting_for` `merge`. |
-| `tenant-applied` | `event`, `config_digest`, `changes` | `daggry tenant apply` accepts a config. The tenant credential is the actor. It belongs to the tenant, not to a run. The resolved view is stored as a blob, and `config_digest` is its digest. See [Apply the config](/reference/tenant-config#apply-the-config). |
-| `key-rotated` | `event`, `key_id`, `public_key` | `daggry key rotate` makes a new signing key. The old key signs this record. `key_id` and `public_key` name the new key, and every later record is signed with it. A later record that the old key signs fails `daggry verify`. The tenant credential is the actor. It belongs to the tenant. See [`daggry key rotate`](/reference/cli#daggry-key-rotate). |
-| `start-skipped` | `event`, `trigger`, `workspace`, `reason` | A trigger did not start a run. `reason` is `previous-run-open` or `max-prs`. It belongs to the tenant. |
-| `start-refused` | `event`, `trigger`, `workspace`, `reason` | A trigger could not start a run because of a load error: the workflow does not load, a catalog digest does not load, or the repository's config is refused. `reason` is the load error code. It belongs to the tenant. A check that fails at the first pod start of an accepted run is a `run-refused` instead. See [Start checks](/reference/workflow-rules#start-checks). |
+| `team-applied` | `event`, `config_digest`, `changes` | `daggry team apply` accepts a config. The team token is the actor. It belongs to the team, not to a run. The resolved view is stored as a blob, and `config_digest` is its digest. See [Apply the config](/reference/team-config#apply-the-config). |
+| `key-rotated` | `event`, `key_id`, `public_key` | `daggry key rotate` makes a new signing key. The old key signs this record. `key_id` and `public_key` name the new key, and every later record is signed with it. A later record that the old key signs fails `daggry verify`. The team token is the actor. It belongs to the team. See [`daggry key rotate`](/reference/cli#daggry-key-rotate). |
+| `start-skipped` | `event`, `trigger`, `workspace`, `reason` | A trigger did not start a run. `reason` is `previous-run-open`, `max-prs` or `failed-streak`. It belongs to the team. |
+| `start-refused` | `event`, `trigger`, `workspace`, `reason` | A trigger could not start a run because of a load error: the workflow does not load, a catalog digest does not load, or the repository's config is refused. `reason` is the load error code. It belongs to the team. A check that fails at the first pod start of an accepted run is a `run-refused` instead. See [Start checks](/reference/workflow-rules#start-checks). |
 
 Examples, one for each event:
 
@@ -1446,7 +1443,7 @@ Examples, one for each event:
 ```
 
 ```json
-{"event": "run-refused", "reason": "rubric-not-approved", "detail": "project/design_review"}
+{"event": "run-refused", "reason": "image-unresolved", "detail": "registry.example.com/shop/web:1.4"}
 ```
 
 ```json
@@ -1482,7 +1479,7 @@ Examples, one for each event:
 ```
 
 ```json
-{"event": "tenant-applied", "config_digest": "3c1a9e0b5d7f4a62", "changes": ["groups.maintainers: added github:5207", "catalogs.org: pinned at 4e9d1c7a2b6f8035a1c9d7e2b4f60813a5c7e9d1"]}
+{"event": "team-applied", "config_digest": "3c1a9e0b5d7f4a62", "changes": ["groups.maintainers: added github:5207", "catalogs.org: pinned at 4e9d1c7a2b6f8035a1c9d7e2b4f60813a5c7e9d1"]}
 ```
 
 ```json
@@ -1514,8 +1511,8 @@ A run that ends seals exactly one run-ending observation, so one record answers 
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "daggry/observation@1",
-  "title": "daggry/observation@1: something that happened in a run or in the tenant, selected by event",
-  "description": "The body of an observation. Daggry seals one for each thing that happens in a run, and a few for the tenant: a config applied, a signing key rotated and a start that was skipped or refused. The event selects the other fields. A run ends with exactly one of attempts-exhausted, spend-exceeded, parking-expired, run-timeout, run-refused, head-changed and base-conflict for failed, and run-stopped and wait-expired for stopped.",
+  "title": "daggry/observation@1: something that happened in a run or in the team, selected by event",
+  "description": "The body of an observation. Daggry seals one for each thing that happens in a run, and a few for the team: a config applied, a signing key rotated and a start that was skipped or refused. The event selects the other fields. A run ends with exactly one of attempts-exhausted, spend-exceeded, parking-expired, run-timeout, run-refused, head-changed and base-conflict for failed, and run-stopped and wait-expired for stopped.",
   "type": "object",
   "required": [
     "event"
@@ -1543,7 +1540,7 @@ A run that ends seals exactly one run-ending observation, so one record answers 
         "base-conflict",
         "reverted-by",
         "merge-blocked",
-        "tenant-applied",
+        "team-applied",
         "start-skipped",
         "start-refused",
         "key-rotated"
@@ -1566,7 +1563,7 @@ A run that ends seals exactly one run-ending observation, so one record answers 
       "type": "string",
       "minLength": 1,
       "x-fact-class": "derived",
-      "description": "Why it happened. With attempts-exhausted: stuck, failed or code. With engine-unavailable: the cause, such as a rate limit or a credential the provider refused. With run-stopped: stopped-by-person, label-removed, closed or trigger-stopped. With run-refused: a load error code or rubric-not-approved, image-unresolved, secret-unavailable or missing-requirement. With merge-blocked: checks, protection or scan. With start-skipped: previous-run-open or max-prs. With start-refused: the load error code, such as unresolved-reference."
+      "description": "Why it happened. With attempts-exhausted: stuck, failed or code. With engine-unavailable: the cause, such as a rate limit or a credential the provider refused. With run-stopped: stopped-by-person, label-removed, closed or trigger-stopped. With run-refused: a load error code or image-unresolved, secret-unavailable or missing-requirement. With merge-blocked: checks, protection or scan. With start-skipped: previous-run-open, max-prs or failed-streak. With start-refused: the load error code, such as unresolved-reference."
     },
     "path": {
       "type": "string",
@@ -1599,7 +1596,7 @@ A run that ends seals exactly one run-ending observation, so one record answers 
     "engine": {
       "$ref": "#/$defs/name_text",
       "x-fact-class": "derived",
-      "description": "With engine-unavailable: the engine that did not answer, by its name in the tenant config."
+      "description": "With engine-unavailable: the engine that did not answer, by its name in the team config."
     },
     "amount": {
       "type": "integer",
@@ -1611,7 +1608,7 @@ A run that ends seals exactly one run-ending observation, so one record answers 
       "type": "string",
       "minLength": 1,
       "x-fact-class": "derived",
-      "description": "With tenant-applied: the digest of the stored resolved view of the tenant config that was applied."
+      "description": "With team-applied: the digest of the stored resolved team view of the config that was applied."
     },
     "changes": {
       "type": "array",
@@ -1620,7 +1617,7 @@ A run that ends seals exactly one run-ending observation, so one record answers 
         "minLength": 1
       },
       "x-fact-class": "derived",
-      "description": "With tenant-applied: what changed in the groups and in the catalog pins since the config before, one string for each change."
+      "description": "With team-applied: what changed in the groups and in the catalog pins since the config before, one string for each change."
     },
     "trigger": {
       "$ref": "#/$defs/name",
@@ -2128,8 +2125,6 @@ A run that ends seals exactly one run-ending observation, so one record answers 
               "freeze-without-change",
               "extends-not-allowed",
               "attempts-over-limit",
-              "workflow-limit",
-              "rubric-not-approved",
               "image-unresolved",
               "secret-unavailable",
               "missing-requirement"
@@ -2583,7 +2578,7 @@ A run that ends seals exactly one run-ending observation, so one record answers 
         ],
         "properties": {
           "event": {
-            "const": "tenant-applied"
+            "const": "team-applied"
           }
         }
       },
@@ -2639,7 +2634,8 @@ A run that ends seals exactly one run-ending observation, so one record answers 
           "reason": {
             "enum": [
               "previous-run-open",
-              "max-prs"
+              "max-prs",
+              "failed-streak"
             ]
           },
           "step": false,
@@ -2760,12 +2756,12 @@ A run that ends seals exactly one run-ending observation, so one record answers 
     "reference": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9_]*/[a-z][a-z0-9_]*$",
-      "description": "A reference, origin/name. The origin is daggry, project or an alias of the tenant config."
+      "description": "A reference, origin/name. The origin is daggry, project or an alias of the team config."
     },
     "name_text": {
       "type": "string",
       "minLength": 1,
-      "description": "A name from the tenant config."
+      "description": "A name from the team config."
     }
   }
 }
@@ -2785,7 +2781,7 @@ What a run pins when the run's pod first starts: the workflow and the order of i
 | `specialists[].specialist` | string | yes | - | Non-empty. The specialist's reference, such as `project/developer`. |
 | `specialists[].digest` | string | yes | - | Non-empty. The digest of the specialist's whole folder, sha-256 written `sha256:<hex>`: `AGENT.md`, with its engine and its settings, and every skill. Every record an agent step seals carries the same value in `daggry/specialist_digest`. |
 | `groups` | array of objects | yes | derived | The groups the run can ask, with their members when the run started. Only a member can say yes in this run, and a later change to a group applies to new runs only. |
-| `groups[].group` | string | yes | - | Non-empty. The name of the group in the tenant config. |
+| `groups[].group` | string | yes | - | Non-empty. The name of the group in the team config. |
 | `groups[].members` | array of strings | yes | - | Each member as one identity, `github:<id>`, such as `github:4411`. The login is not sealed: it can change, and the id cannot. |
 | `start` | object | yes | derived | How the run was started: `by`, `rule` and, with `group`, `groups`. See [How a run was started](#how-a-run-was-started). |
 | `lists` | array of objects | yes | derived | Each named list a step names and each list inside it: a `list` (its reference) and `members` (at least one reference, in order). A member that a catalog writes as `catalog/x` is recorded with the alias, such as `org/x`. |
@@ -2793,12 +2789,10 @@ What a run pins when the run's pod first starts: the workflow and the order of i
 | `references[].reference` | string | yes | - | Non-empty. The reference, as the workflow writes it. |
 | `references[].digest` | string | yes | - | Non-empty. The digest of the definition: sha-256, written `sha256:<hex>`. |
 | `order` | array of strings | yes | derived | At least one step name, none twice. The derived order of the steps. |
-| `workflow_author` | object | no | derived | Present only when a model wrote the workflow: `model` and `engine`, both non-empty strings. |
 | `boundary_rules` | array of strings | yes | derived | Each non-empty. The write limits of the run. |
 | `baseline` | string | yes | derived | Non-empty. The commit id of the head of the default branch when the run's pod first started. Every trigger takes its baseline from there, and the run reads `.daggry/` from it. The baseline measurements and `daggry/fails_on_baseline` use it. See [Where a workflow comes from](/reference/workflow-rules#where-a-workflow-comes-from). |
-| `limits` | object | yes | derived | The limits of the tenant config as they held when the run started, with Daggry's defaults filled in: `attempts`, `wait`, `timeout`, `body_bytes`, and `max_spend`, `run_max_spend`, `unit`, `run_timeout` where the tenant sets them. `max_jobs` is not pinned. A later change applies to new runs only. |
-| `view_digest` | string | yes | derived | 64 lowercase hex digits. The digest of the resolved tenant view that the run started under, stored as a blob: engines, fallback, reader, `require_approval`, limits, channels, registries, rubrics, catalog pins, groups and `start`. Triggers and `exclude` are not in it. A `daggry tenant apply` during the run changes nothing for it. |
-| `urgent` | boolean | no | derived | Present and `true` when the run was started urgent: it goes first among the runs that wait. |
+| `limits` | object | yes | derived | The limits of the team config as they held when the run started, with Daggry's defaults filled in: `attempts`, `wait`, `timeout`, `body_bytes`, and `max_spend`, `run_max_spend`, `unit`, `run_timeout` where the team sets them. `max_jobs` is not pinned. A later change applies to new runs only. |
+| `view_digest` | string | yes | derived | 64 lowercase hex digits. The digest of the resolved team view that the run started under, stored as a blob: engines, fallback, reader, `require_approval`, limits, channels, registries, catalog pins, groups and `start`. Triggers and `exclude` are not in it. A `daggry team apply` during the run changes nothing for it. |
 | `image_digest` | string | yes | derived | Non-empty. The digest of the project's image. Daggry resolves the project's `image`, a tag or a digest, when the run starts, and pins the digest. |
 | `services` | array of objects | no | derived | Present when the project declares a service. Each is a `service` (its name in the project config) and an `image_digest`, the digest of its image, resolved when the run started. |
 | `workflow_digest` | string | yes | derived | Non-empty. SHA-256 hex of the exact bytes of the workflow file. |
@@ -2883,7 +2877,7 @@ Example: the run lock of a run of `issue_to_pr`, the workflow in [A worked examp
 }
 ```
 
-In the example, `org` is the alias the tenant config gives the organisation's catalog, and `c7` stands for the digest that the tenant config pins for it.
+In the example, `org` is the alias the team config gives the catalog, and `c7` stands for the digest that the team config pins for it.
 
 ::: details Schema: daggry/run_lock@1
 ```json
@@ -2915,28 +2909,6 @@ In the example, `org` is the alias the tenant config gives the organisation's ca
       "minLength": 1,
       "x-fact-class": "derived",
       "description": "The digest of the exact bytes of the workflow file."
-    },
-    "workflow_author": {
-      "type": "object",
-      "required": [
-        "model",
-        "engine"
-      ],
-      "additionalProperties": false,
-      "properties": {
-        "model": {
-          "type": "string",
-          "minLength": 1,
-          "description": "The model."
-        },
-        "engine": {
-          "type": "string",
-          "minLength": 1,
-          "description": "The engine the model ran on."
-        }
-      },
-      "x-fact-class": "derived",
-      "description": "Present only when a model wrote the workflow: the model and its engine."
     },
     "image_digest": {
       "type": "string",
@@ -3090,7 +3062,7 @@ In the example, `org` is the alias the tenant config gives the organisation's ca
         "properties": {
           "group": {
             "$ref": "#/$defs/name",
-            "description": "The group, by its name in the tenant config."
+            "description": "The group, by its name in the team config."
           },
           "members": {
             "type": "array",
@@ -3259,18 +3231,13 @@ In the example, `org` is the alias the tenant config gives the organisation's ca
         }
       },
       "x-fact-class": "derived",
-      "description": "The limits of the tenant config as they held when the run started, with Daggry's defaults filled in. max_spend, run_max_spend and unit are absent where the tenant sets none. max_jobs is not pinned. A later change applies to new runs only. run_timeout is absent where the tenant sets none."
+      "description": "The limits of the team config as they held when the run started, with Daggry's defaults filled in. max_spend, run_max_spend and unit are absent where the team sets none. max_jobs is not pinned. A later change applies to new runs only. run_timeout is absent where the team sets none."
     },
     "view_digest": {
       "type": "string",
       "pattern": "^[0-9a-f]{64}$",
       "x-fact-class": "derived",
-      "description": "The digest of the stored resolved tenant view the run was started under: engines, fallback, reader, require_approval, limits, channels, registries, rubrics, catalog pins, groups and start. Not triggers or exclude. A later tenant apply changes nothing for the run."
-    },
-    "urgent": {
-      "type": "boolean",
-      "x-fact-class": "derived",
-      "description": "Present and true when the run was started urgent: it went first among the runs that wait."
+      "description": "The digest of the stored resolved team view the run was started under: engines, fallback, reader, require_approval, limits, channels, registries, catalog pins, groups and start. Not triggers or exclude. A later daggry team apply changes nothing for the run."
     }
   },
   "$defs": {
@@ -3282,7 +3249,7 @@ In the example, `org` is the alias the tenant config gives the organisation's ca
     "reference": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9_]*/[a-z][a-z0-9_]*$",
-      "description": "A reference, origin/name. The origin is daggry, project or an alias of the tenant config."
+      "description": "A reference, origin/name. The origin is daggry, project or an alias of the team config."
     }
   }
 }
@@ -3316,7 +3283,7 @@ The record also names what the run works on, in one of two forms. A body holds e
 
 | Field | Type | Req | Class | Constraints |
 |---|---|---|---|---|
-| `workspace` | string | general form | claimed | Non-empty. The workspace, as the tenant config names it. |
+| `workspace` | string | general form | claimed | Non-empty. The workspace, as the team config names it. |
 | `request` | object | general form | claimed | Closed object: `ref` (non-empty: what names the request where it comes from, such as a URL or an id), `title` and `body` (strings). Daggry seals a reference it cannot read as it is and hands it on. |
 | `repository` | string | software form | claimed | Pattern `^[^/\s]+/[^/\s]+$`. |
 | `issue` | object | software form | claimed | Closed object: `url` (non-empty string), `number` (integer, 1 or more), `title` and `body` (strings). |
@@ -3378,7 +3345,7 @@ Examples: an objective from an issue, and a standing objective from a schedule.
     "trigger": {
       "$ref": "#/$defs/name",
       "x-fact-class": "derived",
-      "description": "The trigger that started the run, by its name in the tenant config."
+      "description": "The trigger that started the run, by its name in the team config."
     },
     "event": {
       "type": "object",
@@ -3429,7 +3396,7 @@ Examples: an objective from an issue, and a standing objective from a schedule.
       "type": "string",
       "minLength": 1,
       "x-fact-class": "claimed",
-      "description": "General form: the workspace, as the tenant config names it."
+      "description": "General form: the workspace, as the team config names it."
     },
     "request": {
       "type": "object",
@@ -3543,7 +3510,7 @@ Examples: an objective from an issue, and a standing objective from a schedule.
 
 ## Fact classes by kind
 
-Every field has one class or none, and a pass rests on `derived` fields and on approved `assessed` fields. For what the classes mean, see [Fact classes](/reference/evidence-trail#fact-classes).
+Every field has one class or none, and a pass rests on `derived` fields and on `assessed` fields of a rubric that a person reviewed. For what the classes mean, see [Fact classes](/reference/evidence-trail#fact-classes).
 
 | Kind | Field | Class |
 |---|---|---|
@@ -3560,7 +3527,7 @@ Every field has one class or none, and a pass rests on `derived` fields and on a
 | | `revision`, `paths` | claimed |
 | `daggry/observation` | `event`, `step`, `attempt`, `reason`, `path`, `effect`, `kind`, `version`, `ref`, `revision`, `approved_change`, `engine`, `group`, `request`, `posted_at`, `limit`, `config_digest`, `changes`, `trigger`, `workspace`, `key_id`, `public_key`, `as`, `detail` | derived |
 | | `amount`: claimed by the engine module, summed by code | claimed |
-| `daggry/run_lock` | `workflow_digest`, `workflow_author`, `image_digest`, `services`, `order`, `references`, `validators`, `lists`, `specialists`, `groups`, `start`, `boundary_rules`, `baseline`, `limits`, `view_digest`, `urgent` | derived |
+| `daggry/run_lock` | `workflow_digest`, `image_digest`, `services`, `order`, `references`, `validators`, `lists`, `specialists`, `groups`, `start`, `boundary_rules`, `baseline`, `limits`, `view_digest` | derived |
 | `daggry/work_item` | `objective`, `workspace`, `request`, `repository`, `issue` | claimed |
 | | `origin`, `trigger`, `event`, `author`, `tier`, `related`, `related_revision`, `reverts` | derived |
 | A body of a kind of your own | Every field | claimed |

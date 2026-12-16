@@ -55,7 +55,7 @@ After the merge the change is closed: a reply is input, and a change of mind nee
 attempts: 5
 ```
 
-Leave it out to get the tenant's `limits.attempts`. Where the tenant sets none, that is 10. It is also the highest value you can ask for: a file that asks for more is refused.
+Leave it out to get the team's `limits.attempts`. Where the team sets none, that is 10. It is also the highest value you can ask for: a file that asks for more is refused.
 
 Decide what happens at the limit before the run, because it is what stops an agent that is not getting there. What happens depends on one thing: whether a person is listed in the step's `approvals`.
 
@@ -104,4 +104,4 @@ No. A step works on everything that is still open, and its `approvals` decide on
 - **Start one run for each item.** Keep the list outside the run, as issues or as a file in the repository, and let a trigger start a run for each item. Each run has its own validators and its own pull request. The cost: the list is tracked outside the run. See [Process a list of items](/guide/how-to/workflow-patterns#process-a-list-of-items).
 :::
 
-Next, [share a team and its validators across projects](/guide/how-to/use-a-catalog) to reuse definitions.
+Next, [share a crew and its validators across projects](/guide/how-to/use-a-catalog) to reuse definitions.

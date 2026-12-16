@@ -10,7 +10,7 @@ const steps = [
       "workflow",
       "project config",
       "catalog",
-      "tenant config"
+      "team config"
     ]
   },
   {
@@ -42,6 +42,6 @@ const steps = [
 
 <template>
   <DgSteps :steps="steps">
-    The whole model, in order. You write up to four kinds of file: the workflow, the project config, a catalog and the tenant config. With what Daggry ships, they are the five places that hold everything a run uses. Daggry runs one workflow on one workspace for one objective, such as an issue. After every step, code checks the result and seals it as a record. The records, linked in order, are the evidence trail, and <code>daggry verify</code> checks the trail on your own machine.
+    The whole model, in order. You write up to four kinds of file: the workflow, the project config, a catalog and the team config. With what Daggry ships, they are the five places that hold everything a run uses. Daggry runs one workflow on one workspace for one objective, such as an issue. After every step, code checks the result and seals it as a record. The records, linked in order, are the evidence trail, and <code>daggry verify</code> checks the trail on your own machine.
   </DgSteps>
 </template>

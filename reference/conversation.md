@@ -17,20 +17,20 @@ A run has one conversation, and you can say something in it at any time, not onl
 | `github-issue` | The issue, then the pull request. | A comment or a review. |
 | `cli` | The run, read with `daggry status` and `daggry logs`. | `daggry approve`, which says yes, and `daggry stop`, which stops the run. See [CLI](/reference/cli). |
 
-On the channel `cli` you can say yes and stop a run, and no more: no command is defined yet for a reply that is not a yes, for an answer to an agent's question or for a run input. See [Open points](/roadmap#open-points). Remove `cli` from `channels` and `daggry approve` is off for that tenant or project.
+On the channel `cli` you can say yes and stop a run, and no more: no command is defined yet for a reply that is not a yes, for an answer to an agent's question or for a run input. See [Open points](/roadmap#open-points). Remove `cli` from `channels` and `daggry approve` is off for that team or project.
 
-A workflow never names a channel. The tenant config does, in the setting `channels`.
+A workflow never names a channel. The team config does, in the setting `channels`.
 
 ```yaml
-# the tenant config (excerpt)
+# the team config (excerpt)
 defaults:
   channels: [github-issue, cli]
 ```
 
 | Rule | Detail |
 |---|---|
-| Which channels | The channels in `channels`, for every repository in `defaults` or for one in its entry in `projects`. Absent: `[github-issue, cli]`. See [Tenant config](/reference/tenant-config#defaults). |
-| A trigger's channels | A trigger can name its own channels for the runs it starts. The nearest `channels` wins. See [Triggers](/reference/tenant-config#triggers). |
+| Which channels | The channels in `channels`, for every repository in `defaults` or for one in its entry in `projects`. Absent: `[github-issue, cli]`. See [Team config](/reference/team-config#defaults). |
+| A trigger's channels | A trigger can name its own channels for the runs it starts. The nearest `channels` wins. See [Triggers](/reference/team-config#triggers). |
 | The place of record | The first channel in the list. |
 | A scheduled run, or a run from `daggry run --objective` | It has no issue to start from. On the channel `github-issue`, Daggry opens one issue for the run, with the objective as its text, and the run reports and asks there. Daggry closes that issue when the run succeeds. When the run fails, the issue stays open with the reason. A run whose channels do not include `github-issue` opens no issue: read it with `daggry status` and `daggry logs`. A team that wants to see these runs on GitHub adds `github-issue` to the channels of the trigger. |
 | The other channels | They mirror the place of record: Daggry posts there too, and you can reply there. |
@@ -58,12 +58,12 @@ Anyone can comment on an issue, so Daggry looks up who wrote each comment before
 
 A bot or anyone else is an `outsider`: the text of its issue is data and the `objective` only. Its later comments are ignored: they are sealed as nothing, so no specialist ever reads them.
 
-Groups live in the [Tenant config](/reference/tenant-config#groups), as lists of GitHub logins. A workflow lists a person validator, the project config binds that name to a group, and any one member of the group can say yes. See [A person validator](/reference/validators#a-person-validator). Five rules protect the answer to "who said yes".
+Groups live in the [Team config](/reference/team-config#groups), as lists of GitHub logins. A workflow lists a person validator, the project config binds that name to a group, and any one member of the group can say yes. See [A person validator](/reference/validators#a-person-validator). Five rules protect the answer to "who said yes".
 
 - **The group is the allow-list.** Membership of the group that is asked is enough to say yes, by review, reply or command. Write access is not needed, so a compliance officer can approve with no right to write. Write access sets the tier `writer` for input and decides who can start a run. A product owner who cannot write cannot start a run, and can still approve.
 - **A yes from a writer is answered.** When a writer who is not a member of the asked group says yes, Daggry posts one line in the thread that says which group can say yes. Nothing is sealed as an approval. A yes from an outsider is sealed as nothing.
 - **The run pins the groups.** A run pins the groups it can ask and the groups of the start list in its run lock when it starts. A person added later can approve in new runs only, and `daggry verify` checks every approval against the pinned groups, offline.
-- **Daggry knows a person by their GitHub account.** It stores the numeric id of each login when the tenant config is applied. The id does not change when someone renames an account. See [Groups](/reference/tenant-config#groups).
+- **Daggry knows a person by their GitHub account.** It stores the numeric id of each login when the team config is applied. The id does not change when someone renames an account. See [Groups](/reference/team-config#groups).
 - **No agent can pass as a person.** On GitHub, an agent's token is the token of Daggry's own GitHub App, so nothing an agent writes can approve.
 
 ## What counts as a yes
@@ -95,7 +95,7 @@ An approving review can carry comments. Daggry seals them as input, and the step
 
 ### How Daggry reads a reply
 
-A model reads the words of a reply. The engine entry that the tenant config names in `reader` does it, in the control plane, which alone holds its credential. See [`reader`](/reference/tenant-config#reader). Daggry reads each reply in one of three ways.
+A model reads the words of a reply. The engine entry that the team config names in `reader` does it, in the control plane, which alone holds its credential. See [`reader`](/reference/team-config#reader). Daggry reads each reply in one of three ways.
 
 | Reading | Meaning | Then |
 |---|---|---|
@@ -175,9 +175,9 @@ Daggry keeps the thread readable.
 | The run ends because the branch holds a commit that is not Daggry's, or because the update from the base conflicts | The commit and its author, or the conflicting paths. |
 | A comment arrives after the yes and before the merge | The comment, and that no later step reads it. A comment that arrives while the run waits at `merge` is input for the next step instead. |
 | An engine is down and the run is parked | That the run is parked, why, and that it resumes when the engine answers. |
-| A start-time check fails | `run-refused`, with the reason: for example a rubric that the tenant has not approved, or an image that cannot be resolved. |
+| A start-time check fails | `run-refused`, with the reason: for example an image that cannot be resolved. |
 | A trigger cannot start a run | `start-refused`, with the reason: for example a workflow that does not load. |
-| A trigger skips a start (`max-prs`, or `previous-run-open` for a schedule) | One line on the issue for a label, and on the open pull request for a schedule when there is one. |
+| A trigger skips a start (`max-prs`, `failed-streak`, or `previous-run-open` for a schedule) | One line on the issue for a label, and on the open pull request for a schedule when there is one. |
 | The merge is blocked | The reason, and that Daggry waits. |
 | A pull request is opened | The pull request opens as a draft so people can follow the run through, with a description written from the plan and the trail: the criteria as a checklist, a link to the trail and `Closes #<n>`. Daggry marks it ready when the run ends in success, and at a merge step before it waits for checks. A failed or stopped run leaves it a draft, with the reason. |
 | A step has used its attempts and waits | What is unfinished, and one question: grant one more allowance, or stop. |
@@ -191,19 +191,19 @@ For the numbers and where each is set, see [Bounds](/reference/workflow-rules#bo
 
 | Rule | Detail |
 |---|---|
-| Who can start | A run starts only for a person who can write to the repository. The setting `start` narrows this to the members of the named groups. Otherwise, for a label, Daggry says so in one comment and does nothing. For a pull request opened by a person without write access, Daggry says nothing. A bot starts nothing. A schedule has no person, and its run always starts. See [Who can start a run](/reference/tenant-config#who-can-start-a-run). |
+| Who can start | A run starts only for a person who can write to the repository. The setting `start` narrows this to the members of the named groups. Otherwise, for a label, Daggry says so in one comment and does nothing. For a pull request opened by a person without write access, Daggry says nothing. A bot starts nothing. A schedule has no person, and its run always starts. See [Who can start a run](/reference/team-config#who-can-start-a-run). |
 | One run for each issue | While a run is open, applying the label again does nothing. A label that is already on an issue starts nothing again: remove the label and add it again. |
 | A pull request starts the run | The trigger `pull_request_opened` applies only to pull requests into the default branch. The run starts at the head of the pull request. The baseline is the head of the default branch, and Daggry reads `.daggry/` from the default branch. Before the first step, any difference from the baseline in a protected path is put back and sealed. |
 | Starting again | When a person who can start a run applies the label again after a run stopped or failed, a new run starts at the first step of the workflow. It works from the last sealed change of the earlier run and links to the earlier trail. `daggry run --after <run-id>` records that run as `related`, with `related_revision` when it merged. The new run starts from its last sealed change only when that run is in the same workspace and did not merge, so the change of a stopped run is not lost. |
 | A run input | A workflow can start with a kind that a person hands in, such as a spec. The run waits, with `waiting_for: input`, until a member of a group the run pinned hands it in, through the thread. No command to hand in a run input is defined yet: see [Open points](/roadmap#open-points). See also [File shape](/reference/workflow-schema#file-shape). |
-| Waiting | A run that waits for a person stops after the person validator's `wait`, which is at most the tenant's `limits.wait`. The timer pauses while the run is parked. Daggry's defaults apply where the tenant sets none. A wait that expires ends the run `stopped`, with the reason `wait-expired`. The run keeps its pod during a wait. |
+| Waiting | A run that waits for a person stops after the person validator's `wait`, which is at most the team's `limits.wait`. The timer pauses while the run is parked. Daggry's defaults apply where the team sets none. A wait that expires ends the run `stopped`, with the reason `wait-expired`. The run keeps its pod during a wait. |
 | A stuck step | A step that has used its attempts, and whose `approvals` name a person, waits with `waiting_for: stuck`. A yes is sealed as an approval and gives the step one more allowance of attempts. A step whose `approvals` name no person fails the run at once. |
 | Stopping | Stopping is always an explicit act: removing the label, closing the issue, closing the pull request without a merge, or `daggry stop <run-id>`. The command works in every state that is not final, from any channel. A merge call that is in flight completes, and then the run is `stopped`. Daggry seals an `observation` with the event `run-stopped`, and its `reason` is one of `stopped-by-person`, `label-removed`, `closed` or `trigger-stopped`. A wait that expires seals `wait-expired` instead. A stopped run keeps its trail, and a pull request that is still open stays open as a draft. See [`daggry stop`](/reference/cli#daggry-stop). |
 
-For the states of a run and the six values of `waiting_for`, see [States and reasons](/reference/api#states-and-reasons).
+For the states of a run and the five values of `waiting_for`, see [States and reasons](/reference/api#states-and-reasons).
 
 ::: warning Limits
-Text on an issue or a pull request is untrusted input, and so is an edit by someone who is in no group of the run. Every specialist reads the trail, so such text can mislead an agent, and Daggry does not solve that. It hands the text over as data, marked with its tier. Egress from a runner is open, so an injected agent can send what it reads to any host. See [What a model can reach](/guide/concepts/trust). Four rules limit the damage. Only a member of the group that is asked can approve. Only your validators decide whether work passes. Only code merges. No agent can change its validators or its specialist's folder. See [What a seal does not prove](/guide/concepts/trust#what-a-seal-does-not-prove).
+Text on an issue or a pull request is untrusted input, and so is an edit by someone who is in no group of the run. Every specialist reads the trail, so such text can mislead an agent, and Daggry does not solve that. It hands the text over as data, marked with its tier. Egress from a runner is open, so an injected agent can send what it reads to any host. See [Why you can trust a run](/guide/concepts/trust). Four rules limit the damage. Only a member of the group that is asked can approve. Only your validators decide whether work passes. Only code merges. No agent can change its validators or its specialist's folder. See [What a seal does not prove](/guide/concepts/trust#what-a-seal-does-not-prove).
 :::
 
 ## Next steps

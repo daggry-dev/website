@@ -9,25 +9,25 @@ Daggry has seven features. Each one removes one of those problems and adds somet
 
 ### 1. Workflows
 
-A workflow is a file of steps. Each step says what does the work, what it needs, what it makes and what must pass on the result. The agent follows the file and cannot change it. The trail pins the digest of the workflow when the run starts.
+A workflow is a file of steps. Each step says what does the work, what it needs, what it makes and what must pass on the result. The agent follows the file and cannot change it.
 
 Read more: [Write a workflow](/guide/how-to/write-a-workflow)
 
 ### 2. Specialists
 
-A specialist is a named agent your team defines once, as a folder with its engine, its instructions and its skills. A step names a specialist and holds no instructions of its own. Every record of an agent's step carries the specialist and the digest of its folder.
+A specialist is a named agent your project defines once, as a folder with its engine, its instructions and its skills. A step names a specialist and holds no instructions of its own.
 
-Read more: [Add the team](/guide/how-to/set-up-a-project#add-the-team)
+Read more: [Add the crew](/guide/how-to/set-up-a-project#add-the-crew)
 
 ### 3. Validators
 
-A validator decides whether work passes: a command you declare, a model under a rubric a person approved, or a person you ask. A limit is a validator that decides on a number, such as the lines a run has added and removed. A named list of validators lets every step that needs the same set name it once. The trail holds a measurement, a verdict or an approval for each.
+A validator decides whether work passes: a command you declare, a model under a rubric a person approved, or a person you ask. A limit is a validator that decides on a number, such as the lines a run has added and removed.
 
 Read more: [Add a validator](/guide/how-to/add-a-validator)
 
 ### 4. Approvals
 
-A step lists what must pass on its work in `approvals`. Where you name a person, the run stops and asks. The approval is bound to the digest of the exact plan or change the person saw. See [Approvals](/reference/approvals).
+A step lists what must pass on its work in `approvals`. Where you name a person, the run stops and asks.
 
 Read more: [Ask a person](/guide/how-to/add-a-validator#ask-a-person)
 
@@ -39,13 +39,13 @@ Read more: [What an agent cannot change](/guide/concepts/protection)
 
 ### 6. Catalogs
 
-A catalog holds what several projects share: workflows, specialists, commands, validators (including named lists) and kinds. A project uses an entry by its reference, such as `org/devgate`: the alias your tenant gave the catalog, a slash and the name of the entry. The trail pins the digest of every definition a run used.
+A catalog holds what several projects share: workflows, specialists, commands, validators (including named lists) and kinds. A project uses an entry by its reference, such as `org/devgate`.
 
-Read more: [Share a team and its validators across projects](/guide/how-to/use-a-catalog)
+Read more: [Share a crew and its validators across projects](/guide/how-to/use-a-catalog)
 
 ### 7. Evidence trail
 
-Every result is a signed record, linked to the one before it. Agents work in runners that never hold the signing key, so no agent can write a record. `daggry verify` checks the whole trail again on your own machine.
+Every result is a signed record, linked to the one before it. `daggry verify` checks the whole trail again on your own machine.
 
 Read more: [Why you can trust a run](/guide/concepts/trust) and [The evidence trail](/reference/evidence-trail)
 

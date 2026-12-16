@@ -8,7 +8,7 @@ The files are illustrative.
 
 ## Revert with a run
 
-Start the run with `--revert` and the run that merged. Daggry reverts the merged commits, opens a pull request, and merges it after the validators pass and a person approves where your tenant asks for one.
+Start the run with `--revert` and the run that merged. Daggry reverts the merged commits, opens a pull request, and merges it after the validators pass and a person approves where the team config asks for one.
 
 ```sh
 daggry run --workflow project/revert --workspace example/shop-web \
@@ -16,7 +16,7 @@ daggry run --workflow project/revert --workspace example/shop-web \
   --revert <run-id>
 ```
 
-`<run-id>` is the run that merged. Name the pull request and the reason in the objective. The run records `reverts: <run-id>`. When the revert merges, Daggry seals the record `reverted-by` in the trail of the run that was reverted. To put the revert ahead of other runs, add `--urgent`.
+`<run-id>` is the run that merged. Name the pull request and the reason in the objective. The run records `reverts: <run-id>`. When the revert merges, Daggry seals the record `reverted-by` in the trail of the run that was reverted.
 
 ## Write the revert workflow
 
@@ -46,7 +46,7 @@ workflow:
       approvals: [project/maintainer]
 ```
 
-`daggry/no_regression` does not apply to a revert: it passes with no comparison for a change that `daggry/revert` made, because a revert removes tests on purpose. A tenant with `require_approval: [merge]` asks a person before the merge. See [Approvals](/reference/approvals).
+`daggry/no_regression` does not apply to a revert: it passes with no comparison for a change that `daggry/revert` made, because a revert removes tests on purpose. A team config with `require_approval: [merge]` asks a person before the merge. See [Approvals](/reference/approvals).
 
 ## What this does not undo
 

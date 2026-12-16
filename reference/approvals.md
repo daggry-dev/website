@@ -18,7 +18,7 @@ approvals: [org/devgate, daggry/coverage, project/maintainer]
 | A named list | `project/docs_ok`, `project/core` | A list of validators. The loader replaces it with its members. |
 | A catalog validator or list | `org/house_style`, `org/devgate` | An entry of a pinned catalog, under its alias. |
 | A shipped validator | `daggry/coverage` | A module that Daggry ships, with no keys. |
-| The person validator of the default group | `daggry/human` | A person of the tenant's default group. |
+| The person validator of the default group | `daggry/human` | A person of the team's default group. |
 
 For what each sort of validator seals, see [Validators](/reference/validators#one-concept).
 
@@ -40,10 +40,10 @@ A limit with `else` that does not hold seals a `fail` verdict, and the person th
 
 ## Forced approvals
 
-A tenant can require a person at fixed points of every workflow, whatever the workflow lists. This is the tenant's last word: no workflow and no project config can remove it.
+A team can require a person at fixed points of every workflow, whatever the workflow lists. This is the team's last word: no workflow and no project config can remove it.
 
 ```yaml
-# the tenant config (excerpt)
+# the team config (excerpt)
 default_group: maintainers
 defaults:
   require_approval: [plan]

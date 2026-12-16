@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "daggry/tenant@1",
-  "title": "daggry/tenant@1: the tenant config",
-  "description": "What an organisation decides for its factory: who can say yes, what starts a run, where a person must always approve, and every limit.",
+  "$id": "daggry/team@1",
+  "title": "daggry/team@1: the team config",
+  "description": "What a team decides for its factory: who can say yes, what starts a run, where a person must always approve, and every limit.",
   "type": "object",
   "required": [
     "format"
@@ -10,8 +10,8 @@
   "additionalProperties": false,
   "properties": {
     "format": {
-      "const": "daggry/tenant@1",
-      "description": "Always daggry/tenant@1."
+      "const": "daggry/team@1",
+      "description": "Always daggry/team@1."
     },
     "groups": {
       "type": "object",
@@ -30,7 +30,7 @@
     },
     "default_group": {
       "$ref": "#/$defs/name",
-      "description": "The group of daggry/human, and so of every forced approval. Required when any require_approval is not empty or any model_workflows appears."
+      "description": "The group of daggry/human, and so of every forced approval. Required when any require_approval is not empty."
     },
     "catalogs": {
       "type": "object",
@@ -94,7 +94,7 @@
       "propertyNames": {
         "$ref": "#/$defs/text"
       },
-      "description": "The engines, keyed by the tenant's name for each. A specialist and a model validator name one in engine."
+      "description": "The engines, keyed by the team's name for each. A specialist and a model validator name one in engine."
     },
     "registries": {
       "type": "object",
@@ -126,15 +126,6 @@
     "reader": {
       "$ref": "#/$defs/text",
       "description": "The engine that reads what people write in the thread, as a name from engines. Daggry seals what it read and what it understood. Absent: Daggry reads no words, a plain reply moves nothing, and only a review or daggry approve acts."
-    },
-    "rubrics": {
-      "type": "array",
-      "items": {
-        "type": "string",
-        "pattern": "^[0-9a-f]{64}$"
-      },
-      "uniqueItems": true,
-      "description": "The digests of the rubrics that a tenant admin approved. A model validator counts only when the digest of its rubric is listed."
     },
     "limits": {
       "type": "object",
@@ -220,12 +211,7 @@
     "reference": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9_]*/[a-z][a-z0-9_]*$",
-      "description": "A reference, origin/name. The origin is daggry, project or an alias of the tenant config."
-    },
-    "areaReference": {
-      "type": "string",
-      "pattern": "^project/[a-z][a-z0-9_]*$",
-      "description": "An area of the project: project/name."
+      "description": "A reference, origin/name. The origin is daggry, project or an alias of the team config."
     },
     "alias": {
       "allOf": [
@@ -265,81 +251,6 @@
       "type": "string",
       "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$",
       "description": "A repository, owner/name."
-    },
-    "modelWorkflows": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "author_approval": {
-          "enum": [
-            "required",
-            "waived"
-          ],
-          "description": "required: a run waits until a person says yes to the workflow. waived: it does not wait. Absent: required."
-        },
-        "change_needs_one_of": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/reference"
-          },
-          "uniqueItems": true,
-          "description": "Validators. Every step that produces daggry/change lists at least one of them in approvals."
-        },
-        "effect_needs_group_of": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/name"
-          },
-          "uniqueItems": true,
-          "description": "Groups. Every effect step lists a person validator of one of them, or daggry/human when the default group is one of them."
-        },
-        "freeze_required": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/areaReference"
-          },
-          "uniqueItems": true,
-          "description": "Areas, as project/name. A step whose change touches one of them lists it in freeze."
-        },
-        "specialists": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/reference"
-          },
-          "uniqueItems": true,
-          "description": "The specialists the workflow can name. An empty list allows none."
-        },
-        "commands": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/reference"
-          },
-          "uniqueItems": true,
-          "description": "The commands the workflow can name. An empty list allows none."
-        },
-        "effects": {
-          "type": "array",
-          "items": {
-            "enum": [
-              "daggry/open_pull_request",
-              "daggry/merge_pull_request"
-            ]
-          },
-          "uniqueItems": true,
-          "description": "The effects the workflow can name. An empty list allows none."
-        },
-        "max_steps": {
-          "type": "integer",
-          "minimum": 1,
-          "description": "The most steps the workflow can hold."
-        },
-        "max_total_attempts": {
-          "type": "integer",
-          "minimum": 1,
-          "description": "The most attempts the steps of the workflow can have, added together."
-        }
-      },
-      "description": "Limits on a workflow that a model writes. Absent: such a workflow is refused. It takes group names and references, project/ included."
     },
     "repositorySettings": {
       "type": "object",
@@ -388,12 +299,9 @@
         "trust_project": {
           "type": "boolean",
           "description": "false: the project's own validators do not count as evidence, except its person validators. A named list counts when all its members do. Absent: true."
-        },
-        "model_workflows": {
-          "$ref": "#/$defs/modelWorkflows"
         }
       },
-      "description": "The six repository settings. In defaults they hold for every repository; in a projects entry they hold for one and replace the value of defaults, whole."
+      "description": "The five repository settings. In defaults they hold for every repository; in a projects entry they hold for one and replace the value of defaults, whole."
     },
     "trigger": {
       "oneOf": [
@@ -440,9 +348,10 @@
               "minimum": 1,
               "description": "The most runs of this trigger in one repository that are not final or whose pull request is still open. Daggry counts at acceptance and at each tick. Absent: no limit of its own."
             },
-            "urgent": {
-              "type": "boolean",
-              "description": "A run of this trigger goes first among the runs that wait. Setting it is the admin's act. Absent: false."
+            "max_failed": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "The most runs of this trigger in one repository that can end failed one after the other. After that many, the trigger starts no run, until a run of the same workflow in the repository succeeds or a daggry team apply. Absent: no limit of its own."
             },
             "enabled": {
               "type": "boolean",
@@ -494,9 +403,10 @@
               "minimum": 1,
               "description": "The most runs of this trigger in one repository that are not final or whose pull request is still open. Daggry counts at acceptance and at each tick. Absent: no limit of its own."
             },
-            "urgent": {
-              "type": "boolean",
-              "description": "A run of this trigger goes first among the runs that wait. Setting it is the admin's act. Absent: false."
+            "max_failed": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "The most runs of this trigger in one repository that can end failed one after the other. After that many, the trigger starts no run, until a run of the same workflow in the repository succeeds or a daggry team apply. Absent: no limit of its own."
             },
             "enabled": {
               "type": "boolean",
@@ -543,9 +453,10 @@
               "minimum": 1,
               "description": "The most runs of this trigger in one repository that are not final or whose pull request is still open. Daggry counts at acceptance and at each tick. Absent: no limit of its own."
             },
-            "urgent": {
-              "type": "boolean",
-              "description": "A run of this trigger goes first among the runs that wait. Setting it is the admin's act. Absent: false."
+            "max_failed": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "The most runs of this trigger in one repository that can end failed one after the other. After that many, the trigger starts no run, until a run of the same workflow in the repository succeeds or a daggry team apply. Absent: no limit of its own."
             },
             "enabled": {
               "type": "boolean",
@@ -598,9 +509,10 @@
               "minimum": 1,
               "description": "The most runs of this trigger in one repository that are not final or whose pull request is still open. Daggry counts at acceptance and at each tick. Absent: no limit of its own."
             },
-            "urgent": {
-              "type": "boolean",
-              "description": "A run of this trigger goes first among the runs that wait. Setting it is the admin's act. Absent: false."
+            "max_failed": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "The most runs of this trigger in one repository that can end failed one after the other. After that many, the trigger starts no run, until a run of the same workflow in the repository succeeds or a daggry team apply. Absent: no limit of its own."
             },
             "enabled": {
               "type": "boolean",
@@ -623,23 +535,14 @@
             ],
             "properties": {
               "defaults": {
-                "anyOf": [
-                  {
-                    "required": [
-                      "require_approval"
-                    ],
-                    "properties": {
-                      "require_approval": {
-                        "minItems": 1
-                      }
-                    }
-                  },
-                  {
-                    "required": [
-                      "model_workflows"
-                    ]
+                "required": [
+                  "require_approval"
+                ],
+                "properties": {
+                  "require_approval": {
+                    "minItems": 1
                   }
-                ]
+                }
               }
             }
           },
@@ -653,23 +556,14 @@
                 "not": {
                   "additionalProperties": {
                     "not": {
-                      "anyOf": [
-                        {
-                          "required": [
-                            "require_approval"
-                          ],
-                          "properties": {
-                            "require_approval": {
-                              "minItems": 1
-                            }
-                          }
-                        },
-                        {
-                          "required": [
-                            "model_workflows"
-                          ]
+                      "required": [
+                        "require_approval"
+                      ],
+                      "properties": {
+                        "require_approval": {
+                          "minItems": 1
                         }
-                      ]
+                      }
                     }
                   }
                 }

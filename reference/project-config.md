@@ -2,9 +2,9 @@
 
 The project config is one YAML file in the workspace, `.daggry/project.yaml`. It says what is true of one repository: its areas, commands, validators and kinds, and the paths no agent can change. To write your first file, follow [Set up a project](/guide/how-to/set-up-a-project).
 
-Daggry uses only what this file names, with two conventions: the folders `specialists/` and `workflows/` beside it. It never finds a script or a path by its folder or file name. A run reads the file from the baseline, the head of the default branch when the run's pod first starts, and pins what it read in the run lock, the record after the work item. The evidence trail therefore shows which validators and specialists a run ran under, and an agent's edit to the file changes nothing for its own run.
+Daggry uses only what this file names, with two conventions: the folders `specialists/` and `workflows/` beside it. It never finds a script or a path by its folder or file name. A run reads the file from the baseline, the head of the default branch when the run's pod first starts, and pins what it read in the run lock, the record after the work item. An agent's edit to the file changes nothing for its own run.
 
-The files on this page are illustrative. `engine: coder` names an entry of `engines` in your tenant config, the coding-agent engine a specialist or a rubric uses.
+The files on this page are illustrative. `engine: coder` names an entry of `engines` in your team config, the coding-agent engine a specialist or a rubric uses.
 
 <ProjectConfigMap />
 
@@ -40,7 +40,7 @@ Two folders beside the file complete it: [`specialists/`](#specialists) holds th
 
 Every key of a section is a name: a lowercase letter, then lowercase letters, digits and `_`. A workflow writes it with the origin `project`, as in `project/developer`. Names are unique across the sections of one project. See [Unique names](/reference/names#unique-names).
 
-The file never says which workflow runs, who is in a group, what starts a run or where a person must always approve, and it holds no credential. The tenant decides those. See [Tenant config](/reference/tenant-config). Every object is closed: a key this page does not define is refused. The file uses the strict [YAML subset](/reference/workflow-rules#yaml-subset).
+The file never says which workflow runs, who is in a group, what starts a run or where a person must always approve, and it holds no credential. The team decides those. See [Team config](/reference/team-config). Every object is closed: a key this page does not define is refused. The file uses the strict [YAML subset](/reference/workflow-rules#yaml-subset).
 
 ## Image and setup {#image-and-setup}
 
@@ -60,17 +60,17 @@ A setup command is a command like any other. It reaches the network like every c
 
 ### Image references {#image-references}
 
-An image reference is `<origin>/<name>`, as every reference is. The origin is the registry. Write it as a registry host, such as `ghcr.io/acme/db`, or as the alias of a private registry in your tenant config, such as `acme/db`. A tag or a `sha256` digest can follow the name: `docker.io/library/postgres:16`. Always write the registry. A Docker Hub image is `docker.io/library/postgres:16`, never `postgres:16`. See [Image references](/reference/names#image-references) for the rule.
+An image reference is `<origin>/<name>`, as every reference is. The origin is the registry. Write it as a registry host, such as `ghcr.io/acme/db`, or as the alias of a private registry in your team config, such as `acme/db`. A tag or a `sha256` digest can follow the name: `docker.io/library/postgres:16`. Always write the registry. A Docker Hub image is `docker.io/library/postgres:16`, never `postgres:16`. See [Image references](/reference/names#image-references) for the rule.
 
-Daggry resolves a tag to a digest when the run starts and pins the digest in the run lock. A tag that moves later changes nothing for a run that has started. Pin a `sha256` digest in the reference to fix the image yourself. An image on a registry host is pulled without a credential. An image on a private registry needs an entry in [`registries`](/reference/tenant-config#registries).
+Daggry resolves a tag to a digest when the run starts and pins the digest in the run lock. A tag that moves later changes nothing for a run that has started. Pin a `sha256` digest in the reference to fix the image yourself. An image on a registry host is pulled without a credential. An image on a private registry needs an entry in [`registries`](/reference/team-config#registries).
 
 ## `catalogs`
 
-Add a catalog that only this project uses, with no change to the tenant config. A catalog holds what several projects share. See [Catalog](/reference/catalog).
+Add a catalog that only this project uses, with no change to the team config. A catalog holds what several projects share. See [Catalog](/reference/catalog).
 
 ```yaml
 catalogs:
-  team: { source: example/team-catalog, digest: "9f2c0d1e7a3b4c5d6e7f8091a2b3c4d5e6f70812" }
+  crew: { source: example/crew-catalog, digest: "9f2c0d1e7a3b4c5d6e7f8091a2b3c4d5e6f70812" }
 ```
 
 | Key | Required | Meaning |
@@ -78,11 +78,11 @@ catalogs:
 | `source` | yes | The workspace that holds the catalog. |
 | `digest` | yes | The commit id that the catalog is pinned at, as 40 or 64 lowercase hexadecimal digits. Runs read the catalog at this commit and at no other. |
 
-The key is the alias, and the alias is the origin of the entries: `team/devgate`. The alias follows the rules of a [tenant alias](/reference/tenant-config#catalogs): a name that is not `daggry`, `project` or `catalog`. The catalogs of the tenant config apply to every project, and these apply to this project only. An alias that the tenant config already holds refuses the run (`alias-taken`): choose another alias. Daggry checks `digest` when the run's pod first starts and loads the project config, by the rule of the tenant entry: it must be a commit id, the commit must exist in `source`, and its `catalog.yaml` must load. A new digest is a change to a file in `.daggry/`, so a person accepts it. See [Protected paths](/reference/protected-paths#protected-paths).
+The key is the alias, and the alias is the origin of the entries: `crew/devgate`. The alias follows the rules of a [team alias](/reference/team-config#catalogs): a name that is not `daggry`, `project` or `catalog`. The catalogs of the team config apply to every project, and these apply to this project only. An alias that the team config already holds refuses the run (`alias-taken`): choose another alias. Daggry checks `digest` when the run's pod first starts and loads the project config, by the rule of the team entry: it must be a commit id, the commit must exist in `source`, and its `catalog.yaml` must load. A new digest is a change to a file in `.daggry/`, so a person accepts it. See [Protected paths](/reference/protected-paths#protected-paths).
 
 ## `areas`
 
-Give a group of paths a name, so a workflow, a specialist and the tenant can refer to a part of the project without knowing its paths. `areas` is a map from an area name to an area.
+Give a group of paths a name, so a workflow, a specialist, a command and a validator can refer to a part of the project without knowing its paths. `areas` is a map from an area name to an area.
 
 ```yaml
 areas:
@@ -105,13 +105,13 @@ An area on its own grants and limits nothing. These places use an area.
 | A limit | `in`, `not_in`. See [A limit](/reference/validators#a-limit). | `project/docs` | The limit counts only the changed paths inside, or outside, the areas. |
 | The project | `protect`. See [protect](#protect). | `project/docs` | No step can change a path the area holds. |
 
-An area named `rubrics` is always protected, with no entry in `protect`. Put the rubric files of your model validators there.
+An area named `rubrics` is always protected, with no entry in `protect`. Put the rubric files of your model validators there: a rubric changes only through a pull request that a person reviews.
 
 Areas can overlap. An area that this section lacks is refused: for a step or a specialist, the run is refused when it starts. For how these limits work together, see [What a step can write](/reference/protected-paths#what-a-step-can-write).
 
 ## `specialists`
 
-A specialist is a member of your team that you define once: who it is, how it works, which engine it runs on and what it can write. An agent step names a specialist in `lead` and holds no instructions of its own. A specialist is a folder, not a key of this file: `.daggry/specialists/<name>/`, with an `AGENT.md` and optional skills.
+A specialist is a member of your crew that you define once: who it is, how it works, which engine it runs on and what it can write. An agent step names a specialist in `lead` and holds no instructions of its own. A specialist is a folder, not a key of this file: `.daggry/specialists/<name>/`, with an `AGENT.md` and optional skills.
 
 ```text
 .daggry/
@@ -139,7 +139,7 @@ timeout: 3600
 max_spend: 10
 ---
 
-You are the developer of this team. Read the plan and the frozen tests.
+You are the developer of this crew. Read the plan and the frozen tests.
 Write the work that makes every test pass. Follow the conventions in CONTRIBUTING.md.
 Ask in the thread when the plan leaves a choice open.
 ```
@@ -149,17 +149,17 @@ Ask in the thread when the plan leaves a choice open.
 | Setting | Required | Meaning |
 |---|---|---|
 | `description` | yes | One or two sentences that say what the specialist is for. |
-| `engine` | yes | The name of an entry of `engines` in the [Tenant config](/reference/tenant-config#engines). |
+| `engine` | yes | The name of an entry of `engines` in the [Team config](/reference/team-config#engines). |
 | `skills` | no | The skills the specialist can use, each a folder under `skills/` with a `SKILL.md`. |
 | `tools` | no | The tools the specialist can use. It narrows what the specialist does. The limit that code enforces is `writes`. The values are those the engine module defines. For `daggry/claude-code` they are `read`, `search`, `edit` and `run`, and `run` runs commands. |
 | `delegates` | no | Other specialists this one can hand part of its step to. |
 | `writes` | no | Area references. What the specialist can write, in a step that produces `daggry/change`. In any other step its writes are discarded when the step ends. |
-| `timeout` | no | The longest one try of a step can run, in seconds. At most the tenant's `limits.timeout`. |
-| `max_spend` | no | The most one try of a step can spend, as a whole number in the tenant's `limits.unit`. At most the tenant's `limits.max_spend`. |
+| `timeout` | no | The longest one try of a step can run, in seconds. At most the team's `limits.timeout`. |
+| `max_spend` | no | The most one try of a step can spend, as a whole number in the team's `limits.unit`. At most the team's `limits.max_spend`. |
 
 A specialist follows these rules.
 
-- **Instructions say how, the objective says what.** The folder describes how this member of the team always works. The run supplies the task: its objective, sealed when the run starts.
+- **Instructions say how, the objective says what.** The folder describes how this member of the crew always works. The run supplies the task: its objective, sealed when the run starts.
 - **The workflow names the lead.** Whether the lead works alone, uses a subagent or hands part of the step to a delegate is the specialist's own business. The workflow never sees it, and every record still carries the lead's name.
 - **`project/developer` is always this folder.** `lead: project/developer` is `.daggry/specialists/developer/` of the project. `lead: org/developer` is a specialist of the catalog `org`, in a folder of the same form. See [The origin rule](/reference/names#the-origin-rule) and [Catalog](/reference/catalog).
 - **No agent can change a specialist.** Daggry reads the folder from the baseline, and `.daggry/**` is always protected. A specialist cannot rewrite its own `AGENT.md` or a skill during a run. A change takes effect in the next run, once a person has accepted it into the workspace. See [Protected paths](/reference/protected-paths#protected-paths).
@@ -169,7 +169,7 @@ A specialist follows these rules.
 
 A command is a program, defined once. A command step names it in `runs`, and so does a command validator. `commands` is a map from a command name to its definition. Write the reference `project/<name>`.
 
-How to build, test and lint the project is defined here and nowhere else. A workflow holds only the reference, such as `runs: project/build`. Use the names `build`, `test` and `lint` for these commands, and add others, such as `export_data`, as the project needs them. A command and a validator cannot share a name, so name a validator for what it decides, such as `tests_pass`. Daggry and the agents of your team find the commands of the project in this section, so a command that is not here is not part of how the project is built or checked.
+How to build, test and lint the project is defined here and nowhere else. A workflow holds only the reference, such as `runs: project/build`. Use the names `build`, `test` and `lint` for these commands, and add others, such as `export_data`, as the project needs them. A command and a validator cannot share a name, so name a validator for what it decides, such as `tests_pass`. Daggry and the agents of your crew find the commands of the project in this section, so a command that is not here is not part of how the project is built or checked.
 
 ```yaml
 commands:
@@ -182,7 +182,7 @@ Only `run` is required.
 |---|---|---|
 | `run` | command | What runs: the program and its arguments. The files it names are protected paths. |
 | `writes` | array of area references | What the command can write, in a step that produces `daggry/change`. Ignored when a validator runs the command. |
-| `timeout` | integer | The longest the command can run, in seconds. At most the tenant's `limits.timeout`. A command that runs longer is stopped: in a step, the step fails; in a validator, the measurement is `fail`. |
+| `timeout` | integer | The longest the command can run, in seconds. At most the team's `limits.timeout`. A command that runs longer is stopped: in a step, the step fails; in a validator, the measurement is `fail`. |
 | `env` | array of names | The secrets that the command receives, as names of variables in the control plane's environment. The file holds names, never values. See [Secrets](#secrets). |
 
 `runs` is a reference, and `run` is the program. A command that exits with a code other than 0 fails its step. See [A command step](/reference/workflow-schema#a-command-step). A validator that needs another timeout names another command.
@@ -212,7 +212,7 @@ commands:
 
 - **An agent can read a secret of a command that it runs.** With open egress it can send the secret to any host. Name a secret on a `setup` command only, which runs before the agent step of the pod. Validator commands run code that the agent wrote, so name no secret on them. The runner starts the commands that an agent runs itself with no secret that is not named on them.
 - **Daggry does not scrub output.** A command must not print a secret, and a secret in a report is sealed with it.
-- **Every project of the tenant can name any variable.** No setting limits a project to some of them.
+- **Every project of the team can name any variable.** No setting limits a project to some of them.
 
 ### The form of a command
 
@@ -254,7 +254,7 @@ A service has no volumes, no networks of its own and no dependency on another se
 
 ## `validators`
 
-A validator decides whether the work passes. The only difference is who does it: code, a model under an approved rubric, or a person. `validators` is a map from a validator name to its declaration, or to a list of validators. A workflow lists the references in `approvals`. For what each validator decides and how a step passes, see [Validators](/reference/validators).
+A validator decides whether the work passes. The only difference is who does it: code, a model under a rubric that a person approved, or a person. `validators` is a map from a validator name to its declaration, or to a list of validators. A workflow lists the references in `approvals`. For what each validator decides and how a step passes, see [Validators](/reference/validators).
 
 The key `uses` names the module, and the entry has the keys of that module and no others.
 
@@ -341,6 +341,8 @@ A command validator is declared once and can run in two ways. Only the first pro
 | As an entry of a step's `approvals` | On the tree of the last sealed change, in the run's pod, after the agent step has ended. | Yes. One sealed measurement. |
 | A preview, for a validator with `preview: true` | In the run's pod, on the agent's working copy. | Never. A preview seals nothing. |
 
+To run the same validators on your own machine before you push, use [`daggry check`](/reference/cli#daggry-check). To run them on a run that has ended, with the validators as they are now, use [`daggry recheck`](/reference/cli#daggry-recheck). Neither is evidence.
+
 ## `canonical`
 
 Name the command validator that the shipped validators `daggry/coverage`, `daggry/no_regression` and `daggry/fails_on_baseline` read. Set it to a reference of a validator in `validators`.
@@ -423,7 +425,7 @@ Other sorts of work use the same names. A handbook or a dataset in a git reposit
 | Checked | The shape when Daggry reads the file, and every reference when a run starts. See [When each check runs](/reference/names#when-each-check-runs). |
 | Changed by | A person, through an ordinary pull request, outside every run. The next run reads it from the default branch. |
 
-A lower place can lower a limit and never raise it. See [What a lower place can narrow](/reference/tenant-config#what-a-lower-place-can-narrow).
+A lower place can lower a limit and never raise it. See [What a lower place can narrow](/reference/team-config#what-a-lower-place-can-narrow).
 
 ## Examples
 
@@ -661,12 +663,12 @@ Daggry refuses these files, among others.
 | `setup: [[npm, ci]]`, an inline command | Schema. `setup` lists command references: `[project/install]`. |
 | `in: [docs]` on a limit | Schema. An area has an origin and is the project's: `project/docs`. |
 
-The schema checks shape only. The loader refuses the rows that name an error code or a reference that matches nothing: a `canonical` that names a validator `validators` lacks, a name used twice, a list that contains itself, an `else` that is not a person validator and an area that `protect` names and `areas` does not define. It refuses a project `catalogs` alias that the tenant config already holds (`alias-taken`), and an image whose registry alias is not in the tenant config (`unknown-origin`). For when each check runs, see [When each check runs](/reference/names#when-each-check-runs).
+The schema checks shape only. The loader refuses the rows that name an error code or a reference that matches nothing: a `canonical` that names a validator `validators` lacks, a name used twice, a list that contains itself, an `else` that is not a person validator and an area that `protect` names and `areas` does not define. It refuses a project `catalogs` alias that the team config already holds (`alias-taken`), and an image whose registry alias is not in the team config (`unknown-origin`). For when each check runs, see [When each check runs](/reference/names#when-each-check-runs).
 :::
 
 ## Schemas
 
-The project config and the result document each have a published JSON Schema (draft 2020-12): [daggry-project-v1.json](/schemas/daggry-project-v1.json) and [daggry-result-v1.json](/schemas/daggry-result-v1.json). A schema checks shape only. It does not check that a reference matches a definition, such as a validator in `canonical`, an area in `writes` or a member of a list, that a name is used once, that a list does not contain itself.
+The project config and the result document each have a published JSON Schema (draft 2020-12): [daggry-project-v1.json](/schemas/daggry-project-v1.json) and [daggry-result-v1.json](/schemas/daggry-result-v1.json). A schema checks shape only. It does not check that a reference matches a definition, such as a validator in `canonical`, an area in `writes` or a member of a list, that a name is used once or that a list does not contain itself.
 
 ::: details Schema: project config
 ```json
@@ -704,7 +706,7 @@ The project config and the result document each have a published JSON Schema (dr
       "propertyNames": {
         "$ref": "#/$defs/alias"
       },
-      "description": "Catalogs that only this project uses, keyed by alias. The alias is the origin of the entries of the catalog. An alias that the tenant config already holds refuses the run."
+      "description": "Catalogs that only this project uses, keyed by alias. The alias is the origin of the entries of the catalog. An alias that the team config already holds refuses the run."
     },
     "areas": {
       "type": "object",
@@ -779,7 +781,7 @@ The project config and the result document each have a published JSON Schema (dr
     "reference": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9_]*/[a-z][a-z0-9_]*$",
-      "description": "A reference, origin/name. The origin is daggry, project or an alias of the tenant config."
+      "description": "A reference, origin/name. The origin is daggry, project or an alias of the team config."
     },
     "areaReference": {
       "type": "string",
@@ -913,7 +915,7 @@ The project config and the result document each have a published JSON Schema (dr
         "timeout": {
           "type": "integer",
           "minimum": 1,
-          "description": "The longest the command can run, in seconds. Absent: the tenant's limits.timeout. It can only lower that limit."
+          "description": "The longest the command can run, in seconds. Absent: the team's limits.timeout. It can only lower that limit."
         },
         "env": {
           "type": "array",
@@ -1113,7 +1115,7 @@ The project config and the result document each have a published JSON Schema (dr
         },
         "engine": {
           "$ref": "#/$defs/text",
-          "description": "The engine that answers: a name in engines of the tenant config."
+          "description": "The engine that answers: a name in engines of the team config."
         },
         "criterion": {
           "$ref": "#/$defs/text",
@@ -1143,12 +1145,12 @@ The project config and the result document each have a published JSON Schema (dr
         },
         "group": {
           "$ref": "#/$defs/name",
-          "description": "The group that is asked: a name in groups of the tenant config. Any one member can say yes. Absent: the tenant's default_group."
+          "description": "The group that is asked: a name in groups of the team config. Any one member can say yes. Absent: the team's default_group."
         },
         "wait": {
           "type": "integer",
           "minimum": 1,
-          "description": "The longest a run waits for the group, in seconds. Absent: the tenant's limits.wait. It can only lower it."
+          "description": "The longest a run waits for the group, in seconds. Absent: the team's limits.wait. It can only lower it."
         },
         "subjects": {
           "type": "array",
@@ -1328,7 +1330,7 @@ The project config and the result document each have a published JSON Schema (dr
     "imageReference": {
       "type": "string",
       "pattern": "^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]+)?/[a-z0-9]+([._-][a-z0-9]+)*(/[a-z0-9]+([._-][a-z0-9]+)*)*(:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127})?(@sha256:[0-9a-f]{64})?$",
-      "description": "An image reference, origin/name. The origin is a registry host such as ghcr.io, or an alias of a registry in the tenant config. A tag or a sha256 digest can follow the name. Always write the registry: docker.io/library/postgres:16, never postgres:16."
+      "description": "An image reference, origin/name. The origin is a registry host such as ghcr.io, or an alias of a registry in the team config. A tag or a sha256 digest can follow the name. Always write the registry: docker.io/library/postgres:16, never postgres:16."
     }
   }
 }

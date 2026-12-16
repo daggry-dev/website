@@ -5,13 +5,13 @@ const rows = [
     "code": "image: docker.io/library/node:22",
     "tone": "cool",
     "chips": [],
-    "note": "The image every command runs in. It holds the tools. A private registry has an alias from the tenant config: acme/runner."
+    "note": "The image every command runs in. It holds the tools. A private registry has an alias from the team config: acme/runner."
   },
   {
-    "code": "catalogs:\n  team: { source: example/team-catalog, digest: \"<digest>\" }",
+    "code": "catalogs:\n  crew: { source: example/crew-catalog, digest: \"<digest>\" }",
     "tone": "cool",
     "chips": [],
-    "note": "A catalog that only this project uses. Its entries are written team/<name>."
+    "note": "A catalog that only this project uses. Its entries are written crew/<name>."
   },
   {
     "code": "areas:\n  tests:\n    paths: [\"tests/**\"]",
@@ -45,7 +45,7 @@ const rows = [
         "t": "approval"
       }
     ],
-    "note": "Code, a model or a person decides, and Daggry seals the record. A list of validators has a name too. The tenant says who is in a group."
+    "note": "Code, a model or a person decides, and Daggry seals the record. A list of validators has a name too. The team says who is in a group."
   },
   {
     "code": "canonical: project/test",

@@ -1,12 +1,12 @@
 # Set up a project
 
 Daggry measures work against the rules your repository gives it.
-The project config is the file `.daggry/project.yaml`, with folders beside it. It says how the project is measured, who is on its team, which paths have a name and which paths no agent can change.
+The project config is the file `.daggry/project.yaml`, with folders beside it. It says how the project is measured, who is on its crew, which paths have a name and which paths no agent can change.
 You set up a project once, and add to it when a workflow needs a new name.
 
 Daggry uses only what `.daggry/` names: it never looks for a script by folder or file name. A run reads `.daggry/` from the head of the default branch when it starts, and seals what your validators report, so the evidence trail shows which rule each result was measured against.
 
-The files on this page are illustrative. `engine: coder` names an entry of `engines` in your tenant config, the coding-agent engine a specialist uses.
+The files on this page are illustrative. `engine: coder` names an entry of `engines` in your team config, the coding-agent engine a specialist uses.
 
 ## Write the project config
 
@@ -46,13 +46,13 @@ commands:
   test: { run: [sh, scripts/test.sh] }
 ```
 
-`image` names the image of the service, in the same form as the project's own image. You need no approval from the tenant admin. Daggry starts the service in the run's pod, as a sidecar with its own entrypoint, when the first command runs, and keeps it until the run ends. A command starts only when `ready` exits with 0. A service restarts only when the pod does, and then it is empty, so reset its state yourself: run the migrations in `setup`. The script reaches the service on `localhost` and the port of the image, here `postgresql://test:test@localhost:5432/app`. The `env` values are plain text in the repository: use a throwaway password, never a secret. For every key, see [`services`](/reference/project-config#services).
+`image` names the image of the service, in the same form as the project's own image. You need no approval from the team admin. Daggry starts the service in the run's pod, as a sidecar with its own entrypoint, when the first command runs, and keeps it until the run ends. A command starts only when `ready` exits with 0. A service restarts only when the pod does, and then it is empty, so reset its state yourself: run the migrations in `setup`. The script reaches the service on `localhost` and the port of the image, here `postgresql://test:test@localhost:5432/app`. The `env` values are plain text in the repository: use a throwaway password, never a secret. For every key, see [`services`](/reference/project-config#services).
 
 <FileTree kind="project" />
 
 Put the project config, a workflow and a specialist under `.daggry/`, and the validator script in the repository.
 
-## Add the team
+## Add the crew
 
 An agent step names a specialist, and no specialist ships with Daggry. So add one folder for each specialist your workflows name. A step with `lead: project/developer` needs the folder `.daggry/specialists/developer/`.
 
@@ -79,7 +79,7 @@ timeout: 3600
 max_spend: 10
 ---
 
-You are the developer of this team. Read the plan and the frozen tests.
+You are the developer of this crew. Read the plan and the frozen tests.
 Write the work that makes every test pass. Follow the conventions in CONTRIBUTING.md.
 Ask in the thread when the plan leaves a choice open.
 ```
@@ -87,13 +87,13 @@ Ask in the thread when the plan leaves a choice open.
 | Setting | Meaning |
 |---|---|
 | `description` | What the specialist is for, in one or two sentences. |
-| `engine` | The engine it runs on: a name from `engines` of the tenant config. |
+| `engine` | The engine it runs on: a name from `engines` of the team config. |
 | `skills` | The skills it can use, each a folder under `skills/` with a `SKILL.md`. |
 | `tools` | The tools it can use. |
 | `writes` | The areas it can write. Define areas in [Name what a workflow can use](#name-what-a-workflow-can-use). |
 | `timeout`, `max_spend` | The most time, in seconds, and the most spend one try gets. |
 
-Instructions say who the specialist is and how it always works. What to do comes from the objective of each run, so one team serves many kinds of work.
+Instructions say who the specialist is and how it always works. What to do comes from the objective of each run, so one crew serves many kinds of work.
 
 No agent can rewrite a specialist. Everything under `.daggry/` is a protected path, and the run lock pins the digest of each specialist folder, so a changed instruction or skill shows in the next run's trail. For every setting, see [Specialists](/reference/project-config#specialists).
 
@@ -119,7 +119,7 @@ validators:
 
 - **An area names a set of paths.** A specialist or a command lists areas in `writes`, and a step lists them in `freeze`. Nothing else in a workflow reaches a path. See [areas](/reference/project-config#areas).
 - **A command names a command line.** A command step says `runs: project/export_data`, and the program and its arguments stay here. `writes` says where the command can write. See [commands](/reference/project-config#commands).
-- **A person validator names a group of people.** A step lists `project/maintainer` in its `approvals`, and the tenant config says who is in the group `maintainers`. The project never lists a person. See [Ask a person](/guide/how-to/add-a-validator#ask-a-person).
+- **A person validator names a group of people.** A step lists `project/maintainer` in its `approvals`, and the team config says who is in the group `maintainers`. The project never lists a person. See [Ask a person](/guide/how-to/add-a-validator#ask-a-person).
 
 A name means one thing in a project: a specialist, a validator, an area or a command cannot share a name. See [Unique names](/reference/names#unique-names). Validators are names too: see [Add a validator](/guide/how-to/add-a-validator).
 

@@ -7,7 +7,7 @@ const files = [
   { x: 20, t: 'Workflow', d: 'the steps of the work' },
   { x: 249, t: 'Project config', d: 'what the names mean in a project' },
   { x: 478, t: 'Catalog', d: 'what several projects share' },
-  { x: 707, t: 'Tenant config', d: 'groups, triggers and limits' },
+  { x: 707, t: 'Team config', d: 'groups, triggers and limits' },
 ]
 
 // The parts in the order work passes through them. x and w are the slot; the
@@ -25,7 +25,7 @@ const parts = [
 <template>
   <figure class="dgm">
     <ScrollFrame label="Factory kit diagram">
-    <svg viewBox="0 0 960 440" role="img" aria-label="The factory kit. On top, the files you write: workflow, project config, catalog and tenant config. The parts read these files, and an agent can change none of them. In the middle, the parts and what they reach, in a row: work comes in from the forge, the conductor picks the next step and starts the pod, the runner does the work on an engine, validators decide whether the work passes, the control plane holds the keys, signs the result and keeps it in the store, and the checked result goes out to the forge. At the bottom, the evidence trail, which Daggry writes.">
+    <svg viewBox="0 0 960 440" role="img" aria-label="The factory kit. On top, the files you write: workflow, project config, catalog and team config. The parts read these files, and an agent can change none of them. In the middle, the parts and what they reach, in a row: work comes in from the forge, the conductor picks the next step and starts the pod, the runner does the work on an engine, validators decide whether the work passes, the control plane holds the keys, signs the result and keeps it in the store, and the checked result goes out to the forge. At the bottom, the evidence trail, which Daggry writes.">
       <defs>
         <marker id="kit-ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="arrow"/></marker>
         <marker id="kit-ah-hot" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="arrow hot"/></marker>
@@ -77,7 +77,7 @@ const parts = [
     </ScrollFrame>
     <figcaption class="cap">
       The factory kit. You write up to four kinds of file: the workflow, the project config, a catalog to share
-      between projects, and the tenant config. Four parts read them: the conductor, the control plane, the runner and the store. Daggry also reaches the engine and the forge, and runs validators. Work comes in from the forge. The conductor picks the next step, the
+      between projects, and the team config. Four parts read them: the conductor, the control plane, the runner and the store. Daggry also reaches the engine and the forge, and runs validators. Work comes in from the forge. The conductor picks the next step, the
       runner does the work on an engine, validators decide whether it passes, and the control plane signs the result and
       keeps it in the store. The validated result goes back to the forge. Daggry writes the evidence trail.
     </figcaption>

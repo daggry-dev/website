@@ -110,7 +110,7 @@ Four rules hold for every agent step.
 - **It reads the whole trail.** `consumes` sets the order of the steps and the lineage of the records, and nothing else. The specialist can read every record of the run, with the consumed versions first: the latest spec and plan, what people said since, and the findings that still fail.
 - **The workflow names only the lead.** Whether the lead hands part of the work to a subagent or to another specialist is the specialist's own business, and the workflow never sees it.
 - **It can ask.** When the specialist needs something only a person knows, it posts a question in the thread, and the run waits for the reply. The reply is sealed as input.
-- **It writes only when it produces a change.** A step that produces `daggry/change` can write the workspace, inside the `writes` of its specialist. The runner discards the writes of any other step when it ends. A write outside what the step can write is put back to the content it had before the step wrote it, which for a protected path is the baseline, and recorded as a `protected-restored` observation. The step does not fail for it, and a put-back adds no try beyond the one it happened in. See [What a step can write](/reference/protected-paths#what-a-step-can-write) and [Enforcement](/reference/protected-paths#enforcement).
+- **It writes only when it produces a change.** A step that produces `daggry/change` can write the workspace, inside the `writes` of its specialist. The runner discards the writes of any other step when it ends. A write outside what the step can write is put back and recorded as a `protected-restored` observation. The step does not fail for it, and a put-back adds no try beyond the one it happened in. See [What a step can write](/reference/protected-paths#what-a-step-can-write) and [Enforcement](/reference/protected-paths#enforcement).
 
 **Sealed:** each kind in `produces`. Every record carries the specialist's reference and the digest of its folder, so the trail shows who did the work and under which version of the instructions.
 
@@ -265,9 +265,9 @@ The value is a list of area references. An area is a named group of paths that t
 | A step that froze nothing | Has not passed. The try counts as an attempt. Nothing is checked when the file is loaded, so a repository with no tests yet loads. |
 | `daggry/fails_on_baseline` | Valid only on a step with `freeze`. It passes when a frozen test for every criterion of the plan fails on the change of the test step: the baseline plus the stub. See [Baseline proof](/reference/validators#baseline-proof). |
 
-Only a person can open a frozen path, and only one path at a time. A specialist that believes a frozen file is wrong asks in the thread and names the path. A yes from a member of the group that is asked, or of `default_group`, opens that path for the next attempt, and Daggry seals the grant as an approval. The path can be a new one. See [Frozen paths](/reference/protected-paths#frozen-paths).
+Only a person can open a frozen path, and only one path at a time. See [Unfreeze grant](/reference/protected-paths#unfreeze-grant).
 
-`freeze` is the one setting about paths in a workflow, and it can only narrow. What a step can write is set outside the workflow: the `writes` of the specialist or the command, the areas of the project, and the protected paths.
+`freeze` is the one setting about paths in a workflow, and it can only narrow. What a step can write is set outside the workflow. See [What a step can write](/reference/protected-paths#what-a-step-can-write).
 
 ## Attempts
 
@@ -280,8 +280,8 @@ attempts: 5
 | Rule | Detail |
 |---|---|
 | Where | Only on an agent step. |
-| Absent | The tenant's `limits.attempts`. Where the tenant sets none, 10. |
-| Highest value | The tenant's `limits.attempts`. A file that asks for more is refused. |
+| Absent | The team's `limits.attempts`. Where the team sets none, 10. |
+| Highest value | The team's `limits.attempts`. A file that asks for more is refused. |
 | What counts | Each try, once. A try is one run of the step, whether or not it seals a version, and however many records it seals. |
 | What does not count | A step that runs again because an earlier step was reworked, a new pod after a crash or another infrastructure failure, and a reply in the thread with no new version. |
 
@@ -293,14 +293,14 @@ A workflow file is data: steps, kinds and references. Some things you might look
 
 | Not in a workflow | What to do instead |
 |---|---|
-| A condition, a branch, an expression, a variable or a repeat instruction | Use a [limit](/reference/validators#a-limit) with `else` to ask a person only when a change exceeds a bound. Use triggers in the tenant config to route work to one workflow or another. Repetition comes from [rework](/reference/workflow-rules#rework), bounded by `attempts`. |
+| A condition, a branch, an expression, a variable or a repeat instruction | Use a [limit](/reference/validators#a-limit) with `else` to ask a person only when a change exceeds a bound. Use triggers in the team config to route work to one workflow or another. Repetition comes from [rework](/reference/workflow-rules#rework), bounded by `attempts`. |
 | Two steps that work at the same time | Write them in sequence, or use two runs. A run has one workspace and one branch, and one step runs at a time. |
 | A workflow that uses another workflow | Copy the steps. |
 | One pass of a step for each item of a list | Give one step several tries, or start one run for each item. See [Prove the work first](/guide/how-to/rework-and-attempts#prove-the-work-first), which ends with both workarounds. |
 | A person as a step | List a person validator in `approvals`, or let a person hand in a [run input](#file-shape). |
 | A count of yeses, or a rule that two different people answer | Not available. To ask two groups, list two person validators. See [A person validator](/reference/validators#a-person-validator). |
 | What one step can write | The `writes` of the specialist or the command. It bounds every step. |
-| A time or a spend limit | `timeout` and `max_spend` of a specialist, `timeout` of a command, and the tenant config. See [Bounds](/reference/workflow-rules#bounds). |
+| A time or a spend limit | `timeout` and `max_spend` of a specialist, `timeout` of a command, and the team config. See [Bounds](/reference/workflow-rules#bounds). |
 | A handler for a failed step, or a clean-up step | Nothing. A failed run keeps its trail and its draft pull request. |
 | "Nothing to do" as a good result | A command that finds nothing to do exits with a code other than 0, and the run ends `failed` with the reason. |
 | A change to the workflow during a run | Start a new run. |
@@ -388,7 +388,7 @@ To predict a trail, walk the workflow in its derived order and apply the tables.
 | `open` | `observation`, `effect-delivered` | 1, and 1 more each time the step runs again |
 | `code_review` | `project/review` | 1, and 1 more each time the step runs again |
 | `merge` | An `approval`, or an `input` for each reply that is not a yes. Then `observation`, `effect-delivered`. | 1 approval, 1 observation |
-| Any time | `input` for each comment, and any observation in the list of [observations](/reference/kinds#daggry-observation) that belongs to a run, when it happens. The tenant observations, such as `start-refused`, belong to no run. | 0 or more |
+| Any time | `input` for each comment, and any observation in the list of [observations](/reference/kinds#daggry-observation) that belongs to a run, when it happens. The team observations, such as `start-refused`, belong to no run. | 0 or more |
 
 A step that waits as `stuck` gets one more allowance when a person grants one, so its counts can pass the ranges. For one run of this workflow record by record, see [One run, record by record](/reference/evidence-trail#one-run-record-by-record). For the fields of each record, see [Artifact kinds](/reference/kinds). To verify a trail yourself, see [Verify a run](/guide/how-to/verify-a-run).
 
@@ -454,7 +454,7 @@ The steps run in this order: `pm`, `architect`, `test_writer`, `dev`, `open`, `c
 | `daggry/agent`, `daggry/open_pull_request`, `daggry/merge_pull_request`, `daggry/fails_on_baseline`, `daggry/coverage`, and the `daggry/` kinds | What Daggry ships. |
 | `org/devgate` | The catalog `org`. It is a named list of validators. |
 | `project/product_manager`, `project/software_architect`, `project/test_engineer`, `project/developer`, `project/code_reviewer` | Specialist folders of the project. |
-| `project/product_owner`, `project/maintainer` | `validators` of the project config. Each is a person validator bound to a group of the tenant. |
+| `project/product_owner`, `project/maintainer` | `validators` of the project config. Each is a person validator bound to a group of the team config. |
 | `project/tests` | `areas` of the project config. |
 | `project/review` | `kinds` of the project config. |
 
@@ -569,7 +569,7 @@ This is the content of [workflow.json](/schemas/workflow.json).
     "reference": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9_]*/[a-z][a-z0-9_]*$",
-      "description": "A reference, origin/name. The origin is daggry, project or an alias of the tenant config."
+      "description": "A reference, origin/name. The origin is daggry, project or an alias of the team config."
     },
     "areaReference": {
       "type": "string",
@@ -689,7 +689,7 @@ This is the content of [workflow.json](/schemas/workflow.json).
         "attempts": {
           "type": "integer",
           "minimum": 1,
-          "description": "With daggry/agent: the most tries the step gets, counting the first. Absent: the tenant's limits.attempts."
+          "description": "With daggry/agent: the most tries the step gets, counting the first. Absent: the team's limits.attempts."
         },
         "update": {
           "enum": [

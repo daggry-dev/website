@@ -9,9 +9,9 @@ Everything in Daggry leads to one thing: an evidence trail you can verify.
 
 <ModelOverview />
 
-Read the diagram in order. The workflow says how the work is wired. The project config says what the workflow's names mean in one repository: its specialists and validators. The tenant config says who can approve, what starts a run, which variables hold your credentials and what the limits are. A run follows one workflow on one workspace. Every step seals records, the records form the evidence trail, and `daggry verify` checks the trail on your own machine.
+Read the diagram in order. The workflow says how the work is wired. The project config says what the workflow's names mean in one repository: its specialists and validators. The team config says who can approve, what starts a run, which variables hold your credentials and what the limits are. A run follows one workflow on one workspace. Every step seals records, the records form the evidence trail, and `daggry verify` checks the trail on your own machine.
 
-You write the workflow, the project config and the tenant config, and can share a catalog. Daggry writes the trail. All five formats are published, so your own tools can read them. See [Formats and versioning](/reference/open-formats). For which setting goes in which file, see [Configure Daggry](/guide/configure).
+You write the workflow, the project config and the team config, and can share a catalog. Daggry writes the trail. All five formats are published, so your own tools can read them. See [Formats and versioning](/reference/open-formats). For which setting goes in which file, see [Configure Daggry](/guide/configure).
 
 ## A run from start to finish
 
@@ -21,8 +21,8 @@ An agent makes mistakes, and a mistake can damage whatever the agent can reach. 
 
 A run goes through the five numbered stages in the diagram. Note what each stage seals.
 
-1. **Work comes in.** You label an issue, and a trigger in the tenant config starts the workflow for that label. The issue is the objective of the run: what it is asked to do. A schedule or the CLI can start a run too, with an objective of its own. The control plane seals a run lock, which pins the workflow, every reference the workflow uses and the groups of people with their members and who may start the run, and it seals the work item.
-2. **The conductor picks the next step.** A step can run when what it needs exists, so the order follows from the workflow. The conductor takes that order and the limits from the tenant config, and has the launcher start the pod of the run. It holds no key and seals nothing.
+1. **Work comes in.** You label an issue, and a trigger in the team config starts the workflow for that label. The issue is the objective of the run: what it is asked to do. A schedule or the CLI can start a run too, with an objective of its own. The control plane seals the work item and a run lock, which pins what the run depends on. See [What a run pins](/guide/configure#what-a-run-pins).
+2. **The conductor picks the next step.** A step can run when what it needs exists, so the order follows from the workflow. The conductor takes that order and the limits from the team config, and has the launcher start the pod of the run. It holds no key and seals nothing.
 3. **The runner does the work.** A command step runs a script. An agent step runs the specialist the step names, on that specialist's engine. The specialist gets its standing instructions, the objective and the evidence trail so far: every record of the run, not a chat history. What the runner sends back is only a claim.
 4. **The control plane checks and seals.** It checks the claim and seals a change, which carries the specialist and the digest of its folder. When a step hands in its work, its `approvals` decide whether it passes: the validators run in the listed order on the sealed change, and the control plane seals the result of each one as a measurement or a verdict. A validator that does not pass does not stop the code validators after it. Work that does not pass goes back to the step that made it, with every failing finding.
 5. **The result goes out.** An effect step delivers the result to the forge, for software a git host. One opens a draft pull request, and another merges it after its approvals pass. An effect runs in the control plane, which seals a record of the delivery.

@@ -3,11 +3,11 @@
 import { computed } from 'vue'
 import DgIcon from './DgIcon.vue'
 
-const props = defineProps<{ kind: 'project' | 'tenant' }>()
+const props = defineProps<{ kind: 'project' | 'team' }>()
 
 type Row = { d: number; n: string; i: 'folder' | 'doc' | 'box' | null; hot?: boolean; note: string }
 
-const trees: Record<'project' | 'tenant', { rows: Row[]; cap: string }> = {
+const trees: Record<'project' | 'team', { rows: Row[]; cap: string }> = {
   project: {
     rows: [
       { d: 0, n: 'your-project/', i: 'folder', note: 'the workspace, under version control' },
@@ -20,17 +20,17 @@ const trees: Record<'project' | 'tenant', { rows: Row[]; cap: string }> = {
     ],
     cap: 'Where the project config lives. The project is a workspace under version control. In it, the folder .daggry holds project.yaml, the project config, and Daggry always protects that folder. Beside the project config, the folder holds each workflow as a file, here workflows/issue_to_pr.yaml, and each specialist as a folder, here specialists/developer with its AGENT.md. The validator script, here scripts/test.sh, lives in the project too, and Daggry protects it because a validator runs it. The other files are the work a run changes.',
   },
-  tenant: {
+  team: {
     rows: [
       { d: 0, n: 'control plane', i: 'box', note: 'outside every runner' },
-      { d: 1, n: 'tenant config', i: 'doc', hot: true, note: 'one YAML file, written by the tenant admin' },
-      { d: 0, n: 'factory-catalog/', i: 'folder', note: 'a catalog that the tenant config pins, at one digest' },
+      { d: 1, n: 'team config', i: 'doc', hot: true, note: 'one YAML file, written by the team admin' },
+      { d: 0, n: 'factory-catalog/', i: 'folder', note: 'a catalog that the team config pins, at one digest' },
       { d: 1, n: 'catalog.yaml', i: 'doc', note: 'what your projects share' },
       { d: 0, n: 'shop-web/', i: 'folder', note: 'a repository with the GitHub App installed' },
       { d: 1, n: '.daggry/project.yaml', i: 'doc', note: 'its project config, written by the project owner' },
       { d: 1, n: '.daggry/workflows/issue_to_pr.yaml', i: 'doc', note: 'the workflow a trigger names' },
     ],
-    cap: 'Where each file of the example lives. The tenant config is one YAML file, written by the tenant admin and held in the control plane, outside every runner. It pins a catalog, the repository factory-catalog, at one digest. The catalog holds catalog.yaml, which lists what your projects share. The repository shop-web has the GitHub App installed, so it is a project of the tenant. It keeps its own project config in .daggry/project.yaml and the workflow that a trigger names in .daggry/workflows/issue_to_pr.yaml.',
+    cap: 'Where each file of the example lives. The team config is one YAML file, written by the team admin and held in the control plane, outside every runner. It pins a catalog, the repository factory-catalog, at one digest. The catalog holds catalog.yaml, which lists what your projects share. The repository shop-web has the GitHub App installed, so it is a project of the team. It keeps its own project config in .daggry/project.yaml and the workflow that a trigger names in .daggry/workflows/issue_to_pr.yaml.',
   },
 }
 const tree = computed(() => trees[props.kind])

@@ -1,8 +1,8 @@
 # Catalog
 
-A catalog holds what several projects share: workflows, specialists, commands, validators and kinds, each under a name, such as `devgate`. Define a catalog file when you share definitions between repositories, and pin it in the tenant config or the project config. For the steps, follow [Share a team and its validators across projects](/guide/how-to/use-a-catalog).
+A catalog holds what several projects share: workflows, specialists, commands, validators and kinds, each under a name, such as `devgate`. Define a catalog file when you share definitions between repositories, and pin it in the team config or the project config. For the steps, follow [Share a crew and its validators across projects](/guide/how-to/use-a-catalog).
 
-A run reads a catalog at the digest the tenant pinned, and the run lock records the digest of every catalog entry the run uses. So the evidence trail shows the exact definition behind every reference to a catalog.
+A run reads a catalog at the pinned digest, and the run lock records the digest of every catalog entry the run uses. So the evidence trail shows the exact definition behind every reference to a catalog.
 
 The files on this page are illustrative.
 
@@ -25,12 +25,12 @@ validators:
   devgate:       [project/core, catalog/licence_terms, daggry/no_regression]
 ```
 
-The tenant config or the project config gives the catalog an alias, here `org`. A workflow of any project that the alias reaches can then list `org/devgate` in `approvals`, or name `org/developer` in `lead`. The named list `org/devgate` expands to `project/core`, `org/licence_terms` and `daggry/no_regression`.
+The team config or the project config gives the catalog an alias, here `org`. A workflow of any project that the alias reaches can then list `org/devgate` in `approvals`, or name `org/developer` in `lead`. The named list `org/devgate` expands to `project/core`, `org/licence_terms` and `daggry/no_regression`.
 
 Three rules make a catalog safe to share.
 
 - **A key is a plain name.** A project or a workflow writes it with the alias that pins the catalog: `org/devgate`. See [The origin rule](/reference/names#the-origin-rule).
-- **A digest pins the content.** A run reads the catalog at one digest, the one the tenant config or the project config holds. New content reaches your runs only after a person accepts the digest.
+- **A digest pins the content.** A run reads the catalog at one digest, the one the team config or the project config holds. New content reaches your runs only after a person accepts the digest.
 - **A catalog knows no project.** It holds no people, no paths of your repository and no credentials.
 
 ## The file
@@ -71,7 +71,7 @@ A catalog validator runs on the project's workspace, on the last sealed change, 
 
 Every object is closed: a key this page does not define is refused. The file uses the strict [YAML subset](/reference/workflow-rules#yaml-subset).
 
-**What a catalog never holds.** A catalog has no people and no groups, so no person validator. It has no triggers, no credentials, no areas and no effects. People and triggers belong to the [Tenant config](/reference/tenant-config), and areas and person validators to the [Project config](/reference/project-config). Effects ship with Daggry. A catalog list or `else` that needs a person names `daggry/human`, or a person validator that the project must define.
+**What a catalog never holds.** A catalog has no people and no groups, so no person validator. It has no triggers, no credentials, no areas and no effects. People and triggers belong to the [Team config](/reference/team-config), and areas and person validators to the [Project config](/reference/project-config). Effects ship with Daggry. A catalog list or `else` that needs a person names `daggry/human`, or a person validator that the project must define.
 
 ## What a catalog requires of a project
 
@@ -86,16 +86,16 @@ A catalog cannot know your project, so a `project/` reference inside a catalog e
 | A limit with `else: project/dba` | The person validator `dba` in the project config. |
 | A `project/` reference in any other slot of an entry: a specialist's `writes: [project/app]`, a workflow's `approvals: [project/maintainer]`, `freeze: [project/tests]` or `consumes: [project/review]`, a validator's `of: project/test` | The area, validator or kind of that name in the project. |
 
-The loader derives the list of requirements. It checks the list for each repository that can use a catalog workflow. A repository that lacks a requirement is treated like a repository that lacks the workflow (`missing-requirement`): no run starts there, nothing refuses the save of the tenant config, and the resolved view shows the trigger as "missing requirement". `daggry inspect` prints the list.
+The loader derives the list of requirements. It checks the list for each repository that can use a catalog workflow. A repository that lacks a requirement is treated like a repository that lacks the workflow (`missing-requirement`): no run starts there, nothing refuses the save of the team config, and the resolved team view shows the trigger as "missing requirement". `daggry inspect` prints the list.
 
-The `engine` of a specialist or a model validator names an entry of `engines` in the tenant config, and resolves there and nowhere else. A catalog that needs an engine says so in its description, because the tenant chooses the names.
+The `engine` of a specialist or a model validator names an entry of `engines` in the team config, and resolves there and nowhere else. A catalog that needs an engine says so in its description, because the team chooses the names.
 
 ## How a catalog is added
 
-A reference to a catalog resolves only when a catalog with that alias is pinned at a digest. Two places can pin one. The tenant config pins a catalog for every project. A project config pins a catalog for that project only.
+A reference to a catalog resolves only when a catalog with that alias is pinned at a digest. Two places can pin one. The team config pins a catalog for every project. A project config pins a catalog for that project only.
 
 ```yaml
-# the tenant config (excerpt)
+# the team config (excerpt)
 catalogs:
   org:  { source: example/factory-catalog, digest: "9f2c0d1e7a3b4c5d6e7f8091a2b3c4d5e6f70812" }
   acme: { source: acme/factory-catalog, digest: "4be1a07c93d25f68e0b17c4a9d3e6f2051a8c7b3" }
@@ -104,19 +104,19 @@ catalogs:
 ```yaml
 # .daggry/project.yaml (excerpt)
 catalogs:
-  team: { source: example/team-catalog, digest: "c07d5e12a98b3f46d1e0a7b5c2938f64e1d0a9b7" }
+  crew: { source: example/crew-catalog, digest: "c07d5e12a98b3f46d1e0a7b5c2938f64e1d0a9b7" }
 ```
 
-For the keys, see [catalogs](/reference/tenant-config#catalogs) of the tenant config and [catalogs](/reference/project-config#catalogs) of the project config. Both have the same two keys.
+For the keys, see [catalogs](/reference/team-config#catalogs) of the team config and [catalogs](/reference/project-config#catalogs) of the project config. Both have the same two keys.
 
 | Part | What it does |
 |---|---|
 | The alias, such as `org` | The origin of every entry of the catalog: `org/devgate`. It is always written. |
 | `source` | The workspace that holds the catalog. |
-| `digest` | The content the tenant accepted. A publisher can change a catalog at any time, and your runs use the new content only after a person changes the digest. `daggry tenant apply` checks it: the commit must exist in `source` and its `catalog.yaml` must load, or the apply is refused. |
-| Where it is pinned | Both pin the same way. An alias that is in the tenant config cannot be used again in a project config: the run is refused (`alias-taken`). The tenant's entry wins, so a project cannot replace a catalog that every project uses. A person accepts a change to a project's own entry, because `.daggry/**` is always protected. |
+| `digest` | The content the team accepted. A publisher can change a catalog at any time, and your runs use the new content only after a person changes the digest. `daggry team apply` checks it: the commit must exist in `source` and its `catalog.yaml` must load, or the apply is refused. |
+| Where it is pinned | Both pin the same way. An alias that is in the team config cannot be used again in a project config: the run is refused (`alias-taken`). The team's entry wins, so a project cannot replace a catalog that every project uses. A person accepts a change to a project's own entry, because `.daggry/**` is always protected. |
 
-**When a catalog entry counts as evidence.** A validator of a catalog that the tenant config pins always counts, because it is pinned at a digest and no agent can change it. A catalog that the project config pins counts as the project's own, so `trust_project: false` stops it from counting. A catalog entry counts. A catalog list counts only when its `project/` members do. See [When a validator counts as evidence](/reference/validators#when-a-validator-counts-as-evidence).
+**When a catalog entry counts as evidence.** The rules are in [When a validator counts as evidence](/reference/validators#when-a-validator-counts-as-evidence).
 
 ::: details Files that Daggry refuses
 Daggry refuses these files, among others.
@@ -361,7 +361,7 @@ The catalog file has a published JSON Schema (draft 2020-12): [daggry-catalog-v1
         "timeout": {
           "type": "integer",
           "minimum": 1,
-          "description": "The longest the command can run, in seconds. Absent: the tenant's limits.timeout. It can only lower that limit."
+          "description": "The longest the command can run, in seconds. Absent: the team's limits.timeout. It can only lower that limit."
         },
         "env": {
           "type": "array",
@@ -517,7 +517,7 @@ The catalog file has a published JSON Schema (draft 2020-12): [daggry-catalog-v1
         },
         "engine": {
           "$ref": "#/$defs/text",
-          "description": "The engine that answers: a name in engines of the tenant config."
+          "description": "The engine that answers: a name in engines of the team config."
         },
         "criterion": {
           "$ref": "#/$defs/text",
@@ -668,4 +668,4 @@ The catalog file has a published JSON Schema (draft 2020-12): [daggry-catalog-v1
 
 ## Next steps
 
-Next, look up how a tenant pins a catalog in [Tenant config](/reference/tenant-config#catalogs).
+Next, look up how a team pins a catalog in [Team config](/reference/team-config#catalogs).

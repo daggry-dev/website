@@ -9,7 +9,7 @@ const cols = [
   {
     "who": "when the run's pod first starts",
     "t": "run_lock",
-    "d": "What the run pinned: the workflow, its order, every reference it resolved, the groups with their members and the tenant view."
+    "d": "What the run pinned: the workflow, its order, every reference it resolved, the groups with their members and the resolved team view."
   },
   {
     "who": "an agent step, or a person as a run input",

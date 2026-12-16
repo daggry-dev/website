@@ -36,6 +36,6 @@ const rows = [
 
 <template>
   <DgRows :rows="rows" left="on GitHub" right="starts the workflow">
-    How triggers route work. The label factory on an issue starts the workflow issue_to_pr. The label docs starts fix_docs. A schedule starts nightly_export every night, with the objective the trigger gives. Triggers live in the tenant config, never in the repository. A repository that lacks the workflow ignores the trigger.
+    How triggers route work. The label factory on an issue starts the workflow issue_to_pr. The label docs starts fix_docs. A schedule starts nightly_export every night, with the objective the trigger gives. Triggers live in the team config, never in the repository. A repository that lacks the workflow ignores the trigger.
   </DgRows>
 </template>

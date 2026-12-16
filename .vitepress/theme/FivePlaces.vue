@@ -5,7 +5,7 @@ import DgIcon from './DgIcon.vue'
 // The five places, from the top down: who owns each and where it lives.
 const places = [
   { t: 'What Daggry ships', who: 'A release of Daggry', where: 'What ships with Daggry', icon: 'stack' },
-  { t: 'Tenant config', who: 'The tenant admin', where: 'One YAML document in the control plane', icon: 'doc' },
+  { t: 'Team config', who: 'The team admin', where: 'One YAML document in the control plane', icon: 'doc' },
   { t: 'Catalog', who: 'A publisher: your organisation or a third party', where: 'A workspace at a pinned digest', icon: 'doc' },
   { t: 'Project config', who: 'The project owner', where: '.daggry/project.yaml in the repository', icon: 'doc' },
   { t: 'Workflow file', who: "The workflow's author", where: '.daggry/workflows/<name>.yaml, or a catalog entry', icon: 'doc' },
@@ -39,8 +39,8 @@ const label =
       </div>
     </div>
     <figcaption class="cap">
-      From the top down, a release of Daggry owns what Daggry ships. The tenant admin owns the
-      tenant config, one YAML document in the control plane. A publisher owns a catalog, a workspace at a pinned
+      From the top down, a release of Daggry owns what Daggry ships. The team admin owns the
+      team config, one YAML document in the control plane. A publisher owns a catalog, a workspace at a pinned
       digest. The project owner owns the project config, <code>.daggry/project.yaml</code> in the repository. The
       workflow's author owns the workflow file. A run uses all five. A lower place can lower a limit and never
       raise it, only a person widens a rule, and an agent can change none of them.

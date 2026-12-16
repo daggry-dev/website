@@ -4,11 +4,11 @@ Look up the exact key, command or rule when you write a file or a script. To lea
 
 <ModelOverview />
 
-You write up to four kinds of file. Daggry runs a workflow, every step ends in sealed records, the records form the evidence trail, and `daggry verify` checks the trail on your machine.
+You write up to four sorts of file. Daggry runs a workflow, every step ends in sealed records, the records form the evidence trail, and `daggry verify` checks the trail on your machine.
 
 <WhereThingsLive />
 
-Put each definition in one of five places: the workflow file, the project config, a catalog, what Daggry ships or the tenant config.
+Put each definition in one of five places: the workflow file, the project config, a catalog, what Daggry ships or the team config.
 
 ## Start here
 
@@ -23,7 +23,7 @@ Read [The evidence trail](/reference/evidence-trail) first. Every other referenc
 | [References](/reference/names) | Look up where a name is defined: the origin rule, the slots and the five places. |
 | [Project config](/reference/project-config) | Look up the keys of `.daggry/project.yaml`: areas, commands, validators, kinds and protected paths, and the specialist folders beside it. |
 | [Catalog](/reference/catalog) | Look up the file that holds definitions for several projects, and how a catalog is pinned. |
-| [Tenant config](/reference/tenant-config) | Look up the tenant's document: groups, forced approvals, catalogs, engines, limits, and the settings and triggers of each repository. |
+| [Team config](/reference/team-config) | Look up the team's document: groups, forced approvals, catalogs, engines, limits, and the settings and triggers of each repository. |
 | [What Daggry ships](/reference/platform) | Look up a name that Daggry defines: the modules, the parts, the effects, the shipped validators and the defaults. |
 
 ## Rules
@@ -32,7 +32,7 @@ Use these pages to decide what must pass and what a step can change.
 
 | Page | Use it to |
 |---|---|
-| [Approvals](/reference/approvals) | Look up what a step's `approvals` can list, the order the entries run in and how a tenant forces an approval. |
+| [Approvals](/reference/approvals) | Look up what a step's `approvals` can list, the order the entries run in and how a team forces an approval. |
 | [Validators](/reference/validators) | Look up the validators of a project: command, model and person validators, limits, named lists, the shipped validators, the facts each emits and when a result counts as evidence. |
 | [Protected paths](/reference/protected-paths) | Look up which paths no step can change, what a step can write and how frozen paths work. |
 | [Comments and approvals](/reference/conversation) | Look up who Daggry listens to in the thread of a run, how it reads a yes and what starts and stops a run. |

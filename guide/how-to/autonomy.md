@@ -1,6 +1,6 @@
 # Run work on a schedule or without a person
 
-A team that can only do one thing is a script. You want your agents to build what an issue asks today, fix a page of documentation tomorrow and refresh an export every night.
+A crew that can only do one thing is a script. You want your agents to build what an issue asks today, fix a page of documentation tomorrow and refresh an export every night.
 Each kind of work is three things: a trigger that says when it starts, an objective that says what is wanted, and a workflow that says how much a person decides.
 To start other work, or to be asked less often, give each kind of work its own trigger and workflow.
 
@@ -21,10 +21,10 @@ A workflow holds no task of its own, so one workflow can serve many kinds of wor
 | Refresh the export every night | A schedule | "Refresh the export." | `nightly_export` | Nobody. A validator decides. |
 | Fix one page on request | `daggry run` | The text you give | `fix_docs` | Nobody, as for the label `docs`. |
 
-The first three are triggers. Triggers live in the tenant config and never in the repository: a workspace never assigns itself a workflow.
+The first three are triggers. Triggers live in the team config and never in the repository: a workspace never assigns itself a workflow.
 
 ```yaml
-# the tenant config (excerpt)
+# the team config (excerpt)
 defaults:
   triggers:
     factory_label: { uses: daggry/issue_labeled, label: factory, workflow: project/issue_to_pr }
@@ -37,9 +37,9 @@ defaults:
       channels: [cli]
 ```
 
-A trigger applies in every repository that has the workflow it names. A schedule has no issue to read, so it carries a standing objective. On the channel `github-issue`, Daggry opens an issue for each scheduled run, with the objective as its text, and the run reports and asks there. The trigger `nightly` names its own channel instead: its runs use the command line, `cli`, in place of the channels of the tenant, so Daggry opens no issue for them. Read them with `daggry status` and `daggry logs`. A team that wants to see them on GitHub adds `github-issue` to the channels of the trigger. For every key, see [Triggers](/reference/tenant-config#triggers).
+A trigger applies in every repository that has the workflow it names. A schedule has no issue to read, so it carries a standing objective. On the channel `github-issue`, Daggry opens an issue for each scheduled run, with the objective as its text, and the run reports and asks there. The trigger `nightly` names its own channel instead: its runs use the command line, `cli`, in place of the channels of the team config, so Daggry opens no issue for them. Read them with `daggry status` and `daggry logs`. A team that wants to see them on GitHub adds `github-issue` to the channels of the trigger. For every key, see [Triggers](/reference/team-config#triggers).
 
-The fourth kind of work is one command. You must be able to write to the repository, and a member of a `start` group if the tenant sets one.
+The fourth kind of work is one command. You must be able to write to the repository, and a member of a `start` group if the team sets one.
 
 ```sh
 daggry run --workflow project/fix_docs --workspace example/shop-web --objective "Correct the install steps in docs/setup.md."
@@ -94,7 +94,7 @@ merge:
   approvals: [project/no_migrations, daggry/human]
 ```
 
-That step also lists `daggry/human`, so the tenant's default group is asked about every merge, and the database administrators only when they are needed. Leave the second entry out, and a person is asked only when the limit does not hold.
+That step also lists `daggry/human`, so the team's default group is asked about every merge, and the database administrators only when they are needed. Leave the second entry out, and a person is asked only when the limit does not hold.
 
 **Level 3: no person.** List only code. This is the first step of `fix_docs`.
 
@@ -157,10 +157,10 @@ workflow:
 ```
 :::
 
-**The tenant can require approval.** A workflow can ask for less of you. It cannot overrule your organisation. The tenant config can require a person at fixed points of every workflow, whatever the workflow lists.
+**The team can require approval.** A workflow can ask for less of you. It cannot overrule the team config, which can require a person at fixed points of every workflow, whatever the workflow lists.
 
 ```yaml
-# the tenant config (excerpt)
+# the team config (excerpt)
 default_group: maintainers
 defaults:
   require_approval: [plan, merge]
@@ -173,7 +173,7 @@ With `plan`, a person approves every plan. `fix_docs` makes no plan, so it still
 Work that starts by itself can start too much. Bound it in the trigger, and stop any run with one command.
 
 ```yaml
-# the tenant config (excerpt)
+# the team config (excerpt)
 defaults:
   triggers:
     nightly:
@@ -184,11 +184,13 @@ defaults:
       channels: [cli]
       concurrency: 2
       max_prs: 1
+      max_failed: 3
 ```
 
-- **Runs on one repository queue.** They start one at a time. Urgent runs go first, then runs that resume from a wait, in the order they resumed, then runs in the order they were accepted. A run that waits for the repository, a slot or a free place for its pod reads `queued`. A run that waits for a person, for required checks or for an engine holds neither the repository nor a slot, and is queued again when it can continue.
+- **Runs on one repository queue.** They start one at a time. Runs that resume from a wait go first, in the order they resumed, then runs in the order they were accepted. A run that waits for the repository, a slot or a free place for its pod reads `queued`. A run that waits for a person, for required checks or for an engine holds neither the repository nor a slot, and is queued again when it can continue.
 - **`concurrency` bounds a trigger.** It is the most runs of that trigger that are `running` at one time, across the repositories where it applies. The default is 1, so 14 repositories on one schedule run one after another. Raise it when they can run together.
-- **`max_prs` bounds the open pull requests.** It counts the trigger's runs in one repository that are not final or whose pull request is still open on GitHub. A draft of a failed run counts until a person closes it. At the limit, Daggry starts no run and seals `start-skipped` with the reason `max-prs`. It posts one line on the issue for a label, or on the open pull request for a schedule when there is one. It is a cap, not a rate. For a weekly cap, use a weekly cron.
+- **`max_prs` bounds the open pull requests.** At the limit, Daggry starts no run and seals `start-skipped` with the reason `max-prs`. See [Triggers](/reference/team-config#triggers).
+- **`max_failed` bounds failed runs in a row.** After that many, the trigger starts no run and seals `start-skipped` with the reason `failed-streak`. See [Triggers](/reference/team-config#triggers).
 - **A schedule never overlaps itself.** When the previous run of the same trigger in the repository is still open, Daggry starts no second run and seals `start-skipped` with the reason `previous-run-open`. A missed tick is not made up.
 - **Pause a trigger.** Set `enabled: false` on it, apply the config, and it starts nothing. A trigger that cannot start, for example because its workflow does not load, seals `start-refused` and posts one line where a thread exists.
 - **Stop a run from any channel.** `daggry stop <run-id>` ends it as `stopped` and seals why, in any state that is not final. `daggry stop --trigger <name>` stops every open run of that trigger, queued ones included. See [`daggry stop`](/reference/cli#daggry-stop).
@@ -206,6 +208,6 @@ Fewer approvals shift the weight to code.
 
 Start with a person on the plan and the merge, read a few trails, and remove a person validator from the list when the other validators have earned it.
 
-When something is urgent, mark the trigger `urgent: true` or start the run with `daggry run --urgent`. The run goes first among the runs that wait and it never takes the repository from a run that is working: stop that run first. The trigger key is the admin's act. For a complete urgent workflow, see [Hotfix](/guide/how-to/workflow-patterns#hotfix).
+For a complete workflow that fixes a defect fast, see [Hotfix](/guide/how-to/workflow-patterns#hotfix).
 
 Next, [verify a run](/guide/how-to/verify-a-run) that no person watched.

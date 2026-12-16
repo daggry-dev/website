@@ -24,7 +24,7 @@ Use these rules for decisions 3 to 6.
 | Who does it | An agent step for writing or analysis. A command step for a fixed script. An effect step to deliver the result, such as a pull request. |
 | What must pass | Put code validators first and a person last. An agent never decides whether its own work passes. |
 | Freeze | Freeze the tests before the work that must make them pass. See [Prove the work first](/guide/how-to/rework-and-attempts#prove-the-work-first). |
-| Tries | Leave `attempts` out to get your tenant's `limits.attempts`. Raise it for a step that needs several tries to satisfy its validators. |
+| Tries | Leave `attempts` out to get your team's `limits.attempts`. Raise it for a step that needs several tries to satisfy its validators. |
 | People | Ask a person where a wrong guess would waste the night: on the plan, and on the change before it is merged. |
 
 If an agent can do a piece of work but no code can decide it, keep the step small and ask a person about it.
@@ -85,7 +85,7 @@ Start with one step so that you can run the file at once. This workflow, `nightl
 
    The command prints what Daggry made of the file: the order of the steps and every reference it uses. A file that is not valid is refused with the reason.
 
-4. Commit both files. A run reads its workflow from the baseline. To run it with `daggry run`, you must be able to write to the repository, and a member of one of the groups in `start` where the tenant sets it. See [Who can start a run](/reference/tenant-config#who-can-start-a-run).
+4. Commit both files. A run reads its workflow from the baseline. To run it with `daggry run`, you must be able to write to the repository, and a member of one of the groups in `start` where the team sets it. See [Who can start a run](/reference/team-config#who-can-start-a-run).
 
 5. Start a run.
 
@@ -143,7 +143,7 @@ write:
 | `approvals: [project/docs_ok]` | What must pass: here, one named list of validators. |
 | `attempts: 3` | The most tries the step gets. |
 
-A specialist is a member of your team that is defined once, as a folder: who it is, how it works, which engine it runs on and where it can write. What to do comes from the objective of the run, so the workflow holds no task of its own. To define one, see [Set up a project](/guide/how-to/set-up-a-project#add-the-team).
+A specialist is a member of your crew that is defined once, as a folder: who it is, how it works, which engine it runs on and where it can write. What to do comes from the objective of the run, so the workflow holds no task of its own. To define one, see [Set up a project](/guide/how-to/set-up-a-project#add-the-crew).
 
 `docs_ok` is a named list of validators in the project config. See its definition in [Run work on a schedule or without a person](/guide/how-to/autonomy#choose-how-much-you-decide). `links` runs a command. The three limits hold when the change stays inside the area `docs`, within 200 lines, and no protected or frozen path was put back in the run. When any of them does not pass, the technical writer gets the findings and tries again, up to 3 tries in all. See [When work does not pass](/guide/how-to/rework-and-attempts).
 
@@ -181,7 +181,7 @@ With these steps `fix_docs` runs with no person: validators decide, and a small 
 approvals: [project/maintainer]
 ```
 
-`maintainer` is a person validator: a name that your project config binds to a group in the tenant config.
+`maintainer` is a person validator: a name that your project config binds to a group in the team config.
 
 ```yaml
 # .daggry/project.yaml (excerpt)
@@ -229,12 +229,12 @@ No step asks anyone to approve this spec: the person who handed it in wrote it. 
 
 ## A first set for a Rust crate
 
-This is a complete set for a first run on a Rust crate: an issue becomes a pull request, a person approves the plan, the tests fail first, and code decides. It uses no catalog, no service and no reader. The files are illustrative. The three specialists are the architect, the test engineer and the developer of [Start with a team](/guide/how-to/start-with-a-team), kept in `.daggry/specialists/`. The test engineer needs `writes: [project/tests, project/app]` and the `run` tool, so that it can write a stub and run the tests: the file in [Start with a team](/guide/how-to/start-with-a-team) has both. That page leads with a catalog, a `reader` and replies in words, which come in wave 2: copy its specialist files and leave the catalog out. In wave 1 an agent works from the issue and has no question tool.
+This is a complete set for a first run on a Rust crate: an issue becomes a pull request, a person approves the plan, the tests fail first, and code decides. It uses no catalog, no service and no reader. The files are illustrative. The three specialists are the architect, the test engineer and the developer of [Start with a crew](/guide/how-to/start-with-a-crew), kept in `.daggry/specialists/`. The test engineer needs `writes: [project/tests, project/app]` and the `run` tool, so that it can write a stub and run the tests: the file in [Start with a crew](/guide/how-to/start-with-a-crew) has both. That page leads with a catalog, a `reader` and replies in words, which come in wave 2: copy its specialist files and leave the catalog out. In wave 1 an agent works from the issue and has no question tool.
 
-The tenant config:
+The team config:
 
 ```yaml
-format: daggry/tenant@1
+format: daggry/team@1
 groups:
   maintainers: [github:anna]
 default_group: maintainers

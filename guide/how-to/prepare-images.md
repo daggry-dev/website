@@ -4,7 +4,7 @@ A run starts from an image, and a command runs only the tools that image holds.
 Build an image for your stack, push it to a registry, and name it in `project.yaml`.
 Follow this page when your project is in Python, Node or Java and the first `setup` fails on a missing tool.
 
-The files are illustrative. You need no tenant approval for an image. A private registry is the one tenant entry.
+The files are illustrative. You need no approval for an image. A private registry is the one entry in the team config.
 
 ## Build and use an image
 
@@ -34,19 +34,19 @@ A service image, such as a database, is not changed. It keeps its own entrypoint
 
 ## Register a private registry
 
-An image on a private registry needs a credential. Your tenant admin adds the registry to the tenant config with an alias and the name of the control-plane variable that holds the credential.
+An image on a private registry needs a credential. Your team admin adds the registry to the team config with an alias and the name of the control-plane variable that holds the credential.
 
 ```yaml
-# the tenant config (excerpt)
+# the team config (excerpt)
 registries:
   acme: { host: registry.acme.example, credential: REGISTRY_CREDENTIAL }
 ```
 
-Use the alias as the origin in the project config: `image: acme/runner-python:3.12`. The document never holds the value. For the keys, see [`registries`](/reference/tenant-config#registries).
+Use the alias as the origin in the project config: `image: acme/runner-python:3.12`. The document never holds the value. For the keys, see [`registries`](/reference/team-config#registries).
 
 ### Give a service an image
 
-A project can declare a service, such as a database, that its commands use. A service names its image the same way, and needs no tenant entry. Daggry starts it in the run's pod, as the previous section describes.
+A project can declare a service, such as a database, that its commands use. A service names its image the same way, and needs no entry in the team config. Daggry starts it in the run's pod, as the previous section describes.
 
 ```yaml
 services:
@@ -154,4 +154,4 @@ An agent can write every path that is not protected. Put the files that decide w
 
 ## Next steps
 
-- [Start with a team](/guide/how-to/start-with-a-team)
+- [Start with a crew](/guide/how-to/start-with-a-crew)

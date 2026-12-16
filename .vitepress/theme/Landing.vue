@@ -29,9 +29,9 @@ const proof = [
 // The five open formats: four kinds of file you write, and the evidence trail Daggry writes.
 const formats = [
   { t: 'Workflow', d: 'The steps of a piece of work: what each one makes and what must pass on it.', l: '/guide/how-to/write-a-workflow' },
-  { t: 'Project config', d: 'What the names mean in one project: its team, its validators and what to protect.', l: '/guide/how-to/set-up-a-project' },
-  { t: 'Catalog', d: 'What several projects share, such as a team or a set of validators.', l: '/guide/how-to/use-a-catalog' },
-  { t: 'Tenant config', d: 'Who can say yes, what starts a run and where a person must approve.', l: '/guide/how-to/set-up-a-tenant' },
+  { t: 'Project config', d: 'What the names mean in one project: its crew, its validators and what to protect.', l: '/guide/how-to/set-up-a-project' },
+  { t: 'Catalog', d: 'What several projects share, such as a crew or a set of validators.', l: '/guide/how-to/use-a-catalog' },
+  { t: 'Team config', d: 'Who can say yes, what starts a run and where a person must approve.', l: '/guide/how-to/set-up-a-team' },
   { t: 'Evidence trail', d: 'Every result, signed and linked. Daggry writes it.', l: '/guide/concepts/trust' },
 ]
 // Each chip links to its example's heading on the examples page (VitePress heading slugs), or to `h` when the example has a page of its own.
@@ -113,7 +113,7 @@ const doors = [
       <p class="eyebrow">Overnight</p>
       <h2>Go to bed. Wake at <em>daggry</em>.</h2>
       <p class="sub">
-        A software example: you label an issue, and it becomes a pull request. You agree the plan with the team in
+        A software example: you label an issue, and it becomes a pull request. You agree the plan with the crew in
         plain replies on the issue. One agent writes a test for every criterion, and Daggry shows that each test fails.
         Another works until they pass, and Daggry runs them again on the sealed change. If a machine dies at 03:00, a new
         pod starts from the last sealed change. You review the pull request, and your reply is part of the trail.
@@ -160,7 +160,7 @@ const doors = [
       <h2>A factory kit, <em>not one machine</em>.</h2>
       <p class="sub">
         Four parts, each with one job. You set the kit up as your own factory, and you can replace any part.
-        Four kinds of file and one trail: you write the workflow, the project config and the tenant config, and can
+        Four kinds of file and one trail: you write the workflow, the project config and the team config, and can
         share a catalog. Daggry writes the evidence trail. All five formats are published, so your own tools can
         read them.
       </p>

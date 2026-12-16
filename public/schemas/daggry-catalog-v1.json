@@ -212,7 +212,7 @@
         "timeout": {
           "type": "integer",
           "minimum": 1,
-          "description": "The longest the command can run, in seconds. Absent: the tenant's limits.timeout. It can only lower that limit."
+          "description": "The longest the command can run, in seconds. Absent: the team's limits.timeout. It can only lower that limit."
         },
         "env": {
           "type": "array",
@@ -368,7 +368,7 @@
         },
         "engine": {
           "$ref": "#/$defs/text",
-          "description": "The engine that answers: a name in engines of the tenant config."
+          "description": "The engine that answers: a name in engines of the team config."
         },
         "criterion": {
           "$ref": "#/$defs/text",

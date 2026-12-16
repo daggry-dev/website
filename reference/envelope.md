@@ -38,7 +38,7 @@ All hex in the format is lowercase and of exact length. Uppercase hex and wrong 
 
 ### Parents and prev
 
-`parents` names artifacts by digest: the artifacts this one builds on. It is the artifact lineage. Code fills it when it seals, and the order is kept. It is not the same as `prev`, which is the position of an entry in the tenant's chain. See [Chain link](#chain-link). For which kind names which, see [What points at what](/reference/evidence-trail#what-points-at-what).
+`parents` names artifacts by digest: the artifacts this one builds on. It is the artifact lineage. Code fills it when it seals, and the order is kept. It is not the same as `prev`, which is the position of an entry in the team's chain. See [Chain link](#chain-link). For which kind names which, see [What points at what](/reference/evidence-trail#what-points-at-what).
 
 ## Meta
 
@@ -60,8 +60,8 @@ The control plane stamps the `daggry/*` keys from its own state. It never takes 
 
 | Key | Value | Stamped on |
 |---|---|---|
-| `daggry/tenant` | string, the tenant id | every artifact |
-| `daggry/run` | string, the run id | every artifact except a tenant observation |
+| `daggry/team` | string, the team id | every artifact |
+| `daggry/run` | string, the run id | every artifact except a team observation |
 | `daggry/job` | string, the job id. A run has one job, and its id is `main` | an artifact sealed for a job |
 | `daggry/attempt` | integer, 1 or more: which pod start of the run this is, counted from 1 | an artifact sealed while a runner works on a job |
 | `daggry/step` | string, the step name | an artifact sealed in a step |
@@ -72,14 +72,14 @@ The control plane stamps the `daggry/*` keys from its own state. It never takes 
 
 | Kinds | Keys |
 |---|---|
-| `run_lock`, `work_item` | tenant, run |
-| `spec`, `plan`, `change`, a body of a kind of your own, `measurement`, `verdict` | tenant, run, job, attempt, step |
+| `run_lock`, `work_item` | team, run |
+| `spec`, `plan`, `change`, a body of a kind of your own, `measurement`, `verdict` | team, run, job, attempt, step |
 | Any of those, when an agent step sealed it | Also specialist, specialist_digest, engine and model. |
 | A `verdict` of a model validator, and an approval that was read from words | Also engine and model. |
-| An `approval`, and an `input` sealed while a step waits for a person | tenant, run, job, step. No `daggry/attempt`, because a wait belongs to no pod start. |
-| Any other `input`, and a `spec` a person hands in as a run input | tenant, run |
-| `observation` | tenant, run, and the job, the attempt and the step it happened in, where there is one. An effect runs in the control plane, so the `observation` of an effect step carries the step and no attempt. A `usage` observation also carries engine and model. The `usage` of a call of the reader carries no step, because no step asked for it. |
-| A tenant `observation` (`tenant-applied`, `key-rotated`, `start-skipped`, `start-refused`) | tenant only. It belongs to no run. |
+| An `approval`, and an `input` sealed while a step waits for a person | team, run, job, step. No `daggry/attempt`, because a wait belongs to no pod start. |
+| Any other `input`, and a `spec` a person hands in as a run input | team, run |
+| `observation` | team, run, and the job, the attempt and the step it happened in, where there is one. An effect runs in the control plane, so the `observation` of an effect step carries the step and no attempt. A `usage` observation also carries engine and model. The `usage` of a call of the reader carries no step, because no step asked for it. |
+| A team `observation` (`team-applied`, `key-rotated`, `start-skipped`, `start-refused`) | team only. It belongs to no run. |
 
 `daggry/attempt` counts the pod starts of a run, from 1 for the first start. A pod that replaces a lost one raises the number. A wait for a person is not a pod start: see [Pod starts](/reference/workflow-rules#pod-starts). The key does not count the attempts of a step, which `attempts` in a workflow bounds. To tell the tries of a step apart, read the ids of the versions it sealed: `change-2`, `change-3`. See [Bounds](/reference/workflow-rules#bounds).
 
@@ -131,7 +131,7 @@ The digest that stands for "no history" is the genesis digest: 32 zero bytes, wr
 
 ## Chain link
 
-Each tenant has one chain of log entries. An entry's link ties it to the entry before it.
+Each team has one chain of log entries. An entry's link ties it to the entry before it.
 
 | Term | Meaning |
 |---|---|
@@ -183,7 +183,7 @@ A log entry holds the previous link and one sealed artifact. Replace each `<...>
     "time": "<unix milliseconds, a number>",
     "key_id": "<id of the signing key>",
     "meta": {
-      "daggry/tenant": "<tenant id>",
+      "daggry/team": "<team id>",
       "daggry/run": "<run id>",
       "daggry/job": "<job id>",
       "daggry/attempt": 1,
@@ -200,7 +200,7 @@ A log entry holds the previous link and one sealed artifact. Replace each `<...>
 | `<link of the entry before, or the genesis digest>` | 64 lowercase hex digits. |
 | `<version id>` | The version of the workspace the measurement is of. In a git workspace it is a commit. |
 | `<unix milliseconds, a number>` | An integer, not a string. |
-| `<tenant id>`, `<run id>`, `<job id>`, `<step name>` | The ids and the step name that the control plane stamps. |
+| `<team id>`, `<run id>`, `<job id>`, `<step name>` | The ids and the step name that the control plane stamps. |
 
 ## Verification errors
 

@@ -1,4 +1,4 @@
-# Share a team and its validators across projects
+# Share a crew and its validators across projects
 
 Ten repositories that each copy the same developer and the same licence validator drift apart.
 A catalog is a repository that holds them once: one `developer` and one `devgate` for every project you serve.
@@ -6,7 +6,7 @@ Publish definitions once for several projects, or point your project at a catalo
 
 A project gets a catalog's content at a pinned digest, and each run pins the digest of every entry it used. So the evidence trail shows which exact content of a shared validator decided on the work.
 
-The files on this page are illustrative. To start from a complete team and a workflow, copy [Start with a team](/guide/how-to/start-with-a-team) first, and come back here to pin and change it.
+The files on this page are illustrative. To start from a complete crew and a workflow, copy [Start with a crew](/guide/how-to/start-with-a-crew) first, and come back here to pin and change it.
 
 ## Publish a catalog
 
@@ -49,10 +49,10 @@ A catalog can also hold workflows and kinds. It never holds groups, triggers, cr
 
 ## Pin it
 
-No project can use a catalog until it is pinned at a digest. To offer it to every project, the tenant admin adds it to `catalogs` of the tenant config. To use it in one project, add it to `catalogs` of the project config.
+No project can use a catalog until it is pinned at a digest. To offer it to every project, the team admin adds it to `catalogs` of the team config. To use it in one project, add it to `catalogs` of the project config.
 
 ```yaml
-# the tenant config (excerpt)
+# the team config (excerpt)
 catalogs:
   org: { source: example/factory-catalog, digest: "9f2c0d1e7a3b4c5d6e7f8091a2b3c4d5e6f70812" }
 ```
@@ -63,9 +63,9 @@ catalogs:
 | `source` | The repository that holds it. |
 | `digest` | The one version of the catalog that your runs use. |
 
-The project config takes the same two keys under `catalogs`. An alias of the tenant config cannot be used again there. See [catalogs](/reference/tenant-config#catalogs) and [catalogs](/reference/project-config#catalogs).
+The project config takes the same two keys under `catalogs`. An alias of the team config cannot be used again there. See [catalogs](/reference/team-config#catalogs) and [catalogs](/reference/project-config#catalogs).
 
-Daggry checks a tenant digest when you run `daggry tenant apply`: the commit must exist in `source` and its `catalog.yaml` must load. A digest that fails either check refuses the whole apply, and nothing changes.
+Daggry checks each catalog digest of the team config when you run `daggry team apply`: the commit must exist in `source` and its `catalog.yaml` must load. A digest that fails either check refuses the whole apply, and nothing changes.
 
 ## Use a catalog entry
 
@@ -89,11 +89,11 @@ Run `daggry inspect` on the workflow to see the list of what it needs from your 
 
 ## Take a new version
 
-A change to a catalog reaches your runs only when a person accepts it. The digest in the tenant config fixes the content of the catalog.
+A change to a catalog reaches your runs only when a person accepts it. The digest in the team config fixes the content of the catalog.
 
 1. The publisher commits a change to the catalog, such as a stricter `licence/scan.sh`. The catalog has a new digest.
 2. Review the change.
-3. Replace the `digest` of the catalog in the tenant config with the new one. To try the new version beside the old one, add it under a second alias, such as `org_next`.
+3. Replace the `digest` of the catalog in the team config with the new one. To try the new version beside the old one, add it under a second alias, such as `org_next`.
 
 Runs that start after the edit use the new content. A run in progress keeps what its run lock pinned. See [Pinning](/reference/names#pinning).
 

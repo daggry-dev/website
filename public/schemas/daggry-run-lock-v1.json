@@ -27,28 +27,6 @@
       "x-fact-class": "derived",
       "description": "The digest of the exact bytes of the workflow file."
     },
-    "workflow_author": {
-      "type": "object",
-      "required": [
-        "model",
-        "engine"
-      ],
-      "additionalProperties": false,
-      "properties": {
-        "model": {
-          "type": "string",
-          "minLength": 1,
-          "description": "The model."
-        },
-        "engine": {
-          "type": "string",
-          "minLength": 1,
-          "description": "The engine the model ran on."
-        }
-      },
-      "x-fact-class": "derived",
-      "description": "Present only when a model wrote the workflow: the model and its engine."
-    },
     "image_digest": {
       "type": "string",
       "minLength": 1,
@@ -201,7 +179,7 @@
         "properties": {
           "group": {
             "$ref": "#/$defs/name",
-            "description": "The group, by its name in the tenant config."
+            "description": "The group, by its name in the team config."
           },
           "members": {
             "type": "array",
@@ -370,18 +348,13 @@
         }
       },
       "x-fact-class": "derived",
-      "description": "The limits of the tenant config as they held when the run started, with Daggry's defaults filled in. max_spend, run_max_spend and unit are absent where the tenant sets none. max_jobs is not pinned. A later change applies to new runs only. run_timeout is absent where the tenant sets none."
+      "description": "The limits of the team config as they held when the run started, with Daggry's defaults filled in. max_spend, run_max_spend and unit are absent where the team sets none. max_jobs is not pinned. A later change applies to new runs only. run_timeout is absent where the team sets none."
     },
     "view_digest": {
       "type": "string",
       "pattern": "^[0-9a-f]{64}$",
       "x-fact-class": "derived",
-      "description": "The digest of the stored resolved tenant view the run was started under: engines, fallback, reader, require_approval, limits, channels, registries, rubrics, catalog pins, groups and start. Not triggers or exclude. A later tenant apply changes nothing for the run."
-    },
-    "urgent": {
-      "type": "boolean",
-      "x-fact-class": "derived",
-      "description": "Present and true when the run was started urgent: it went first among the runs that wait."
+      "description": "The digest of the stored resolved team view the run was started under: engines, fallback, reader, require_approval, limits, channels, registries, catalog pins, groups and start. Not triggers or exclude. A later daggry team apply changes nothing for the run."
     }
   },
   "$defs": {
@@ -393,7 +366,7 @@
     "reference": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9_]*/[a-z][a-z0-9_]*$",
-      "description": "A reference, origin/name. The origin is daggry, project or an alias of the tenant config."
+      "description": "A reference, origin/name. The origin is daggry, project or an alias of the team config."
     }
   }
 }

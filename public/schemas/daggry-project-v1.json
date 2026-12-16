@@ -32,7 +32,7 @@
       "propertyNames": {
         "$ref": "#/$defs/alias"
       },
-      "description": "Catalogs that only this project uses, keyed by alias. The alias is the origin of the entries of the catalog. An alias that the tenant config already holds refuses the run."
+      "description": "Catalogs that only this project uses, keyed by alias. The alias is the origin of the entries of the catalog. An alias that the team config already holds refuses the run."
     },
     "areas": {
       "type": "object",
@@ -107,7 +107,7 @@
     "reference": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9_]*/[a-z][a-z0-9_]*$",
-      "description": "A reference, origin/name. The origin is daggry, project or an alias of the tenant config."
+      "description": "A reference, origin/name. The origin is daggry, project or an alias of the team config."
     },
     "areaReference": {
       "type": "string",
@@ -241,7 +241,7 @@
         "timeout": {
           "type": "integer",
           "minimum": 1,
-          "description": "The longest the command can run, in seconds. Absent: the tenant's limits.timeout. It can only lower that limit."
+          "description": "The longest the command can run, in seconds. Absent: the team's limits.timeout. It can only lower that limit."
         },
         "env": {
           "type": "array",
@@ -441,7 +441,7 @@
         },
         "engine": {
           "$ref": "#/$defs/text",
-          "description": "The engine that answers: a name in engines of the tenant config."
+          "description": "The engine that answers: a name in engines of the team config."
         },
         "criterion": {
           "$ref": "#/$defs/text",
@@ -471,12 +471,12 @@
         },
         "group": {
           "$ref": "#/$defs/name",
-          "description": "The group that is asked: a name in groups of the tenant config. Any one member can say yes. Absent: the tenant's default_group."
+          "description": "The group that is asked: a name in groups of the team config. Any one member can say yes. Absent: the team's default_group."
         },
         "wait": {
           "type": "integer",
           "minimum": 1,
-          "description": "The longest a run waits for the group, in seconds. Absent: the tenant's limits.wait. It can only lower it."
+          "description": "The longest a run waits for the group, in seconds. Absent: the team's limits.wait. It can only lower it."
         },
         "subjects": {
           "type": "array",
@@ -656,7 +656,7 @@
     "imageReference": {
       "type": "string",
       "pattern": "^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]+)?/[a-z0-9]+([._-][a-z0-9]+)*(/[a-z0-9]+([._-][a-z0-9]+)*)*(:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127})?(@sha256:[0-9a-f]{64})?$",
-      "description": "An image reference, origin/name. The origin is a registry host such as ghcr.io, or an alias of a registry in the tenant config. A tag or a sha256 digest can follow the name. Always write the registry: docker.io/library/postgres:16, never postgres:16."
+      "description": "An image reference, origin/name. The origin is a registry host such as ghcr.io, or an alias of a registry in the team config. A tag or a sha256 digest can follow the name. Always write the registry: docker.io/library/postgres:16, never postgres:16."
     }
   }
 }

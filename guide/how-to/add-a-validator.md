@@ -5,7 +5,7 @@ Add one when an agent's word is not enough. A step passes only when everything i
 
 Daggry seals what each validator decides into the evidence trail. The agent's own report is never sealed.
 
-The examples on this page are illustrative. `engine: coder` names an entry of `engines` in your tenant config, the coding-agent engine a rubric uses.
+The examples on this page are illustrative. `engine: coder` names an entry of `engines` in your team config, the coding-agent engine a rubric uses.
 
 ## Add a command validator
 
@@ -103,11 +103,11 @@ See [Shipped validators](/reference/validators#shipped-validators).
 
 ## Add a model validator
 
-Use a model validator for a rule that code cannot decide, such as whether a text reads in plain language. A model decides one criterion of the plan, under a rubric that a tenant admin approved. A rubric is advice that a person chose to count, so list it next to a code or limit entry that decides on the same subject, and never alone.
+Use a model validator for a rule that code cannot decide, such as whether a text reads in plain language. A model decides one criterion of the plan, under a rubric that a person reviewed. A rubric is advice that a person chose to count, so list it next to a code or limit entry that decides on the same subject, and never alone.
 
 1. Write the rubric, `rubrics/plain-language.md`: what passes and what fails for that one criterion. Put the file in the area `rubrics`, which is protected by default.
 
-2. Define the validator. `rubric` is the file, `engine` is the name of an entry of `engines` in your tenant config, and `criterion` is the id of the criterion of the plan. Leave `criterion` out and the model decides on the whole change and receives its diff.
+2. Define the validator. `rubric` is the file, `engine` is the name of an entry of `engines` in your team config, and `criterion` is the id of the criterion of the plan. Leave `criterion` out and the model decides on the whole change and receives its diff.
 
    ```yaml
    # .daggry/project.yaml (excerpt)
@@ -123,13 +123,7 @@ Use a model validator for a rule that code cannot decide, such as whether a text
 
 The model reads the evidence trail and answers `pass` or `fail`, with text it quotes from the trail. The trail holds text that an attacker can write, so a rubric can be misled. Code confirms that each quotation exists, not that it supports the pass. A finding that code cannot confirm is advice, and does not decide. Daggry seals the answer as a verdict.
 
-4. Approve the rubric before the first run. A tenant admin does these three steps.
-
-   1. Compute the digest: the sha256 of the rubric file as it is at the baseline. `daggry inspect` prints it.
-   2. Add the digest to `rubrics` in the tenant config and run `daggry tenant apply <file>`.
-   3. Start the run.
-
-   A run whose rubric is not approved ends `failed` at its first pod start with `run-refused` and the reason `rubric-not-approved`. No attempt is spent and no engine money. See [`rubrics`](/reference/tenant-config#rubrics).
+4. Merge the rubric through a pull request that a person reviews. The area `rubrics` is protected, so the file changes only that way. A rubric in a catalog counts when the team config or the project config pins that catalog by digest.
 
 For every key, see [A model validator](/reference/validators#a-model-validator).
 
@@ -140,18 +134,18 @@ To make a step wait for a person's yes, bind a name to a group of people and lis
 
 A yes is sealed as an approval, bound to the digest of the exact version the person saw. The evidence trail shows who said yes to what. The files in this section are from the example project `example/shop-web`.
 
-A workflow never names a person. It lists a person validator: a name that your project config binds to a group, and the tenant config says who is in the group. This example asks a maintainer before the merge.
+A workflow never names a person. It lists a person validator: a name that your project config binds to a group, and the team config says who is in the group. This example asks a maintainer before the merge.
 
-1. Find the group in the tenant config. Your tenant admin keeps the groups there. A member is a GitHub login.
+1. Find the group in the team config. Your team admin keeps the groups there. A member is a GitHub login.
 
    ```yaml
-   # the tenant config (excerpt)
+   # the team config (excerpt)
    groups:
      product_owners: [github:anna]
      maintainers:    [github:anna, github:ben]
    ```
 
-   If the group you need is missing, see [Set up a tenant](/guide/how-to/set-up-a-tenant).
+   If the group you need is missing, see [Set up a team](/guide/how-to/set-up-a-team).
 
 2. Bind a name to the group, in `validators` of the project config.
 
@@ -193,7 +187,7 @@ Daggry asks the group in the thread of the run: on the issue or the pull request
 
 A person validator that binds a group is enough for most steps. Four more settings cover the rest. For every key, see [A person validator](/reference/validators#a-person-validator).
 
-**Give the person less time.** Your tenant sets how long a run waits for a person (`limits.wait`). A person validator can lower it with `wait`, and never raise it.
+**Give the person less time.** The team config sets how long a run waits for a person (`limits.wait`). A person validator can lower it with `wait`, and never raise it.
 
 ```yaml
 # .daggry/project.yaml (excerpt)
@@ -215,18 +209,18 @@ This person decides on the spec and on the plan, and is asked once for each. On 
 
 **Ask a person only when a limit does not hold.** Add `else: <person validator>` to a limit, such as `else: project/dba`. The person is asked only when the limit does not hold. See [Level 2 of Choose how much you decide](/guide/how-to/autonomy#choose-how-much-you-decide).
 
-**Use `daggry/human` when you have no name of your own.** `daggry/human` is the person validator that ships with Daggry. It asks the group that your tenant names as `default_group`, and it needs no entry in your project config. In the `merge` step of `feature_in_the_open`, it asks that group about every merge.
+**Use `daggry/human` when you have no name of your own.** `daggry/human` is the person validator that ships with Daggry. It asks the group that your team names as `default_group`, and it needs no entry in your project config. In the `merge` step of `feature_in_the_open`, it asks that group about every merge.
 
-Your tenant can also require a person at fixed points of every workflow. See [Forced approvals](/reference/approvals#forced-approvals).
+The team config can also require a person at fixed points of every workflow. See [Forced approvals](/reference/approvals#forced-approvals).
 
 ### Require two people
 
 A second pair of eyes needs two groups and two steps. Daggry takes one member of the group that is asked, and the groups need not be disjoint. Make them disjoint when one person must not say both yes.
 
-1. In the tenant config, put the people who start runs in `start`, and the people who approve in two other groups.
+1. In the team config, put the people who start runs in `start`, and the people who approve in two other groups.
 
    ```yaml
-   # the tenant config (excerpt)
+   # the team config (excerpt)
    groups:
      developers:     [github:carl, github:dana]
      product_owners: [github:anna]
@@ -293,6 +287,6 @@ dev:
   attempts: 5
 ```
 
-To set up the catalog and use its entries, see [Share a team and its validators across projects](/guide/how-to/use-a-catalog).
+To set up the catalog and use its entries, see [Share a crew and its validators across projects](/guide/how-to/use-a-catalog).
 
 Next, see [what happens when work does not pass](/guide/how-to/rework-and-attempts).

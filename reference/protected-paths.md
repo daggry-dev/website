@@ -29,7 +29,7 @@ A change that adds a symbolic link or a git submodule, changes the type of a pat
 
 A run's change to `.daggry/` is put back, like a change to any protected path. A change to `.daggry/` goes in through an ordinary pull request that a person writes and reviews, outside every run. The next run reads it from the default branch. To make that review binding, see [Before you rely on it](/guide/concepts/protection#before-you-rely-on-it).
 
-A project config has wide permissions: it names its image, its services and its own catalogs, with no entry in the tenant config. No agent can widen them for itself, because `.daggry/**` is always protected. A person accepts a change to a file that does.
+A project config has wide permissions: it names its image, its services and its own catalogs, with no entry in the team config. No agent can widen them for itself, because `.daggry/**` is always protected. A person accepts a change to a file that does.
 
 ## What a project adds
 

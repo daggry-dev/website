@@ -6,7 +6,7 @@ type Row = { stage?: string; gap?: string; lane?: number; kind?: string; id?: st
 const rows: Row[] = [
   { stage: 'The run starts' },
   { lane: 2, kind: 'work_item', id: 'work-item', d: 'The objective: the issue Anna labelled, with her as author at the tier member. Sealed when the run is accepted.', p: [] },
-  { lane: 2, kind: 'run_lock', id: 'run-lock', d: 'Sealed when the pod of the run first starts. Pins the workflow, the order of its steps, the five specialists, the validators, each named list a step names and each list inside it, the groups with their members, the baseline, the limits and the digest of the tenant view.', p: [] },
+  { lane: 2, kind: 'run_lock', id: 'run-lock', d: 'Sealed when the pod of the run first starts. Pins the workflow, the order of its steps, the five specialists, the validators, each named list a step names and each list inside it, the groups with their members, the baseline, the limits and the digest of the resolved team view.', p: [] },
   { lane: 2, kind: 'measurement', id: 'base', d: 'The tests on the baseline, for daggry/no_regression. The runner takes it once, after setup and before the first step.', p: [] },
   { stage: 'pm' },
   { lane: 1, kind: 'spec', id: 'spec-1', d: 'product_manager: four acceptance criteria.', p: ['work-item'] },

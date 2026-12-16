@@ -23,7 +23,7 @@ You do not read a report in the morning. You read a trail of records that code c
 
 Look for four answers in the trail of one night.
 
-- **Who did it.** A record of an agent's step names the specialist that did the work and the digest of its folder: the instructions and skills it worked under. A specialist is a named agent your team defines once.
+- **Who did it.** A record of an agent's step names the specialist that did the work and the digest of its folder: the instructions and skills it worked under. A specialist is a named agent your project defines once, as a folder.
 - **What changed.** A change record holds the new version of the workspace (the project's files) and the paths the step changed.
 - **What proves it.** A validator decides whether the work passes. Daggry seals the result of each one on the sealed change: a measurement or a verdict, or an approval when a person decides.
 - **What you approved.** Your approval is bound to the digest of the exact plan you read, so nobody can move it to another plan. A later version of the plan needs a new yes.
@@ -35,7 +35,7 @@ Change one byte of a record, and `daggry verify` shows where. For the words dige
 You are not buying one fixed machine: you set up the kit as your own factory.
 
 - **The work is a file.** A workflow is a file you can read and change. It lists the steps, what each step makes and what must pass on it: the plan you approve, the tests that fail first, the pull request.
-- **The rules are files too.** Who is on the team, how the work is validated, how many runs can hold a pod at a time and where a person must approve are settings you write. [Five places](/guide/configure) hold everything a run uses.
+- **The rules are files too.** Who is on the crew, how the work is validated, how many runs can hold a pod at a time and where a person must approve are settings you write. [Five places](/guide/configure) hold everything a run uses.
 - **You can replace a part.** Daggry is built from four parts, each with one job. You can replace any of them.
 
 Software is the first kind of work, not the only one. Daggry works for any work a script can check.

@@ -23,7 +23,7 @@ Three rules hold in both cases.
 
 ## YAML subset
 
-The loader reads a strict subset of YAML, so a file means one thing only. The project config, the catalog and the tenant config use the same subset.
+The loader reads a strict subset of YAML, so a file means one thing only. The project config, the catalog and the team config use the same subset.
 
 | Construct | Result |
 |---|---|
@@ -171,18 +171,19 @@ Everything that repeats has a number, so no run goes on without end.
 
 | What repeats | Bound | Where the number lives |
 |---|---|---|
-| Tries of an agent step, including the first | `attempts` | The workflow file, at most the tenant's `limits.attempts`. Absent: `limits.attempts`. Where the tenant sets none: 10. |
-| A wait for a person | `wait` | The person validator's entry, at most the tenant's `limits.wait`. Daggry's defaults apply where the tenant sets none. |
-| One try of a step: time and spend | `timeout` and `max_spend` of a specialist, `timeout` of a command | The specialist or the command, at most the tenant's `limits.timeout` and `limits.max_spend`. |
-| A run's spend | `limits.run_max_spend` | Tenant config. |
-| Run pods that exist at one time, waiting runs included | `limits.max_jobs` | Tenant config. |
-| Pod starts of one run, the first included | `jobs.maxAttempts` | The installation. Not a tenant setting. |
-| Time of one run | `limits.run_timeout` | Tenant config, in seconds, counted from the start of the run's first pod. Waits and parking count, so set it above `limits.wait`. Absent: none. |
+| Tries of an agent step, including the first | `attempts` | The workflow file, at most the team's `limits.attempts`. Absent: `limits.attempts`. Where the team sets none: 10. |
+| A wait for a person | `wait` | The person validator's entry, at most the team's `limits.wait`. Daggry's defaults apply where the team sets none. |
+| One try of a step: time and spend | `timeout` and `max_spend` of a specialist, `timeout` of a command | The specialist or the command, at most the team's `limits.timeout` and `limits.max_spend`. |
+| A run's spend | `limits.run_max_spend` | Team config. |
+| Run pods that exist at one time, waiting runs included | `limits.max_jobs` | Team config. |
+| Pod starts of one run, the first included | `jobs.maxAttempts` | The installation. Not a team setting. |
+| Time of one run | `limits.run_timeout` | Team config, in seconds, counted from the start of the run's first pod. Waits and parking count, so set it above `limits.wait`. Absent: none. |
 | Runs of one trigger at one time | `concurrency` | The trigger. Absent: 1. |
 | Runs of one trigger in one repository that are not final or whose pull request is open | `max_prs` | The trigger. Absent: no limit of its own. A cap, not a rate. |
+| Runs of one trigger in one repository that end `failed` one after the other | `max_failed` | The trigger. Absent: no limit of its own. |
 | Runs on one repository at one time | One | Daggry. Not a setting. |
 
-For the tenant's keys, see [Limits](/reference/tenant-config#limits).
+For the team's keys, see [Limits](/reference/team-config#limits).
 
 **When a step has used its attempts**, one of two things happens, and Daggry seals an `observation` with the event `attempts-exhausted`.
 
@@ -215,15 +216,14 @@ A run is open until it reaches a final state (`succeeded`, `failed` or `stopped`
 
 A run reads `queued` while it waits for the repository lock, for a `concurrency` slot or for a free place under `limits.max_jobs`. A run that waits for a person keeps its pod, so it keeps its place under `limits.max_jobs`. Daggry starts the runs that wait in this order.
 
-1. Urgent runs.
-2. Runs that resume from `waiting` or `parked`, in the order they resumed.
-3. Runs that were accepted, in the order they were accepted.
+1. Runs that resume from `waiting` or `parked`, in the order they resumed.
+2. Runs that were accepted, in the order they were accepted.
 
-When two runs tie at one tick, the lower repository id goes first. A `queued` or `parked` run before its first pod start pins nothing. Daggry seals the run lock when the run's pod first starts, and the [start checks](#start-checks) apply then. `queued` and `parked` wait for Daggry, never for a person. Every wait for a person (`approval`, `answer`, `stuck`, `input`, `workflow` and `merge`) comes after the run lock is sealed. A parked run keeps its place.
+When two runs tie at one tick, the lower repository id goes first. A `queued` or `parked` run before its first pod start pins nothing. Daggry seals the run lock when the run's pod first starts, and the [start checks](#start-checks) apply then. `queued` and `parked` wait for Daggry, never for a person. Every wait for a person (`approval`, `answer`, `stuck`, `input` and `merge`) comes after the run lock is sealed. A parked run keeps its place.
 
-An urgent run goes first among the runs that wait. It never takes the repository lock from a running run. To take over, stop the other run with `daggry stop`. A stopped run's change is not lost: a new run in the same workspace can start from it with `daggry run --after <run-id>`. Start an urgent run with the trigger key `urgent: true`, which is the admin's act, or with `daggry run --urgent`. The run lock records `urgent`.
+A run never takes the repository lock from a running run. To take over, stop the other run with `daggry stop`. A stopped run's change is not lost: a new run in the same workspace can start from it with `daggry run --after <run-id>`.
 
-A scheduled trigger never queues behind itself. A missed cron tick is not made up, and a tick is idempotent for each pair of trigger and tick time. When the previous run of the same schedule in the repository is open, Daggry starts no second run and seals `start-skipped` with the reason `previous-run-open`. A second labelled issue is not skipped: its run waits as `queued` behind the first, and `concurrency` bounds the runs of the trigger. A trigger with `max_prs` starts no run while that many of its runs are not final or have a pull request that is still open. The run id is in the branch name `daggry/<run-id>`. Daggry counts at acceptance and at each tick. At the cap Daggry seals an `observation` with the event `start-skipped` and the reason `max-prs`. It posts one line on the issue for a label, and on the open pull request for a schedule when there is one. Otherwise it only seals. A trigger with `enabled: false` starts nothing. See [Triggers](/reference/tenant-config#triggers).
+A scheduled trigger never queues behind itself. A missed cron tick is not made up, and a tick is idempotent for each pair of trigger and tick time. When the previous run of the same schedule in the repository is open, Daggry starts no second run and seals `start-skipped` with the reason `previous-run-open`. A second labelled issue is not skipped: its run waits as `queued` behind the first, and `concurrency` bounds the runs of the trigger. Daggry counts the runs for `max_prs` and `max_failed` at acceptance and at each tick. At a cap it starts no run and seals `start-skipped`. For the meaning of `max_prs`, `max_failed` and `enabled`, and the reasons, see [Triggers](/reference/team-config#triggers).
 
 ### Engine failure
 
@@ -264,7 +264,6 @@ A run needs every check below before work starts. List each cause once: a check 
 | The person who starts the run cannot: no write access, or not in `start` | The trigger or the request | None. A label gets one comment, a pull request none, and `daggry run` is refused |
 | A command whose `env`, or an engine whose `credential`, names a variable that is not set in the control plane, or a reserved one | The first pod start | `secret-unavailable` |
 | An image that cannot be resolved to a digest: the tag does not exist, the registry does not answer or refuses the credential | The first pod start | `image-unresolved` |
-| A `daggry/rubric` whose rubric digest is not in the tenant's `rubrics` | The first pod start | `rubric-not-approved` |
 
 ## Load errors
 
@@ -276,12 +275,12 @@ The loader refuses a file it cannot fully understand, before anything runs. Each
 | `unresolved-reference` | A known origin does not define the name. See [The origin rule](/reference/names#the-origin-rule). |
 | `unknown-origin` | The origin is not `daggry`, `project` or an alias of a catalog, or, in an image reference, not a registry host or an alias of a registry. `catalog/` outside a catalog file is one. |
 | `secret-unavailable` | A name in `env` of a command, or the `credential` of an engine, that is not set in the control plane, or that is reserved. The `detail` names the variable, never a value. |
-| `alias-taken` | A catalog alias in the project config that the tenant config already holds. Choose another alias. |
+| `alias-taken` | A catalog alias in the project config that the team config already holds. Choose another alias. |
 | `wrong-sort` | A name is not the sort its place needs, such as a validator in `lead`, `of` that names a rubric, a person, a limit or a list, a list name in a slot for one entry, an effect in `approvals`, or an `else` that is not a person validator. |
 | `missing-requirement` | A `project/` reference in a catalog entry that the project lacks. The workflow is treated as missing for that repository: no run starts there. See [What a catalog requires of a project](/reference/catalog#what-a-catalog-requires-of-a-project). |
-| `unknown-login` | A login in a group of the tenant config that GitHub does not know, when the document is saved. |
+| `unknown-login` | A login in a group of the team config that GitHub does not know, when the document is saved. |
 | `unknown-repository` | A repository in `exclude` or `projects` that the installation lacks, when the document is saved. |
-| A group or engine that the tenant config lacks | The document or the run is refused, depending on the name. See [Names that resolve in the tenant config](/reference/tenant-config#names-that-resolve-in-the-tenant-config-and-when). |
+| A group or engine that the team config lacks | The document or the run is refused, depending on the name. See [Names that resolve in the team config](/reference/team-config#names-that-resolve-in-the-team-config-and-when). |
 | `always-readable-kind` | `daggry/input`, a decision kind, `daggry/observation` or `daggry/run_lock` in `inputs`, `outputs`, `consumes` or `produces`. |
 | `never-produced` | A consumed kind, other than `daggry/work_item`, that neither `inputs` nor a step supplies, or a kind in `outputs` that no step makes. |
 | `two-creators`, `parallel-amend`, `cycle`, `ambiguous-order` | See [Order](#order). |
@@ -299,10 +298,9 @@ The loader refuses a file it cannot fully understand, before anything runs. Each
 | `duplicate-validator` | A validator that appears twice in one `approvals` list after named lists are expanded, or a person who is both listed and named in an `else`. |
 | `freeze-without-change` | `freeze` on a step that does not produce `daggry/change`. |
 | `extends-not-allowed` | A kind that extends something other than `daggry/spec`, `daggry/plan` or another kind of your own. |
-| `attempts-over-limit` | `attempts` above the tenant's maximum. |
-| `workflow-limit` | A workflow a model wrote that is outside the tenant's limits. See [Workflows a model writes](#workflows-a-model-writes). |
+| `attempts-over-limit` | `attempts` above the team's maximum. |
 
-One case is not an error. Where the tenant forces an approval and the step lists no person validator that decides on the kind, the loader adds `daggry/human` to the step's `approvals` and prints it. See [Forced approvals](/reference/approvals#forced-approvals).
+One case is not an error. Where the team forces an approval and the step lists no person validator that decides on the kind, the loader adds `daggry/human` to the step's `approvals` and prints it. See [Forced approvals](/reference/approvals#forced-approvals).
 
 Some checks depend on the workspace and the registry, so Daggry makes them when the run's pod first starts, and a failure ends the run with `run-refused`: see [Start checks](#start-checks). Everything the run resolved is pinned in the run lock. For when each file is checked, see [When each check runs](/reference/names#when-each-check-runs).
 
@@ -315,7 +313,7 @@ Some checks depend on the workspace and the registry, so Daggry makes them when 
 | `lead: developer` | Schema. A reference has an origin: `project/developer`. |
 | `uses: daggry/agent@1` | Schema. A reference has no version. |
 | `uses: org/devgate` | Schema. A catalog holds entries, not modules. |
-| `lead: partner/developer`, where the tenant has no alias `partner` | `unknown-origin`. |
+| `lead: partner/developer`, where the team has no alias `partner` | `unknown-origin`. |
 | An agent step with `prompt: "Write the plan."` | Schema. A step names a specialist and holds no instructions. |
 | An agent step with no `lead` | Schema. |
 | `owner: "platform-team"` at the top level | Schema. An unknown key. |
@@ -336,21 +334,20 @@ The schema checks shape only. The loader refuses the rows that name an error cod
 
 ## The resolved view
 
-`daggry inspect <file>` prints what the loader made of a file. Run it before you commit a workflow, and read it when a step runs in an order you did not expect. It runs on your machine: it also loads the project config, the specialist folders and the rubric files beside the workflow, and prints each load error.
+`daggry inspect <file>` prints what the loader made of a file. Run it before you commit a workflow, and read it when a step runs in an order you did not expect. It reads the project config, the specialist folders and the rubric files beside the workflow on your machine, asks the control plane for what only the team config holds, and prints each load error.
 
 - The derived order of the steps.
 - For each reader, the step whose version it reads.
 - Each named list, expanded to its members.
 - Each entry of `approvals`, with the kinds it decides on.
 - The `attempts` each step gets.
-- The digest of each rubric file, so that an admin can put it in the tenant's `rubrics`.
 - Every reference, with the module or entry it names and its release or digest.
 - What the workflow requires of the project.
 - Each `daggry/human` the loader added for a forced approval.
 - The kinds that close, and at which step.
 - The highest number of agent starts the run can take.
 
-When a run starts, the run lock pins the parts of this view that a verifier of the trail needs: the order, each named list a step names and each list inside it, every reference with its digest, the groups with their members, `start`, `urgent` and, for a workflow a model wrote, its author. It also pins `view_digest`: the digest of the whole resolved tenant view for the repository, which Daggry stores as a blob. See [What a run pins](/reference/tenant-config#what-a-run-pins).
+When a run starts, the run lock pins the parts of this view that a verifier of the trail needs: the order, each named list a step names and each list inside it, every reference with its digest, the groups with their members and `start`. It also pins `view_digest`: the digest of the whole resolved team view for the repository, which Daggry stores as a blob. See [What a run pins](/reference/team-config#what-a-run-pins).
 
 During a run, each step has a state, shown with its reason.
 
@@ -366,12 +363,6 @@ During a run, each step has a state, shown with its reason.
 | `failed` | It failed the run. |
 
 `passed` and `failed` are states of a step. The outcome of a verdict is `pass`, `fail` or `error`. For the states of a run and the values of `waiting_for`, see [States and reasons](/reference/api#states-and-reasons).
-
-## Workflows a model writes
-
-A model can write a workflow file for one request. Most teams never need this. Daggry loads such a file like any other and then holds it to `model_workflows` of the [Tenant config](/reference/tenant-config#model_workflows).
-
-A file outside the limits is refused with `workflow-limit`. An accepted one is sealed in the run lock with its digest and its author: the model and its engine. Three things keep such a file safe to load. It cannot change during the run. It has no syntax that defines a validator or a kind. Its `name` and `purpose` reach no agent.
 
 ## Next steps
 

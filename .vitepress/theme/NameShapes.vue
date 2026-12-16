@@ -29,13 +29,13 @@ const cols = [
   },
   {
     "who": "org/",
-    "t": "What your tenant names",
+    "t": "What your team names",
     "tone": "cool",
     "items": [
       "lead: org/developer",
       "approvals: [org/devgate]"
     ],
-    "d": "An alias of the tenant config: a catalog pinned at a digest.",
+    "d": "An alias of the team config: a catalog pinned at a digest.",
     "chip": "pinned in the run lock"
   }
 ]
@@ -43,6 +43,6 @@ const cols = [
 
 <template>
   <DgGrid :cols="cols" :min="240">
-    A reference is an origin, a slash and a name. The origin daggry is what Daggry ships, such as daggry/agent. The origin project is what this project defines, such as project/developer. Any other origin is an alias of the tenant config, such as org/devgate for an entry of a catalog. Every reference is resolved when the run starts and pinned in the run lock.
+    A reference is an origin, a slash and a name. The origin daggry is what Daggry ships, such as daggry/agent. The origin project is what this project defines, such as project/developer. Any other origin is an alias of the team config, such as org/devgate for an entry of a catalog. Every reference is resolved when the run starts and pinned in the run lock.
   </DgGrid>
 </template>

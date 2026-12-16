@@ -49,7 +49,7 @@ import FactClasses from './FactClasses.vue'
 import WhoValidates from './WhoValidates.vue'
 import KindMap from './KindMap.vue'
 import ProjectConfigMap from './ProjectConfigMap.vue'
-import TenantConfigMap from './TenantConfigMap.vue'
+import TeamConfigMap from './TeamConfigMap.vue'
 import VerifyFlow from './VerifyFlow.vue'
 import TrailLineage from './TrailLineage.vue'
 import TrailTimeline from './TrailTimeline.vue'
@@ -97,7 +97,7 @@ export default {
     app.component('WhoValidates', WhoValidates)
     app.component('KindMap', KindMap)
     app.component('ProjectConfigMap', ProjectConfigMap)
-    app.component('TenantConfigMap', TenantConfigMap)
+    app.component('TeamConfigMap', TeamConfigMap)
     app.component('VerifyFlow', VerifyFlow)
     app.component('TrailLineage', TrailLineage)
     app.component('TrailTimeline', TrailTimeline)

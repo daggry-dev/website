@@ -1,7 +1,7 @@
 # Run your first workflow
 
 Reading about a signed trail is not the same as checking one yourself.
-Run a small workflow, approve its result and verify its evidence trail. It takes about 10 minutes once Daggry is installed and your tenant config is in place. If Daggry is not running yet, start with [Install Daggry](/guide/how-to/deploy).
+Run a small workflow, approve its result and verify its evidence trail. It takes about 10 minutes once Daggry is installed and your team config is in place. If Daggry is not running yet, start with [Install Daggry](/guide/how-to/deploy).
 
 The workflow has one command step and no agent step, so you need no model credential and no specialist. You write two files and follow nine steps. After each command, check the records Daggry sealed.
 
@@ -13,12 +13,12 @@ You need three things. Each missing one stops the run.
 
 - **The `daggry` CLI** and two environment variables that point it at your Daggry. [Install Daggry](/guide/how-to/deploy) sets both. To approve from the command line you also set `DAGGRY_USER` to your GitHub login: see [CLI](/reference/cli#environment-variables).
 - **A scratch repository on GitHub** with one open issue, with the Daggry GitHub App installed on it. A run pushes a branch named `daggry/<run-id>` to it, so do not use a repository you care about.
-- **A tenant config that knows you and the repository.** A tenant is one team's part of a Daggry installation, and its tenant config names who can approve and what starts a run. The tenant admin writes it. See [Set up a tenant](/guide/how-to/set-up-a-tenant).
+- **A team config that knows you and the repository.** A team is the people who share one Daggry factory. Its team config names who can approve and what starts a run. The team admin writes it. See [Set up a team](/guide/how-to/set-up-a-team).
 
-Check that your tenant config says two things.
+Check that your team config says two things.
 
 ```yaml
-# the tenant config (excerpt)
+# the team config (excerpt)
 groups:
   maintainers: [github:<login>]
 default_group: maintainers
@@ -26,7 +26,7 @@ default_group: maintainers
 
 `<login>` is your GitHub login.
 
-- **You can start a run.** You can write to the repository, and the tenant config has no `start` list that leaves you out.
+- **You can start a run.** You can write to the repository, and the team config has no `start` list that leaves you out.
 - **You can approve.** You are a member of `default_group`. The workflow on this page asks that group for a yes.
 
 Check that the CLI is ready.
@@ -80,7 +80,7 @@ A workflow holds no command line, only names. So you write two files in the scra
    | `produces: [daggry/change]` | The step makes a change: a new version of the workspace. |
    | `approvals: [daggry/human]` | What must pass on that change: here, a person's yes. |
 
-   `daggry/human` is the person validator that ships with Daggry. It asks your tenant's default group. For how a step's `approvals` run, see [Approvals](/reference/approvals).
+   `daggry/human` is the person validator that ships with Daggry. It asks your team's default group. For how a step's `approvals` run, see [Approvals](/reference/approvals).
 
    **The origin says where a name is defined.** `daggry/command` ships with Daggry, `project/say_hello` is defined in your project, and `org/devgate` comes from a catalog that is pinned for your project.
 
@@ -155,13 +155,13 @@ The run waits because the step `hello` lists `daggry/human`. A step passes only 
 
    `<digest>` is the digest from `asking` in the step before. The command prints nothing and exits with 0. Daggry seals your approval, bound to that digest, the one of `change-1`. It holds for that version only. The step `hello` has passed, and the run has the change that `outputs` names. Run `daggry status` again, and `state` is `succeeded`. The run also pushed its commit to the branch `daggry/run-0123456789abcdef`.
 
-   In wave 1 you say yes with `daggry approve` only. A review on the pull request or a reply in words comes in wave 2, and a reply needs a tenant `reader`. See [Comments and approvals](/reference/conversation).
+   In wave 1 you say yes with `daggry approve` only. A review on the pull request or a reply in words comes in wave 2, and a reply needs a `reader` in the team config. See [Comments and approvals](/reference/conversation).
 
 ## Verify the trail
 
 You do not have to trust the run: check its trail.
 
-9. Verify everything Daggry sealed for your tenant.
+9. Verify everything Daggry sealed for your team.
 
    ```sh
    daggry verify
@@ -172,7 +172,7 @@ You do not have to trust the run: check its trail.
    head 4be1d27a90c3f5681e0b7a2d94c6f8135a7e0b2c4d6f8a1b3c5e7092d4f6a8b1
    ```
 
-   An entry is a record, and the numbers depend on what your tenant has sealed so far. The head is the link of the newest entry: keep it somewhere you trust. The command computes every digest and signature again on your machine. If anything does not match, it exits with 1 and prints a reason. To read a failure, see [Verify a run](/guide/how-to/verify-a-run).
+   An entry is a record, and the numbers depend on what your team has sealed so far. The head is the link of the newest entry: keep it somewhere you trust. The command computes every digest and signature again on your machine. If anything does not match, it exits with 1 and prints a reason. To read a failure, see [Verify a run](/guide/how-to/verify-a-run).
 
 You have started a run, approved its change and verified its trail. To put an agent to work, add an agent step that names a specialist: see [Write a workflow](/guide/how-to/write-a-workflow).
 

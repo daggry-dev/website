@@ -23,6 +23,16 @@ Each missing item stops the install.
 - A credential for the engine, if your workflows have agent steps.
 - A scratch repository with one open issue, to try a first run.
 
+## On one machine
+
+A single machine is enough. Install [k3s](https://docs.k3s.io/quick-start) on it, then follow the same steps.
+
+```sh
+curl -sfL https://get.k3s.io | sh -
+```
+
+The script installs k3s as a service and writes the kubeconfig to `/etc/rancher/k3s/k3s.yaml`. The `kubectl` of k3s uses it by default. An upstream `kubectl` or `helm` needs `KUBECONFIG` set to that file. k3s includes a controller that enforces NetworkPolicy and a `local-path` storage class, which is the chart default for `storage.className`.
+
 ## Install Daggry
 
 Nine steps take you from an empty namespace to a working CLI.
@@ -40,7 +50,7 @@ Nine steps take you from an empty namespace to a working CLI.
    1. Create a GitHub App.
    2. Grant the repository permissions in the table after these steps. Grant no other permission.
    3. Generate a private key.
-   4. Install the App on the repositories Daggry can work on, and no others. Each of these repositories that holds `.daggry/project.yaml` is a project of the tenant. Choose "Only select repositories" unless every repository of the organisation is meant.
+   4. Install the App on the repositories Daggry can work on, and no others. Each of these repositories that holds `.daggry/project.yaml` is a project of the team. Choose "Only select repositories" unless every repository of the organisation is meant.
    5. Create the Secret in the release namespace. Its keys are `app-id` and `private-key.pem`. Its name must match the chart value `github.secret`. The chart never creates it.
 
       ```sh
@@ -74,7 +84,7 @@ Nine steps take you from an empty namespace to a working CLI.
 
    The engine credential never enters a runner: the egress proxy of the control plane holds it, and an agent calls the engine through the proxy. To renew a credential, change the map and run `helm upgrade`. A run whose credential the provider refuses is parked, and waits until you do. See [Secrets](/reference/helm-chart#secrets) and [Engine failure](/reference/workflow-rules#engine-failure).
 
-5. **Write the tenant config.** It says who can approve, what starts a run, which variables hold your engine and registry credentials and where a person must approve. [Set up a tenant](/guide/how-to/set-up-a-tenant) shows the file. Load it with `daggry tenant apply <file>`, after step 9.
+5. **Write the team config.** It says who can approve, what starts a run, which variables hold your engine and registry credentials and where a person must approve. [Set up a team](/guide/how-to/set-up-a-team) shows the file. Load it with `daggry team apply <file>`, after step 9.
 
 6. **Install the Daggry chart with your values.** Set only the values you need to change. `<chart>` is the chart address that the vendor gives you, and `<release>` is the name you give this installation.
 
@@ -90,7 +100,7 @@ Nine steps take you from an empty namespace to a working CLI.
 
    Pick `<size>` as [Storage and retention](#storage-and-retention) says. For every value, see [Helm chart values](/reference/helm-chart).
 
-7. **Wait for the control plane.** `<fullname>` is `<release>-daggry`, and `<token-secret>` in step 8 is `<release>-daggry-tenant-token`.
+7. **Wait for the control plane.** `<fullname>` is `<release>-daggry`, and `<token-secret>` in step 8 is `<release>-daggry-team-token`.
 
    ```sh
    kubectl --namespace <namespace> rollout status deployment/<fullname>
@@ -114,7 +124,7 @@ Nine steps take you from an empty namespace to a working CLI.
    Forwarding from 127.0.0.1:<port> -> 8080
    ```
 
-   Then set the CLI variables. Read the tenant token from the token Secret the chart created. Its name ends in `tenant-token`. Hand the tenant token to the people who run `daggry tenant apply`, out of band. The chart also creates a read token, in the Secret whose name ends in `read-token`, for people who only read: it can read runs, status, logs, show, usage, export and verify.
+   Then set the CLI variables. Read the team token from the token Secret the chart created. Its name ends in `team-token`. Hand the team token to the people who run `daggry team apply`, out of band. The chart also creates a read token, in the Secret whose name ends in `read-token`, for people who only read: it can read runs, status, logs, show, usage, export and verify.
 
    ```sh
    export DAGGRY_URL=http://127.0.0.1:<port>
@@ -139,7 +149,7 @@ The chart creates one control-plane Deployment with a single replica, a Service,
 - **Control plane.** Takes in work, seals results and serves the API. It holds the signing key, the forge key and the evidence trail. It runs the calls of model validators and the reader. It also turns each run into a pod, watches it and deletes it when the run ends. That part can run in a pod of its own: see [Helm chart values](/reference/helm-chart).
 - **Conductor.** Decides which step runs next. It holds no key and seals nothing. By default it runs inside the control plane process.
 - **Runner.** Runs the steps of one run inside a pod in its own namespace, away from the Secrets, with a read-only clone token and a job token. Egress is open: it can reach any host. It calls the engine through the egress proxy of the control plane.
-- **Store.** Keeps the evidence trail and each tenant's state.
+- **Store.** Keeps the evidence trail and each team's state.
 
 The engine is the coding-agent program that a specialist runs on. It runs inside the runner's pod and is not a part of Daggry.
 
@@ -165,7 +175,7 @@ Every connection goes out. Allow at least these hosts from the cluster.
 | Who dials | To | Why |
 |---|---|---|
 | Control plane | The GitHub API: `api.github.com`, or the host in `github.api` | Read events, issues, pull requests and permissions. Push branches, post in the thread and merge. |
-| Control plane, and its egress proxy | The API host of the provider of each entry of `engines` in the tenant config. The engine module of the entry fixes the host, and the credential is the provider's API key. | Model validators, the reader and the agent steps. The agent reaches the engine only through this proxy. |
+| Control plane, and its egress proxy | The API host of the provider of each entry of `engines` in the team config. The engine module of the entry fixes the host, and the credential is the provider's API key. | Model validators, the reader and the agent steps. The agent reaches the engine only through this proxy. |
 | Control plane | The registry of each project image | Resolve a tag to a digest when a run starts. |
 | Nodes | Your container registry | Pull the control-plane, runner and project images. |
 | Runner | The control plane inside the cluster, and any other host that a step reaches | Claim a job, hand in records, call the engine through the relay and the proxy, and anything the step does, such as installing packages. |
@@ -190,7 +200,7 @@ The default `storage.size` is small. Choose a storage class that can grow, and r
 
 ### The signing key
 
-Daggry generates the signing key when the control plane first starts. It stays on the data volume and never enters a runner. Nothing is signed until the first `daggry tenant apply`, which seals the `tenant-applied` record. Take the first pin right after it: run `daggry export <dir>` and keep `seal-key.pub` outside the cluster. A verifier trusts that first key because you pinned it, and no check can prove it. Treat the key as follows.
+Daggry generates the signing key when the control plane first starts. It stays on the data volume and never enters a runner. Nothing is signed until the first `daggry team apply`, which seals the `team-applied` record. Take the first pin right after it: run `daggry export <dir>` and keep `seal-key.pub` outside the cluster. A verifier trusts that first key because you pinned it, and no check can prove it. Treat the key as follows.
 
 - **Back it up with the trail.** A trail you restore without its key cannot be extended under the same `key_id`.
 - **Rotate it after a suspected leak.** See [`daggry key rotate`](/reference/cli#daggry-key-rotate).
@@ -206,4 +216,4 @@ Upgrade when you have new images. Runs that are in progress keep their old ones.
 
 The chart keeps the generated tokens across upgrades, so the CLI variables stay valid. The control plane has one replica and is recreated on upgrade, because the data volume attaches to one pod at a time. The evidence trail survives on the volume.
 
-Next, [set up a tenant](/guide/how-to/set-up-a-tenant) to say who can approve and what starts a run.
+Next, [set up a team](/guide/how-to/set-up-a-team) to say who can approve and what starts a run.

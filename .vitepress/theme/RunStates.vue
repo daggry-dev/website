@@ -34,6 +34,6 @@ const cols = [
 
 <template>
   <DgGrid :cols="cols">
-    A run is queued, then running. It pauses as waiting when a person is needed, or as parked when an engine does not answer. It then waits in the queue again, behind urgent runs and ahead of runs that were only accepted. Stop works in every state that is not final. It ends as succeeded, failed or stopped.
+    A run is queued, then running. It pauses as waiting when a person is needed, or as parked when an engine does not answer. It then waits in the queue again, ahead of runs that were only accepted. Stop works in every state that is not final. It ends as succeeded, failed or stopped.
   </DgGrid>
 </template>

@@ -27,7 +27,7 @@ You do not have to trust the run. Check it.
 
 4. Keep the head somewhere you trust, away from the cluster, such as a ticket or a signed note. Records that someone drops after the last head you kept are then detectable.
 
-By default the command checks the whole trail of your tenant. To check one run, add `--run <run-id>`. A walk of one run cannot show that records of other runs were dropped. A full walk can, and `--head <digest>` with the head you kept shows that the newest records were cut off. You can run the command with the read token: it needs no right to write.
+By default the command checks the whole trail of your team. To check one run, add `--run <run-id>`. A walk of one run cannot show that records of other runs were dropped. A full walk can, and `--head <digest>` with the head you kept shows that the newest records were cut off. You can run the command with the read token: it needs no right to write.
 
 ::: details Check the trail without the control plane
 Export the trail, pin the public key once, on the day you install Daggry, and verify offline against the key you pinned.
@@ -74,13 +74,13 @@ The values are illustrative. For what each kind of record holds, see [What is in
 
 1. **Why was this version written?** Each record names its parents: the records it builds on. `spec-2` names `spec-1` and `input-1`, so you can walk from the second draft back to the reply that caused it, and from there to the issue. A change names the change before it and the replies since. See [What points at what](/reference/evidence-trail#what-points-at-what).
 2. **Who approved what?** An approval names one version, here `spec-2`, and stays bound to it. If a later version exists, the line ends with `superseded-by:` and its ID: the person approved the earlier version, and nobody has approved the new one yet. See [Superseded approvals](/reference/evidence-trail#superseded-approvals).
-3. **Could they approve, and who did the work?** The run lock, sealed when the run's pod first starts, pins the groups and their members, and each specialist by the sha-256 digest of its folder (`sha256:<hex>`). `daggry verify` checks that the author of every approval is a member of the group the approval names. Every record an agent step sealed carries the specialist's reference, such as `project/developer`, and the same digest, so you can confirm which instructions the agent worked under. See [Stamped keys](/reference/envelope#stamped-keys).
+3. **Could they approve, and who did the work?** The run lock pins the groups and their members, and each specialist by the digest of its folder (`sha256:<hex>`). `daggry verify` checks that the author of every approval is a member of the group the approval names. Every record an agent step sealed carries the specialist's reference, such as `project/developer`, and the same digest, so you can confirm which instructions the agent worked under. See [Stamped keys](/reference/envelope#stamped-keys).
 
 The conversation is in the trail too. A comment someone later edits or deletes on GitHub changes nothing: the sealed input and approval records are what count. See [Comments and approvals](/reference/conversation).
 
 ## Answer an auditor
 
-An auditor asks one thing: for this change, what happened, and who agreed to it? Answer from the trail, in four commands. The values are illustrative.
+An auditor asks one thing: for this change, what happened, and who agreed to it? Answer from the trail, in four steps. The values are illustrative.
 
 1. **Find the runs for the change.** Give the URL of the issue.
 
@@ -122,8 +122,8 @@ What the auditor can conclude, and what they cannot, depends on what the check c
 | The records are the ones Daggry sealed, in that order. | The chain, the digests and the signatures match. |
 | Each yes came from a member of the group that was asked, when the run started. | The run lock pins the groups with their members, and `verify` checks each approval against it. |
 | The yes is about the change that was merged. | The approval is bound to the digest of the change, and the merge names it in `approved_change`. |
-| Which instructions the agents worked under, and which tenant view the run ran under. | The run lock holds the digest of each specialist's folder and `view_digest`. |
-| The work was good. | Not proven. A result is only as good as the validator behind it, and a seal does not change that. |
+| Which instructions the agents worked under, and which resolved team view the run ran under. | The run lock holds the digest of each specialist's folder and `view_digest`. |
+| The work was good. | Not proven: a seal does not show that a result is true. |
 | The start by write access was allowed. | Not proven offline: the control plane read it from GitHub and sealed it. |
 
 For what a seal proves and what it does not, see [What a seal does not prove](/guide/concepts/trust#what-a-seal-does-not-prove).

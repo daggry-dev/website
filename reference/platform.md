@@ -1,8 +1,10 @@
 # What Daggry ships
 
+Daggry is a small core and the modules that `uses` names. The core holds the workflow, the loop of a step, the evidence trail and the boundary that protects the rules. Daggry ships every module, and a project or a team selects one with `uses`.
+
 Daggry ships what needs code: modules, effects, the kinds of record and the defaults. Look up a reference with the origin `daggry` here.
 
-Only a release of Daggry changes this page. No workflow, project, catalog or tenant can redefine it, so `daggry/agent` means the same in every run.
+Only a release of Daggry changes this page. No workflow, project, catalog or team can redefine it, so `daggry/agent` means the same in every run.
 
 ## Modules
 
@@ -23,23 +25,23 @@ runs: project/export_data
 | `daggry/revert` | Step | None | Reverts the merged commits of the run that `reverts` names in the work item, with no agent. Seals a `daggry/change`. See [Undo a merged change](/guide/how-to/undo-a-merged-change). |
 | `daggry/open_pull_request` | Step | None | Delivers a result. Seals an `observation` with the event `effect-delivered`. See [Effects](#effects). |
 | `daggry/merge_pull_request` | Step | `update` | Delivers a result as above. `update` is `when-behind` (the default) or `never`. See [Effects](#effects). |
-| `daggry/rubric` | Validator | `rubric`, `engine` (required), `criterion`, `subjects` (optional) | A model decides under an approved rubric, on one criterion when `criterion` is set. Seals a `verdict`. |
+| `daggry/rubric` | Validator | `rubric`, `engine` (required), `criterion`, `subjects` (optional) | A model decides under a rubric that a person reviewed, on one criterion when `criterion` is set. Seals a `verdict`. |
 | `daggry/human` | Validator | `group`, `wait`, `subjects` (all optional) | Asks a group of people. Seals an `approval` for a yes and an `input` for any other reply. |
 | `daggry/limit` | Validator | `fact` (required), `of`, `in`, `not_in`, `min`, `max`, `else` | Holds a number to a bound. Seals a `verdict`. |
 | `daggry/coverage`, `daggry/no_regression`, `daggry/fails_on_baseline` | Validator | None | One fixed condition. Seals a `verdict`. You list it directly, never as an entry. |
-| `daggry/issue_labeled` | Trigger | `label`, `workflow` (required), `objective`, `channels`, `concurrency`, `max_prs`, `urgent`, `enabled` | Starts a run when someone puts the label on an issue. A label that is already on the issue starts nothing again. |
-| `daggry/issue_typed` | Trigger | `issue_type`, `workflow` (required), `objective`, `channels`, `concurrency`, `max_prs`, `urgent`, `enabled` | Starts a run when an issue gets the type. |
-| `daggry/pull_request_opened` | Trigger | `workflow` (required), `objective`, `channels`, `concurrency`, `max_prs`, `urgent`, `enabled` | Starts a run when someone opens a pull request into the default branch. |
-| `daggry/schedule` | Trigger | `cron`, `objective`, `workflow` (required), `channels`, `concurrency`, `max_prs`, `urgent`, `enabled` | Starts a run at the times of the cron expression. No person starts it. A missed tick is not made up. |
+| `daggry/issue_labeled` | Trigger | `label`, `workflow` (required), `objective`, `channels`, `concurrency`, `max_prs`, `max_failed`, `enabled` | Starts a run when someone puts the label on an issue. A label that is already on the issue starts nothing again. |
+| `daggry/issue_typed` | Trigger | `issue_type`, `workflow` (required), `objective`, `channels`, `concurrency`, `max_prs`, `max_failed`, `enabled` | Starts a run when an issue gets the type. |
+| `daggry/pull_request_opened` | Trigger | `workflow` (required), `objective`, `channels`, `concurrency`, `max_prs`, `max_failed`, `enabled` | Starts a run when someone opens a pull request into the default branch. |
+| `daggry/schedule` | Trigger | `cron`, `objective`, `workflow` (required), `channels`, `concurrency`, `max_prs`, `max_failed`, `enabled` | Starts a run at the times of the cron expression. No person starts it. A missed tick is not made up. |
 | `daggry/claude-code` | Engine | `credential` (required), `fallback` | Runs the coding-agent program of one engine. The names in a specialist's `tools` belong to it. |
 
-`daggry/claude-code` is the engine module that Daggry ships. Other engine modules can follow. Each engine module names the instruction files and config directories of its engine, and they are protected paths. For `daggry/claude-code` the closed set is `**/CLAUDE.md`, `**/CLAUDE.local.md` and `.claude/**`. An entry of `engines` in the tenant config names one: `engines.coder: { uses: daggry/claude-code, credential: MODEL_CREDENTIAL }`. Two entries can use one module with two credentials, and an entry can list `fallback` engines to try when it does not answer. See [Engine failure](/reference/workflow-rules#engine-failure). For the keys of a trigger, see [triggers](/reference/tenant-config#triggers).
+`daggry/claude-code` is the engine module that Daggry ships. Other engine modules can follow. Each engine module names the instruction files and config directories of its engine, and they are protected paths. For `daggry/claude-code` the closed set is `**/CLAUDE.md`, `**/CLAUDE.local.md` and `.claude/**`. An entry of `engines` in the team config names one: `engines.coder: { uses: daggry/claude-code, credential: MODEL_CREDENTIAL }`. Two entries can use one module with two credentials, and an entry can list `fallback` engines to try when it does not answer. See [Engine failure](/reference/workflow-rules#engine-failure). For the keys of a trigger, see [triggers](/reference/team-config#triggers).
 
 The `tools` of a specialist name what its agent can use. For `daggry/claude-code` the names are `read` (read files), `search` (search files), `edit` (change files) and `run` (run commands). The loader refuses any other name. Every agent step also has `submit`, which hands in a record, and `validate`, which previews a validator. Neither is named in `tools`.
 
 - **An agent never decides.** See [Validators](/reference/validators#one-concept).
 - **Some modules are listed directly.** A step lists the three shipped validators and `daggry/human` with no entry of their own: `daggry/coverage`, `daggry/no_regression`, `daggry/fails_on_baseline` and `daggry/human`. The schema refuses `daggry/agent`, `daggry/command`, the two effects, `daggry/rubric` and `daggry/limit` in `approvals`, because the last two need keys.
-- **A `daggry/human` that a step lists directly asks the default group.** It asks the tenant's `default_group` about the one kind the step produces, and its limits are the tenant's. The loader adds it where a tenant forces an approval. See [Forced approvals](/reference/approvals#forced-approvals).
+- **A `daggry/human` that a step lists directly asks the default group.** It asks the team's `default_group` about the one kind the step produces, and its limits are the team's. The loader adds it where a team forces an approval. See [Forced approvals](/reference/approvals#forced-approvals).
 
 For the keys of each validator module, see [Validators](/reference/validators).
 
@@ -62,10 +64,10 @@ Some names have no key in any file, because the installation provides them. Each
 
 | Provided | What it covers | Where a file chooses |
 |---|---|---|
-| The forge | The repositories of the installation, who can write to each, the lookup of a login, the events that start triggers, the channel `github-issue` and the identity prefix `github:`. For software, the forge is a GitHub App. | `exclude`, `start`, `groups` and `channels` in the [tenant config](/reference/tenant-config) |
-| The runner | The runner, the default runner image and the services that run beside the commands of a run. | `image` and `services` in the [project config](/reference/project-config), `registries` in the [tenant config](/reference/tenant-config) |
+| The forge | The repositories of the installation, who can write to each, the lookup of a login, the events that start triggers, the channel `github-issue` and the identity prefix `github:`. For software, the forge is a GitHub App. | `exclude`, `start`, `groups` and `channels` in the [team config](/reference/team-config) |
+| The runner | The runner, the default runner image and the services that run beside the commands of a run. | `image` and `services` in the [project config](/reference/project-config), `registries` in the [team config](/reference/team-config) |
 | Secrets | The credential of each engine and registry, the secrets that a command names, the key of the GitHub App and the signing key. A secret is an environment variable of the control plane. A file names a variable and never holds its value. | `credential` of an entry of `engines` or `registries`, `env` of a command |
-| Engine cost | The cost of each provider request, which the engine module reports in `limits.unit`. | `limits.unit` in the [tenant config](/reference/tenant-config#limits) |
+| Engine cost | The cost of each provider request, which the engine module reports in `limits.unit`. | `limits.unit` in the [team config](/reference/team-config#limits) |
 
 No key names the forge. Identities are written `github:<login>`. Other forges are an [open point](/roadmap#open-points).
 
@@ -179,7 +181,7 @@ A validator names how Daggry reads what its command reported in `report`. `repor
 
 ## Defaults
 
-Daggry has a default for every number and every setting, and it applies where the tenant config sets none. Spend and the time of a run have no default. See [limits](/reference/tenant-config#limits) and [`defaults`](/reference/tenant-config#defaults).
+Daggry has a default for every number and every setting, and it applies where the team config sets none. Spend and the time of a run have no default. See [limits](/reference/team-config#limits) and [`defaults`](/reference/team-config#defaults).
 
 ## States
 

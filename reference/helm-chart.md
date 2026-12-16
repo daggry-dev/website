@@ -2,7 +2,7 @@
 
 Install the Daggry chart with its defaults on a first cluster. Set a value from this page only when you must change it, or to run the launcher in its own pod. For the steps, follow [Install Daggry](/guide/how-to/deploy).
 
-The chart holds what is true of the installation. How a tenant's factory works is in the [Tenant config](/reference/tenant-config): the groups, the limits, the private registries and each engine's credential. A tenant cannot change how Daggry leases a job and replaces a pod: those are the four job values below. The chart also decides where the signing key and the evidence trail are kept: both stay with the control plane, on its data volume, and never enter a runner.
+The chart holds what is true of the installation. How a team's factory works is in the [Team config](/reference/team-config): the groups, the limits, the private registries and each engine's credential. A team cannot change how Daggry leases a job and replaces a pod: those are the four job values below. The chart also decides where the signing key and the evidence trail are kept: both stay with the control plane, on its data volume, and never enter a runner.
 
 ## Chart values
 
@@ -29,7 +29,7 @@ Set only the values you need to change. A pod start is never an attempt of a ste
 | `jobs.maxAttempts` | `3` | The most pod starts of one run, the first included. The count restarts only when a parked run is resumed. What counts as a start is in [Pod starts](/reference/workflow-rules#pod-starts). `3` allows two replacements after a lost pod, a lost lease, a service that is not ready or an `error`. A run that needs one more ends `failed` with `attempts-exhausted` and the reason `failed`, except after a provider failure: then the run is parked |
 | `jobs.retryBackoffSeconds` | `30` | The wait before a replacement pod starts after a lapsed lease |
 | `jobs.parkingTimeoutSeconds` | `86400` | The longest a run stays `parked` before it ends `failed` with `parking-expired` |
-| `tokens.tenantToken` | `""` | The tenant token, for everything. Empty means generate one on first install |
+| `tokens.teamToken` | `""` | The team token, for everything. Empty means generate one on first install |
 | `tokens.readToken` | `""` | The read token, for readers: it can read runs, status, logs, show, usage, export and verify, and nothing else. Empty means generate one on first install |
 | `tokens.launcherToken` | `""` | Launcher token. Empty means generate one on first install |
 | `github.secret` | a Secret name | Secret that holds the GitHub App ID and key |
@@ -45,7 +45,7 @@ The `github.*` values are for software projects, where the workspace is a git re
 
 ## Tokens
 
-Give the tokens with `--set-string`, not `--set`. If you leave them empty, the chart generates 40-character tokens on first install and keeps them on upgrade. Hand the tenant token to the people who run `daggry tenant apply`, out of band, and hand the read token to everyone who only reads. Nobody needs the right to read a Kubernetes Secret to use Daggry: the people who install it read the tokens once and pass them on.
+Give the tokens with `--set-string`, not `--set`. If you leave them empty, the chart generates 40-character tokens on first install and keeps them on upgrade. Hand the team token to the people who run `daggry team apply`, out of band, and hand the read token to everyone who only reads. Nobody needs the right to read a Kubernetes Secret to use Daggry: the people who install it read the tokens once and pass them on.
 
 ## Secrets
 
@@ -57,14 +57,14 @@ secrets:
   NPM_TOKEN: <value>
 ```
 
-Configs name a variable and never hold a value: `credential` in the tenant config, and `env` of a command. The values file holds secrets, so keep it out of git and pass it with `--values` or `--set-file` from a protected place. To change a secret, change the map and run `helm upgrade`: the control plane restarts and reads the new value. Names that start with `DAGGRY_` are reserved. See [Secrets](/reference/project-config#secrets) for how a command receives one.
+Configs name a variable and never hold a value: `credential` in the team config, and `env` of a command. The values file holds secrets, so keep it out of git and pass it with `--values` or `--set-file` from a protected place. To change a secret, change the map and run `helm upgrade`: the control plane restarts and reads the new value. Names that start with `DAGGRY_` are reserved. See [Secrets](/reference/project-config#secrets) for how a command receives one.
 
 ## What the chart creates
 
 The chart creates these objects. It never creates the Secret that `github.secret` names. You create that Secret yourself.
 
 - One control-plane Deployment with a single replica, a Service and a data volume. The egress proxy is part of the control plane, and its endpoint is the same Service at `controlPlane.url`.
-- Three token Secrets (tenant, read and launcher), and one Secret that holds the `secrets` map.
+- Three token Secrets (team, read and launcher), and one Secret that holds the `secrets` map.
 - The runner namespace, with the Pod Security label of `runner.podSecurity`.
 - The RBAC of the control plane and, with `launcher.separatePod=true`, of the launcher: the rights in [Run the launcher in its own pod](#run-the-launcher-in-its-own-pod).
 - A NetworkPolicy in the runner namespace that denies every inbound connection to a runner pod and allows egress.

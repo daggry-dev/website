@@ -21,6 +21,7 @@ export default defineConfig({
     siteTitle: 'Daggry',
     nav: [
       { text: 'Guide', link: '/guide/' },
+      { text: 'First principles', link: '/principles' },
       { text: 'Reference', link: '/reference/' },
       { text: 'Roadmap', link: '/roadmap' },
     ],
@@ -35,22 +36,26 @@ export default defineConfig({
           { text: '6. Configure Daggry', link: '/guide/configure' },
           { text: '7. How it works', link: '/guide/how-it-works' },
         ] },
-        { text: 'How-to', items: [
+        { text: 'Set up', items: [
           { text: 'Install Daggry', link: '/guide/how-to/deploy' },
           { text: 'Build an image for your stack', link: '/guide/how-to/prepare-images' },
-          { text: 'Set up a tenant', link: '/guide/how-to/set-up-a-tenant' },
+          { text: 'Set up a team', link: '/guide/how-to/set-up-a-team' },
           { text: 'Set up a project', link: '/guide/how-to/set-up-a-project' },
+        ] },
+        { text: 'Write and run', items: [
           { text: 'Write a workflow', link: '/guide/how-to/write-a-workflow' },
+          { text: 'Workflow examples', link: '/guide/how-to/workflow-patterns' },
           { text: 'Add a validator', link: '/guide/how-to/add-a-validator' },
           { text: 'When work does not pass', link: '/guide/how-to/rework-and-attempts' },
-          { text: 'Share a team and its validators across projects', link: '/guide/how-to/use-a-catalog' },
-          { text: 'Start with a team', link: '/guide/how-to/start-with-a-team' },
           { text: 'From a labelled issue to a merged pull request', link: '/guide/how-to/issue-to-pr' },
+          { text: 'Verify a run', link: '/guide/how-to/verify-a-run' },
+        ] },
+        { text: 'Go further', collapsed: true, items: [
+          { text: 'Start with a crew', link: '/guide/how-to/start-with-a-crew' },
+          { text: 'Share a crew and its validators across projects', link: '/guide/how-to/use-a-catalog' },
+          { text: 'Run work on a schedule or without a person', link: '/guide/how-to/autonomy' },
           { text: 'Deliver to production', link: '/guide/how-to/deliver-to-production' },
           { text: 'Undo a merged change', link: '/guide/how-to/undo-a-merged-change' },
-          { text: 'Run work on a schedule or without a person', link: '/guide/how-to/autonomy' },
-          { text: 'Verify a run', link: '/guide/how-to/verify-a-run' },
-          { text: 'Workflow examples', link: '/guide/how-to/workflow-patterns' },
         ] },
         { text: 'Go deeper', items: [
           { text: 'Why you can trust a run', link: '/guide/concepts/trust' },
@@ -69,7 +74,7 @@ export default defineConfig({
           { text: 'References', link: '/reference/names' },
           { text: 'Project config', link: '/reference/project-config' },
           { text: 'Catalog', link: '/reference/catalog' },
-          { text: 'Tenant config', link: '/reference/tenant-config' },
+          { text: 'Team config', link: '/reference/team-config' },
           { text: 'What Daggry ships', link: '/reference/platform' },
         ] },
         { text: 'Rules', items: [
@@ -83,7 +88,7 @@ export default defineConfig({
           { text: 'HTTP API', link: '/reference/api' },
           { text: 'Helm chart values', link: '/reference/helm-chart' },
         ] },
-        { text: 'Specification', items: [
+        { text: 'Specification', collapsed: true, items: [
           { text: 'Formats and versioning', link: '/reference/open-formats' },
           { text: 'Evidence envelope', link: '/reference/envelope' },
           { text: 'Artifact kinds', link: '/reference/kinds' },

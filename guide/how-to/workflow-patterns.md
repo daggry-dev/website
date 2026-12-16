@@ -1,9 +1,9 @@
 # Workflow examples
 
 A blank workflow file is a slow way to start.
-Copy the closest of eight complete workflows for common kinds of work, and change the steps.
+Copy the closest of nine complete workflows for common kinds of work, and change the steps.
 
-The first two examples are for any kind of work. The other six are software examples, where the workspace is a git repository and the result is a pull request. The files are illustrative. Each example is a project of its own.
+The first two examples are for any kind of work. The other seven are software examples, where the workspace is a git repository and the result is a pull request. The files are illustrative. Each example is a project of its own.
 
 Two more examples have a page of their own: [a labelled issue to a merged pull request](/guide/how-to/issue-to-pr) and [a documentation fix with no person](/guide/how-to/autonomy).
 
@@ -141,7 +141,7 @@ workflow:
 
 **Use when** you want to work through a list, such as triaging a backlog, where each item is independent and you want it verified and sealed on its own.
 
-**Objective:** one issue for each item. A trigger in the tenant config starts a run when an issue gets the label.
+**Objective:** one issue for each item. A trigger in the team config starts a run when an issue gets the label.
 
 **Validators decide:** each note has a label, a priority and a reason (`note_complete`).
 
@@ -165,7 +165,7 @@ workflow:
       produces: [daggry/pull_request]
 ```
 
-**Needs in the project config:** the specialist `code_reviewer`, the validator `note_complete` and the area `triage` (where the specialist can write). In the tenant config: a trigger that starts a run for each item, such as an issue label.
+**Needs in the project config:** the specialist `code_reviewer`, the validator `note_complete` and the area `triage` (where the specialist can write). In the team config: a trigger that starts a run for each item, such as an issue label.
 
 A run cannot take the items of a list one by one. So the list lives outside the run, as one issue for each item or as a file in the repository, and each item gets a run of its own, with its own validators and its own pull request. The cost: the list is tracked outside the run, and there is one pull request for each item.
 
@@ -214,7 +214,7 @@ The plan groups the files into batches, one criterion for each, and the maintain
 
 ### Hotfix
 
-**Use when** a defect is urgent and one person must say yes before the merge. Start the run with `daggry run --urgent`, or give the trigger `urgent: true`. The run goes first among the runs that wait.
+**Use when** a defect needs the smallest fix and one person must say yes before the merge.
 
 **Objective:** the issue that reports the defect, or the text you give.
 
@@ -224,7 +224,7 @@ The plan groups the files into batches, one criterion for each, and the maintain
 format: daggry/workflow@1
 workflow:
   name: "hotfix"
-  purpose: "Fix an urgent defect with the smallest plan, then merge it after one person says yes."
+  purpose: "Fix a defect with the smallest plan, then merge it after one person says yes."
   inputs:  [daggry/work_item]
   outputs: [daggry/merge_commit]
   steps:
@@ -264,7 +264,7 @@ workflow:
 
 **Needs in the project config:** the specialists `software_architect`, `test_engineer` and `developer`, the area `tests`, the person validator `maintainer`, and the list `core` and the key `canonical`. The repro test must run inside `canonical`, because `daggry/fails_on_baseline` and `daggry/coverage` read its findings.
 
-A plan with one criterion is the smallest plan: the architect writes the one behaviour that must hold after the fix. `repro` writes the test that reproduces the defect and freezes it, and `daggry/fails_on_baseline` passes only when that test fails before the fix, so the fix has something to prove. `daggry/coverage` asks for one test. `update: never` is the hotfix choice on `merge`: Daggry merges the approved head as it is, without updating the branch and without a re-run, when GitHub reports it mergeable. A repository that requires an up-to-date branch blocks that merge (`protection`). The plan still gets its approval when the tenant lists `plan` in `require_approval`. Leave `plan` out of the tenant's `require_approval` if no person should hold up a hotfix. See [Run work on a schedule or without a person](/guide/how-to/autonomy#keep-runs-from-piling-up-and-stop-one).
+A plan with one criterion is the smallest plan: the architect writes the one behaviour that must hold after the fix. `repro` writes the test that reproduces the defect and freezes it, and `daggry/fails_on_baseline` passes only when that test fails before the fix, so the fix has something to prove. `daggry/coverage` asks for one test. `update: never` is the hotfix choice on `merge`: Daggry merges the approved head as it is, without updating the branch and without a re-run, when GitHub reports it mergeable. A repository that requires an up-to-date branch blocks that merge (`protection`). The plan still gets its approval when the team config lists `plan` in `require_approval`. Leave `plan` out of the team's `require_approval` if no person should hold up a hotfix. See [Run work on a schedule or without a person](/guide/how-to/autonomy#choose-how-much-you-decide).
 
 ### Verify a release
 
@@ -343,5 +343,37 @@ workflow:
 **Needs in the project config:** the command `scan_dependencies`, the kind `scan_report`, the validator `names_every_finding` (with `reads: [project/scan_report]`) and the specialist `code_reviewer`.
 
 The scan hands in its report as `scan_report`, a kind this project defines, and Daggry seals it in the trail. The validator reads the sealed report, so the summary is measured against what the scan found, not against what the agent says it found. The pull request opens as a draft, and Daggry marks it ready when the run succeeds.
+
+### Propose changes to the rules
+
+**Use when** you want a loop that suggests better rules and leaves the decision to a person. The agent cannot change the rules that constrain it, so it writes its suggestions as files in a path that is not protected.
+
+**Objective:** a schedule trigger's standing text, such as "Review the workflows, specialists and validators in `.daggry/` and propose edits as files in `proposals/`, one file for each change, with the reason for it".
+
+**Validators decide:** the change holds only paths of the area `proposals` (`only_proposals`), and it holds at least one (`has_a_proposal`).
+
+```yaml
+format: daggry/workflow@1
+workflow:
+  name: "propose rule changes"
+  purpose: "Write proposed edits to the project's rules as files in proposals/, for a person to review."
+  inputs:  []
+  outputs: [daggry/pull_request]
+  steps:
+    propose:
+      uses: daggry/agent
+      lead: project/process_reviewer
+      produces: [daggry/change]
+      approvals: [project/only_proposals, project/has_a_proposal]
+      attempts: 2
+    open:
+      uses: daggry/open_pull_request
+      consumes: [daggry/change]
+      produces: [daggry/pull_request]
+```
+
+**Needs in the project config:** the area `proposals` (`paths: ["proposals/**"]`), the limits `only_proposals` (`fact: files`, `not_in: [project/proposals]`, `max: 0`) and `has_a_proposal` (`fact: files`, `in: [project/proposals]`, `min: 1`), and the specialist `process_reviewer`, with `writes: [project/proposals]`.
+
+A change to `.daggry/` is never part of this run: Daggry puts it back. The agent writes what it wants to change as a file in `proposals/`, and a person reviews the pull request. If the person agrees, they move the edit into `.daggry/` with an ordinary pull request, outside every run. The loop improves the rules, and only a person changes them. See [Protected paths](/reference/protected-paths).
 
 Next, learn [why you can trust a run](/guide/concepts/trust).

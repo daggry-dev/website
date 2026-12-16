@@ -25,7 +25,7 @@
     "trigger": {
       "$ref": "#/$defs/name",
       "x-fact-class": "derived",
-      "description": "The trigger that started the run, by its name in the tenant config."
+      "description": "The trigger that started the run, by its name in the team config."
     },
     "event": {
       "type": "object",
@@ -76,7 +76,7 @@
       "type": "string",
       "minLength": 1,
       "x-fact-class": "claimed",
-      "description": "General form: the workspace, as the tenant config names it."
+      "description": "General form: the workspace, as the team config names it."
     },
     "request": {
       "type": "object",

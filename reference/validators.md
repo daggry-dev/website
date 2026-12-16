@@ -53,7 +53,7 @@ run_export:
 | Key | Required | Meaning |
 |---|---|---|
 | `uses` | yes | `daggry/command`. |
-| `runs` | yes | The reference of a command: `project/<name>` for a key of `commands`. The command is an argv array, and it holds `timeout`, `env` and `needs`. A timeout stops the command and the measurement is `fail`. |
+| `runs` | yes | The reference of a command: `project/<name>` for a key of `commands`. The command is an argv array, and it holds `timeout` and `env`. A timeout stops the command and the measurement is `fail`. |
 | `report` | no | How Daggry reads what the command reported: one of `exit-code`, `document`, `junit`, `tap`, `sarif` or `cobertura`. Default: `exit-code`. See [How Daggry reads the report](#how-daggry-reads-the-report). |
 | `report_file` | no | The file the command writes its report to, relative to the workspace root. The runner reads it. Absent: the runner reads standard output. Required for `junit` and `cobertura`. |
 | `reruns` | no | Project config only: the catalog schema does not take it. A whole number from 0 to 5. After a fail, the command runs up to this many more times. Default: `0`. See [Reruns and flaky tests](#reruns-and-flaky-tests). |
@@ -103,17 +103,17 @@ validators:
 |---|---|---|
 | `uses` | yes | `daggry/rubric`. |
 | `rubric` | yes | The path of the rubric file. |
-| `engine` | yes | The name of an entry of `engines` in the tenant config. |
+| `engine` | yes | The name of an entry of `engines` in the team config. |
 | `criterion` | no | The id of one criterion of the plan, such as `AC-3`. The validator decides that criterion and no other. Absent: the model decides on the change as a whole and receives its diff. |
 | `subjects` | no | The kinds it decides on. Absent: the one kind the step produces. |
 
-List it after the command validators. When `criterion` is set, the step must hold `daggry/plan`. See [Add a model validator](/guide/how-to/add-a-validator#add-a-model-validator) for the steps to approve a rubric.
+List it after the command validators. When `criterion` is set, the step must hold `daggry/plan`. See [Add a model validator](/guide/how-to/add-a-validator#add-a-model-validator) for the steps.
 
 - **It reads the trail.** It is given the evidence trail of the run so far, as sealed. The trail holds text that an attacker can write, such as an issue or a comment, so a rubric can be misled. Without `criterion` it also gets the diff, a blob that Daggry stores with the change and names by `diff_digest`. The diff is the diff against `base`. It never gets the workspace, the network or the signing key.
 - **It answers `pass` or `fail`.** It must cite text that it quotes from the trail or the diff. Code confirms that each quotation exists in that text. It does not confirm that the quotation supports the pass, so a rubric alone never decides a step. A finding that code cannot confirm is advice, and no pass rests on it.
 - **It runs in the control plane.** The credential of its engine stays there, and the cost is sealed as `usage`.
-- **Its answer has the class `assessed`.** The rubric file is read from the baseline. Keep it in the area `rubrics`, which is protected by default.
-- **A rubric counts when a tenant admin approved it.** The digest, the sha256 of the rubric file at the baseline, must be in the tenant's `rubrics`. Daggry checks this at the first pod start. A rubric that is not approved ends the run `failed` with `run-refused` and the reason `rubric-not-approved`. No attempt is spent and no engine money. `daggry inspect` prints the digest. See [`rubrics`](/reference/tenant-config#rubrics).
+- **Its answer has the class `assessed`.** The rubric file is read from the baseline.
+- **A rubric is a file in a repository.** It lives in the project, in the area `rubrics` (protected by default, so it changes only through a pull request that a person reviews), or in a catalog that the team or the project pins by digest. A model validator counts as evidence like any other validator: see [When a validator counts as evidence](#when-a-validator-counts-as-evidence).
 - **It runs again on an update from the base.** A `fail` on the result is a finding that sends the work back, like any other non-pass.
 
 A rubric is advice that a person chose to count. It is never the only validator of a step.
@@ -143,8 +143,8 @@ All keys except `uses` are optional.
 
 | Key | Meaning |
 |---|---|
-| `group` | A group of the [tenant config](/reference/tenant-config#groups). Any one member can say yes. Absent: the tenant's `default_group`. |
-| `wait` | How long the run waits, in seconds. It can only lower the tenant's `limits.wait`. |
+| `group` | A group of the [team config](/reference/team-config#groups). Any one member can say yes. Absent: the team's `default_group`. |
+| `wait` | How long the run waits, in seconds. It can only lower the team's `limits.wait`. |
 | `subjects` | The kinds it decides on. Absent: the one kind the step produces. On a step that produces several kinds, refused (`no-single-subject`). |
 
 A `daggry/human` that you list directly is a person validator with the default group and no other key. Use it when you have no validator of your own to list. A catalog can list it too, so a catalog entry can ask a person without requiring a validator from the project.
@@ -156,7 +156,7 @@ A yes seals an `approval` bound to the digest of the version. Any other reply se
 - **The asked group decides.** A member of another group, a person outside the groups, a specialist and code can never approve. Membership is enough: write access is not needed. A run pins the members of each group when it starts.
 - **The outcome is the person's yes.** A person validator seals no verdict.
 - **To ask two groups, list two person validators.** Daggry does not require two different people in one entry and cannot count yeses from one group. For two people, see [Require two people](/guide/how-to/add-a-validator#require-two-people).
-- **The approval names the validator that was asked.** A grant to a stuck step names the first person validator of the step. An unfreeze grant names none. A yes to a workflow that a model wrote names `daggry/human`.
+- **The approval names the validator that was asked.** A grant to a stuck step names the first person validator of the step. An unfreeze grant names none.
 
 For how Daggry knows a person on a channel and who it listens to, see [Comments and approvals](/reference/conversation).
 
@@ -186,7 +186,7 @@ validators:
 - **Change facts come from the sealed change.** Code computes `files` and `lines` over the run's own delta against the `base` of the change, so a path that came in from the default branch is never counted. No agent reports them. A limit never reads the facts of a verdict.
 - **`restored` counts every put-back of the run.** A protected path and a frozen path count alike, and it is not the count of one version. A limit with `fact: restored, max: 0` cannot hold again in the run after one put-back. See [Enforcement](/reference/protected-paths#enforcement).
 - **A limit decides on `daggry/change`.** With `of`, it decides on the kinds that validator decides on. Put it on any step whose validators decide on the change.
-- **A limit entry is not one of the tenant's `limits`.** A limit entry is yours and lives in the project.
+- **A limit entry is not one of the team's `limits`.** A limit entry is yours and lives in the project.
 
 A limit seals one verdict. It is `pass` when the fact is within `min` and `max`, `fail` when it is not, and `error` when an input is missing or a metric is not a whole number. It has one finding, with the `fact` as id and a message such as "lines is 38, max is 200".
 
@@ -201,7 +201,7 @@ Put a limit in one of two places.
 - **On the step that makes the change**, as `small_change` on a writing step: a change over 200 lines is a non-pass, and the writer gets the facts and makes the change smaller.
 - **On an effect step**, as `no_migrations` on the `merge` step of `feature_in_the_open`, which lists `approvals: [project/no_migrations, daggry/human]`: the database administrators are asked only when the change touches `migrations`.
 
-A tenant's [forced approval](/reference/approvals#forced-approvals) applies whatever a limit says.
+A team's [forced approval](/reference/approvals#forced-approvals) applies whatever a limit says.
 
 ## Shipped validators
 
@@ -315,7 +315,7 @@ A step lists its validators in `approvals`. The origin of each reference says wh
 | Reference | Resolves to |
 |---|---|
 | `project/summaries` | The entry `summaries` in `validators` of this project's config: a validator or a named list. |
-| `org/house_style` | The entry `house_style` of the catalog `org`, which the tenant config or the project config pins. |
+| `org/house_style` | The entry `house_style` of the catalog `org`, which the team config or the project config pins. |
 | `daggry/coverage` or `daggry/human` | The module Daggry ships, with no keys. |
 
 A reference that matches nothing refuses the run (`unresolved-reference`). For the rule in full, see [The origin rule](/reference/names#the-origin-rule).
@@ -328,10 +328,9 @@ A validator you define counts as evidence by default, because an agent cannot ch
 |---|---|
 | Shipped | Always. Daggry ships it. |
 | In the project | Daggry reads it from the baseline. |
-| In a catalog | The tenant config pins the catalog at a digest. A catalog that the project config pins counts as the project's own. A new digest counts only after a person accepts it. A catalog list counts only when its `project/` members do. |
-| A model validator | The digest of its rubric is in the tenant's `rubrics`. Until then its verdict does not count. |
+| In a catalog | The team config pins the catalog at a digest. A catalog that the project config pins counts as the project's own. A new digest counts only after a person accepts it. A catalog list counts only when its `project/` members do. |
 
-A tenant can decide not to count what a project defines for itself, with `trust_project: false`. A catalog entry counts when the tenant config pins its catalog. A catalog list counts only when its `project/` members do. A named list of the project counts when all its members do, and `project/core` is such a list. See [`trust_project`](/reference/tenant-config#defaults).
+A team can decide not to count what a project defines for itself, with `trust_project: false`. A named list of the project counts when all its members do, and `project/core` is such a list. See [`trust_project`](/reference/team-config#defaults).
 
 A preview of a command validator on the agent's working copy is never evidence. See [Who runs a validator](/reference/project-config#who-runs-a-validator).
 
