@@ -99,7 +99,7 @@ dev:
   attempts: 5
 ```
 
-`lead` is the reference of a specialist, which is a folder with its instructions, its engine and its `writes`, `timeout` and `max_spend`. `project/developer` is the folder `.daggry/specialists/developer/` of the project. `org/developer` is an entry of the catalog `org`. See [Specialists](/reference/project-config#specialists).
+`lead` is the reference of a specialist, which is a folder with its instructions, its engine and its `writes`, `timeout` and `max_spend`. `project/developer` is the folder `.daggry/crew/developer/` of the project. `org/developer` is an entry of the catalog `org`. See [Crew](/reference/project-config#crew).
 
 <SpecialistReceives />
 
@@ -138,7 +138,7 @@ workflow:
 ```yaml
 # .daggry/project.yaml (excerpt)
 commands:
-  export_data: { run: [sh, scripts/export.sh], writes: [project/exports], timeout: 600 }
+  export_data: { run: [sh, .daggry/scripts/export.sh], writes: [project/exports], timeout: 600 }
 ```
 
 For the keys of a command, see [Commands](/reference/project-config#commands). Three rules hold for every command step.

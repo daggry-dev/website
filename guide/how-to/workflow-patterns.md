@@ -52,7 +52,7 @@ workflow:
       attempts: 5
 ```
 
-**Needs in the project config:** the specialists `editor` and `technical_writer`, the person validator `document_owner`, the list `core` and the key `canonical`, and the catalog validator `org/house_style`.
+**Needs in the project config:** the crew of `editor` and `technical_writer`, the person validator `document_owner`, the list `core` and the key `canonical`, and the catalog validator `org/house_style`.
 
 The plan turns the rules into criteria, and the document owner approves it. `revise` then works until the validators pass and every criterion is covered. Only then is the document owner asked: a person, not code, decides whether the document says the right thing, and approves the exact change that the validators measured.
 
@@ -133,7 +133,7 @@ workflow:
       produces: [daggry/pull_request]
 ```
 
-**Needs in the project config:** the specialists `researcher` and `technical_writer`, the kind `sources`, the validators `sources_resolve` (with `subjects: [project/sources]`) and `every_claim_cited` (with `reads: [project/sources]`), the person validator `report_editor`, and the list `core` and the key `canonical`.
+**Needs in the project config:** the crew of `researcher` and `technical_writer`, the kind `sources`, the validators `sources_resolve` (with `subjects: [project/sources]`) and `every_claim_cited` (with `reads: [project/sources]`), the person validator `report_editor`, and the list `core` and the key `canonical`.
 
 `sources` is a kind this project defines. The researcher hands the list of sources in, and Daggry seals it in the trail. `subjects: [project/sources]` means that `sources_resolve` decides on the sources, not on a change. `reads: [project/sources]` gives `every_claim_cited` the sealed list while it measures the report.
 
@@ -208,7 +208,7 @@ workflow:
       produces: [daggry/pull_request]
 ```
 
-**Needs in the project config:** the command `list_config_files`, the kinds `file_list` and `migration_plan` (with `extends: daggry/plan`), the specialists `software_architect` and `developer`, the validator `parses_v2`, the person validator `maintainer`, and the list `core` and the key `canonical`.
+**Needs in the project config:** the command `list_config_files`, the kinds `file_list` and `migration_plan` (with `extends: daggry/plan`), the crew of `software_architect` and `developer`, the validator `parses_v2`, the person validator `maintainer`, and the list `core` and the key `canonical`.
 
 The plan groups the files into batches, one criterion for each, and the maintainer approves it. `migrate` is one step: each try works on every batch that is still uncovered, up to 8 tries. This has a cost. Every try but the last is a non-pass in the trail, and nobody can approve one batch on its own. If you need a yes for each batch, start one run for each batch from a trigger instead.
 
@@ -262,7 +262,7 @@ workflow:
       update: never
 ```
 
-**Needs in the project config:** the specialists `software_architect`, `test_engineer` and `developer`, the area `tests`, the person validator `maintainer`, and the list `core` and the key `canonical`. The repro test must run inside `canonical`, because `daggry/fails_on_baseline` and `daggry/coverage` read its findings.
+**Needs in the project config:** the crew of `software_architect`, `test_engineer` and `developer`, the area `tests`, the person validator `maintainer`, and the list `core` and the key `canonical`. The repro test must run inside `canonical`, because `daggry/fails_on_baseline` and `daggry/coverage` read its findings.
 
 A plan with one criterion is the smallest plan: the architect writes the one behaviour that must hold after the fix. `repro` writes the test that reproduces the defect and freezes it, and `daggry/fails_on_baseline` passes only when that test fails before the fix, so the fix has something to prove. `daggry/coverage` asks for one test. `update: never` is the hotfix choice on `merge`: Daggry merges the approved head as it is, without updating the branch and without a re-run, when GitHub reports it mergeable. A repository that requires an up-to-date branch blocks that merge (`protection`). The plan still gets its approval when the team config lists `plan` in `require_approval`. Leave `plan` out of the team's `require_approval` if no person should hold up a hotfix. See [Run work on a schedule or without a person](/guide/how-to/autonomy#choose-how-much-you-decide).
 
@@ -348,7 +348,7 @@ The scan hands in its report as `scan_report`, a kind this project defines, and 
 
 **Use when** you want a loop that suggests better rules and leaves the decision to a person. The agent cannot change the rules that constrain it, so it writes its suggestions as files in a path that is not protected.
 
-**Objective:** a schedule trigger's standing text, such as "Review the workflows, specialists and validators in `.daggry/` and propose edits as files in `proposals/`, one file for each change, with the reason for it".
+**Objective:** a schedule trigger's standing text, such as "Review the workflows, crew and validators in `.daggry/` and propose edits as files in `proposals/`, one file for each change, with the reason for it".
 
 **Validators decide:** the change holds only paths of the area `proposals` (`only_proposals`), and it holds at least one (`has_a_proposal`).
 

@@ -21,7 +21,7 @@ Read [The evidence trail](/reference/evidence-trail) first. Every other referenc
 | [Workflow file](/reference/workflow-schema) | Look up the keys of a workflow: the steps, what each consumes and produces, `approvals`, `freeze` and `attempts`, and the exact records each step seals. |
 | [Workflow rules](/reference/workflow-rules) | Look up how Daggry orders the steps, where work goes when it does not pass, why a workflow was refused and what `daggry inspect` prints. |
 | [References](/reference/names) | Look up where a name is defined: the origin rule, the slots and the five places. |
-| [Project config](/reference/project-config) | Look up the keys of `.daggry/project.yaml`: areas, commands, validators, kinds and protected paths, and the specialist folders beside it. |
+| [Project config](/reference/project-config) | Look up the keys of `.daggry/project.yaml`: areas, commands, validators, kinds and protected paths, and the crew folder beside it. |
 | [Catalog](/reference/catalog) | Look up the file that holds definitions for several projects, and how a catalog is pinned. |
 | [Team config](/reference/team-config) | Look up the team's document: groups, forced approvals, catalogs, engines, limits, and the settings and triggers of each repository. |
 | [What Daggry ships](/reference/platform) | Look up a name that Daggry defines: the modules, the parts, the effects, the shipped validators and the defaults. |

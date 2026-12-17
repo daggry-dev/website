@@ -39,7 +39,7 @@ A workflow that asks no person needs no `groups`. Add `default_group: maintainer
 
 <FileTree kind="team" />
 
-The team config does not hold the workflow or the crew. The workflow `issue_to_pr` is a file in the repository, and so are its specialists and its validators. See [Set up a project](/guide/how-to/set-up-a-project). To see what the trigger starts, read [From a labelled issue to a merged pull request](/guide/how-to/issue-to-pr).
+The team config does not hold the workflow or the crew. The workflow `issue_to_pr`, its crew and its validators live in the `.daggry/` folder of the repository. See [Set up a project](/guide/how-to/set-up-a-project). To see what the trigger starts, read [From a labelled issue to a merged pull request](/guide/how-to/issue-to-pr).
 
 ## Require a person and set limits
 

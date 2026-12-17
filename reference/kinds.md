@@ -2770,16 +2770,16 @@ A run that ends seals exactly one run-ending observation, so one record answers 
 
 ## `daggry/run_lock` {#daggry-run-lock}
 
-What a run pins when the run's pod first starts: the workflow and the order of its steps, every reference it resolved, the validators, the specialists, the named lists, the groups with their members, how the run was started, the baseline, the limits, the boundary rules and the images. It follows the work item and comes before any step's work, so the trail shows which rules and which instructions the run worked under, who could approve and who started it.
+What a run pins when the run's pod first starts: the workflow and the order of its steps, every reference it resolved, the validators, the crew, the named lists, the groups with their members, how the run was started, the baseline, the limits, the boundary rules and the images. It follows the work item and comes before any step's work, so the trail shows which rules and which instructions the run worked under, who could approve and who started it.
 
 | Field | Type | Req | Class | Constraints |
 |---|---|---|---|---|
 | `validators` | array of objects | yes | derived | The validators the run uses, including the shipped validators. |
 | `validators[].validator` | string | yes | - | Non-empty. The validator's reference. |
 | `validators[].version` | string | yes | - | Non-empty. |
-| `specialists` | array of objects | yes | derived | Each a `specialist` (its reference) and a `digest` (the digest of its whole folder). |
-| `specialists[].specialist` | string | yes | - | Non-empty. The specialist's reference, such as `project/developer`. |
-| `specialists[].digest` | string | yes | - | Non-empty. The digest of the specialist's whole folder, sha-256 written `sha256:<hex>`: `AGENT.md`, with its engine and its settings, and every skill. Every record an agent step seals carries the same value in `daggry/specialist_digest`. |
+| `crew` | array of objects | yes | derived | Each a `specialist` (its reference) and a `digest` (the digest of its whole folder). |
+| `crew[].specialist` | string | yes | - | Non-empty. The specialist's reference, such as `project/developer`. |
+| `crew[].digest` | string | yes | - | Non-empty. The digest of the specialist's whole folder, sha-256 written `sha256:<hex>`: `AGENT.md`, with its engine and its settings, and every skill. Every record an agent step seals carries the same value in `daggry/specialist_digest`. |
 | `groups` | array of objects | yes | derived | The groups the run can ask, with their members when the run started. Only a member can say yes in this run, and a later change to a group applies to new runs only. |
 | `groups[].group` | string | yes | - | Non-empty. The name of the group in the team config. |
 | `groups[].members` | array of strings | yes | - | Each member as one identity, `github:<id>`, such as `github:4411`. The login is not sealed: it can change, and the id cannot. |
@@ -2836,7 +2836,7 @@ Example: the run lock of a run of `issue_to_pr`, the workflow in [A worked examp
     {"validator": "daggry/no_regression", "version": "0.1.0"},
     {"validator": "daggry/coverage", "version": "0.1.0"}
   ],
-  "specialists": [
+  "crew": [
     {"specialist": "project/product_manager", "digest": "a1"},
     {"specialist": "project/software_architect", "digest": "a2"},
     {"specialist": "project/test_engineer", "digest": "a3"},
@@ -2894,7 +2894,7 @@ In the example, `org` is the alias the team config gives the catalog, and `c7` s
     "references",
     "validators",
     "lists",
-    "specialists",
+    "crew",
     "groups",
     "start",
     "boundary_rules",
@@ -3026,7 +3026,7 @@ In the example, `org` is the alias the team config gives the catalog, and `c7` s
       "x-fact-class": "derived",
       "description": "Each named list a step names, and each list inside one."
     },
-    "specialists": {
+    "crew": {
       "type": "array",
       "items": {
         "type": "object",
@@ -3048,7 +3048,7 @@ In the example, `org` is the alias the team config gives the catalog, and `c7` s
         }
       },
       "x-fact-class": "derived",
-      "description": "The specialists the run uses."
+      "description": "The crew the run uses: each specialist and the digest of its folder."
     },
     "groups": {
       "type": "array",
@@ -3527,7 +3527,7 @@ Every field has one class or none, and a pass rests on `derived` fields and on `
 | | `revision`, `paths` | claimed |
 | `daggry/observation` | `event`, `step`, `attempt`, `reason`, `path`, `effect`, `kind`, `version`, `ref`, `revision`, `approved_change`, `engine`, `group`, `request`, `posted_at`, `limit`, `config_digest`, `changes`, `trigger`, `workspace`, `key_id`, `public_key`, `as`, `detail` | derived |
 | | `amount`: claimed by the engine module, summed by code | claimed |
-| `daggry/run_lock` | `workflow_digest`, `image_digest`, `services`, `order`, `references`, `validators`, `lists`, `specialists`, `groups`, `start`, `boundary_rules`, `baseline`, `limits`, `view_digest` | derived |
+| `daggry/run_lock` | `workflow_digest`, `image_digest`, `services`, `order`, `references`, `validators`, `lists`, `crew`, `groups`, `start`, `boundary_rules`, `baseline`, `limits`, `view_digest` | derived |
 | `daggry/work_item` | `objective`, `workspace`, `request`, `repository`, `issue` | claimed |
 | | `origin`, `trigger`, `event`, `author`, `tier`, `related`, `related_revision`, `reverts` | derived |
 | A body of a kind of your own | Every field | claimed |

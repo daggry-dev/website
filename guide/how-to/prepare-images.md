@@ -132,7 +132,7 @@ areas:
 
 commands:
   prepare:   { run: [gradle, --no-daemon, --console=plain, classes] }
-  run_tests: { run: [sh, scripts/test.sh], timeout: 1800 }
+  run_tests: { run: [sh, .daggry/scripts/test.sh], timeout: 1800 }
 
 validators:
   test:

@@ -67,7 +67,7 @@ The HTTP client uses a 10-second connect timeout and a 60-second timeout for eac
 
 ## `daggry inspect`
 
-Prints what Daggry made of a workflow file, and starts nothing. Run it before you commit a workflow, and read its output when a step runs in an order you did not expect. It reads the workflow, the project config, the specialist folders and the rubric files beside it on your machine, and asks the control plane for what only the team config holds (the forced approvals, each login with its id, who can start a run in each project, and each trigger as live or "no workflow"), through [`/v1/inspect`](/reference/api#routes). Set `DAGGRY_URL` and the team token in `DAGGRY_TOKEN`: the read token cannot call it.
+Prints what Daggry made of a workflow file, and starts nothing. Run it before you commit a workflow, and read its output when a step runs in an order you did not expect. It reads the workflow, the project config, the crew and the rubric files that the config names, on your machine, and asks the control plane for what only the team config holds (the forced approvals, each login with its id, who can start a run in each project, and each trigger as live or "no workflow"), through [`/v1/inspect`](/reference/api#routes). Set `DAGGRY_URL` and the team token in `DAGGRY_TOKEN`: the read token cannot call it.
 
 ```text
 daggry inspect <file>

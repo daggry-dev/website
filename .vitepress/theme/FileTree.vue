@@ -14,23 +14,23 @@ const trees: Record<'project' | 'team', { rows: Row[]; cap: string }> = {
       { d: 1, n: '.daggry/', i: 'folder', note: 'always protected' },
       { d: 2, n: 'project.yaml', i: 'doc', hot: true, note: 'the project config' },
       { d: 2, n: 'workflows/issue_to_pr.yaml', i: 'doc', note: 'a workflow, run by its file name' },
-      { d: 2, n: 'specialists/developer/AGENT.md', i: 'doc', note: 'a specialist: its settings and instructions' },
-      { d: 1, n: 'scripts/test.sh', i: 'doc', note: 'your validator script, protected because a validator runs it' },
+      { d: 2, n: 'crew/developer/AGENT.md', i: 'doc', note: 'a specialist of the crew: its settings and instructions' },
+      { d: 2, n: 'scripts/test.sh', i: 'doc', note: 'your validator script, protected with the rest of the folder' },
       { d: 1, n: '…', i: null, note: 'the work: the files a run changes' },
     ],
-    cap: 'Where the project config lives. The project is a workspace under version control. In it, the folder .daggry holds project.yaml, the project config, and Daggry always protects that folder. Beside the project config, the folder holds each workflow as a file, here workflows/issue_to_pr.yaml, and each specialist as a folder, here specialists/developer with its AGENT.md. The validator script, here scripts/test.sh, lives in the project too, and Daggry protects it because a validator runs it. The other files are the work a run changes.',
+    cap: 'Where the project config lives. The project is a workspace under version control. In it, the folder .daggry holds project.yaml, the project config, and Daggry always protects that folder. Beside the project config, the folder holds each workflow as a file, here workflows/issue_to_pr.yaml, and each specialist of the crew as a folder, here crew/developer with its AGENT.md. The validator script, here scripts/test.sh, lives in the same folder, so Daggry protects it too. The other files are the work a run changes.',
   },
   team: {
     rows: [
       { d: 0, n: 'control plane', i: 'box', note: 'outside every runner' },
       { d: 1, n: 'team config', i: 'doc', hot: true, note: 'one YAML file, written by the team admin' },
       { d: 0, n: 'factory-catalog/', i: 'folder', note: 'a catalog that the team config pins, at one digest' },
-      { d: 1, n: 'catalog.yaml', i: 'doc', note: 'what your projects share' },
+      { d: 1, n: '.daggry/catalog.yaml', i: 'doc', note: 'what your projects share' },
       { d: 0, n: 'shop-web/', i: 'folder', note: 'a repository with the GitHub App installed' },
       { d: 1, n: '.daggry/project.yaml', i: 'doc', note: 'its project config, written by the project owner' },
       { d: 1, n: '.daggry/workflows/issue_to_pr.yaml', i: 'doc', note: 'the workflow a trigger names' },
     ],
-    cap: 'Where each file of the example lives. The team config is one YAML file, written by the team admin and held in the control plane, outside every runner. It pins a catalog, the repository factory-catalog, at one digest. The catalog holds catalog.yaml, which lists what your projects share. The repository shop-web has the GitHub App installed, so it is a project of the team. It keeps its own project config in .daggry/project.yaml and the workflow that a trigger names in .daggry/workflows/issue_to_pr.yaml.',
+    cap: 'Where each file of the example lives. The team config is one YAML file, written by the team admin and held in the control plane, outside every runner. It pins a catalog, the repository factory-catalog, at one digest. The catalog holds .daggry/catalog.yaml, which lists what your projects share. The repository shop-web has the GitHub App installed, so it is a project of the team. It keeps its own project config in .daggry/project.yaml and the workflow that a trigger names in .daggry/workflows/issue_to_pr.yaml.',
   },
 }
 const tree = computed(() => trees[props.kind])

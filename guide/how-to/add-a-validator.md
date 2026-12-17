@@ -11,11 +11,11 @@ The examples on this page are illustrative. `engine: coder` names an entry of `e
 
 A command validator runs a script of yours. The script exits with 0 when the work passes.
 
-1. Write the script `scripts/summaries.sh`. It starts in the root of the workspace.
+1. Write the script `.daggry/scripts/summaries.sh`. It starts in the root of the workspace.
 
    ```sh
    #!/bin/sh
-   # scripts/summaries.sh: every page has a summary line.
+   # .daggry/scripts/summaries.sh: every page has a summary line.
    for page in handbook/*.md; do
      grep -q '^Summary: ' "$page" || exit 1
    done
@@ -26,7 +26,7 @@ A command validator runs a script of yours. The script exits with 0 when the wor
    ```yaml
    # .daggry/project.yaml (excerpt)
    commands:
-     scan_summaries: { run: [sh, scripts/summaries.sh] }
+     scan_summaries: { run: [sh, .daggry/scripts/summaries.sh] }
    validators:
      summaries: { uses: daggry/command, runs: project/scan_summaries }
    ```
@@ -49,7 +49,7 @@ A command validator runs a script of yours. The script exits with 0 when the wor
 
 Daggry runs the command on the sealed change, after the agent has finished, and seals what it reports as a measurement. The validator passes when the outcome of the measurement is `pass`.
 
-- A run takes your validators from the baseline. The files that the `run` of a command names are protected paths, so an agent cannot pass by weakening its validator.
+- A run takes your validators from the baseline. `.daggry/**` is protected, and so is any file that a `run` names elsewhere, so an agent cannot pass by weakening its validator.
 - Your validators count as evidence with no setup.
 - When a validator does not pass, the work goes back to the agent with the findings, and the step tries again. See [When work does not pass](/guide/how-to/rework-and-attempts).
 
@@ -78,7 +78,7 @@ To stop work that is too large, or that skips tests, use a limit. A limit is a v
 areas:
   docs: { paths: ["docs/**"] }
 commands:
-  run_tests: { run: [sh, scripts/test.sh] }
+  run_tests: { run: [sh, .daggry/scripts/test.sh] }
 validators:
   test:         { uses: daggry/command, runs: project/run_tests, report: junit, report_file: reports/junit.xml }
   no_skips:     { uses: daggry/limit, of: project/test, fact: findings.skip, max: 0 }
@@ -105,14 +105,14 @@ See [Shipped validators](/reference/validators#shipped-validators).
 
 Use a model validator for a rule that code cannot decide, such as whether a text reads in plain language. A model decides one criterion of the plan, under a rubric that a person reviewed. A rubric is advice that a person chose to count, so list it next to a code or limit entry that decides on the same subject, and never alone.
 
-1. Write the rubric, `rubrics/plain-language.md`: what passes and what fails for that one criterion. Put the file in the area `rubrics`, which is protected by default.
+1. Write the rubric, `.daggry/rubrics/plain-language.md`: what passes and what fails for that one criterion.
 
 2. Define the validator. `rubric` is the file, `engine` is the name of an entry of `engines` in your team config, and `criterion` is the id of the criterion of the plan. Leave `criterion` out and the model decides on the whole change and receives its diff.
 
    ```yaml
    # .daggry/project.yaml (excerpt)
    validators:
-     plain_language: { uses: daggry/rubric, rubric: rubrics/plain-language.md, engine: coder, criterion: AC-3 }
+     plain_language: { uses: daggry/rubric, rubric: .daggry/rubrics/plain-language.md, engine: coder, criterion: AC-3 }
    ```
 
 3. List it in the `approvals` of a step. When `criterion` is set, the step must consume or produce `daggry/plan`.
@@ -123,7 +123,7 @@ Use a model validator for a rule that code cannot decide, such as whether a text
 
 The model reads the evidence trail and answers `pass` or `fail`, with text it quotes from the trail. The trail holds text that an attacker can write, so a rubric can be misled. Code confirms that each quotation exists, not that it supports the pass. A finding that code cannot confirm is advice, and does not decide. Daggry seals the answer as a verdict.
 
-4. Merge the rubric through a pull request that a person reviews. The area `rubrics` is protected, so the file changes only that way. A rubric in a catalog counts when the team config or the project config pins that catalog by digest.
+4. Merge the rubric through a pull request that a person reviews. `.daggry/` is protected, so the file changes only that way. A rubric in a catalog counts when the team config or the project config pins that catalog by digest.
 
 For every key, see [A model validator](/reference/validators#a-model-validator).
 

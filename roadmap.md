@@ -9,7 +9,7 @@ A wave is a milestone, accepted when its exit test passes. The exit test is writ
 | Wave | What you can do |
 |---|---|
 | 1. Spine | Install Daggry on Kubernetes with Helm charts. Describe work as a YAML workflow and run it with `run`, `status`, `logs`, `verify` and `approve`. Turn a work item into a delivered change, red then green: an agent step writes the plan and its criteria, you approve the plan, a test for each criterion is shown to fail first, and code decides on the result. The agent runs through the live agent adapter. Wave 1 builds software work only: an issue becomes a pull request, and facts are measured against the base commit for Rust projects. |
-| 2. Crew and conversation | Define specialists for your crew and let a lead hand parts of the work to a delegate. Apply a project's own agent instructions on top of a run. Approve a plan or answer a question by a verified comment on the work item. Hold a dialogue with the agent on a work item, and let an agent ask a person a question with `ask_human`. Settle a disagreement about a frozen path. |
+| 2. Crew and conversation | Define your crew and let a lead hand parts of the work to a delegate. Apply a project's own agent instructions on top of a run. Approve a plan or answer a question by a verified comment on the work item. Hold a dialogue with the agent on a work item, and let an agent ask a person a question with `ask_human`. Settle a disagreement about a frozen path. |
 | 3. Model validator and review | Let a model decide one criterion you name, under a rubric you approve, labelled `assessed`. Set, for each criterion of a plan, how it is decided. Keep transcripts with secrets scrubbed. Run a review of a finished run that opens a work item whose citations code confirms. |
 
 ### What wave 1 builds
@@ -31,7 +31,7 @@ Wave 1 is the first working path from an issue to a pull request. Build these pa
 These parts stay in the design and come later. The reference pages still describe them.
 
 - Services, and the catalogs and registries of a project or a team. Wave 1 pulls public images only: a private project image has no path.
-- Specialists that hand parts of the work to a delegate.
+- A lead in the crew that hands parts of the work to a delegate.
 - Conversation beyond approving the plan: replies in words, reviews as approvals, questions from an agent and a `reader`.
 - The replay engine. Wave 1 uses the live adapter only.
 - Model validators and rubrics.
@@ -110,7 +110,7 @@ Read the group that concerns what you build on. The design leaves these points u
 
 **The team config and catalogs**
 
-- **The catalog file.** The name `catalog.yaml` at the root of the catalog's workspace is a choice.
+- **The catalog file.** The name `catalog.yaml`, and its place in the `.daggry/` folder of the catalog's workspace, are a choice.
 - **Egress control.** A runner can reach any host. Whether a step can limit the hosts it reaches, and who sets the limit, is not designed.
 
 **Commands and records**
@@ -133,7 +133,7 @@ Where the design gives a direction and no detail, Daggry makes a choice. Each ch
 - **The conductor and its contracts.** The conductor is a part of its own, and the contracts of the conductor, runner and store hold the rules of each interface. See [Part contracts](/reference/conformance#part-contracts).
 - **The forms of a finding id.** A verdict of `daggry/coverage` uses the id of the criterion, such as `AC-1`. A verdict of `daggry/no_regression` uses the id of the finding that was removed or newly skipped. A verdict of a limit uses the name of the fact.
 - **The outcomes of the `sarif` format.** A result at level `error` is a `fail`, and every other level is a `pass`. See [Report formats](/reference/project-config#report-formats).
-- **How a record names its specialist.** Two `meta` keys, `daggry/specialist` and `daggry/specialist_digest`, and the `specialists` of the run lock. See [Stamped keys](/reference/envelope#stamped-keys).
+- **How a record names its specialist.** Two `meta` keys, `daggry/specialist` and `daggry/specialist_digest`, and the `crew` of the run lock. See [Stamped keys](/reference/envelope#stamped-keys).
 - **The lineage of a record.** A version names the versions its step consumed, the version before it and every input sealed since. A reply from the group that is asked names the version it was asked about. See [What points at what](/reference/evidence-trail#what-points-at-what).
 - **How a verdict is bound to a version.** The version a verdict decides on is the first of its `parents`. See [daggry/verdict](/reference/kinds#daggry-verdict).
 - **The ids of records.** `spec-<n>` and `plan-<n>`, counted for each kind in a run, `<kind>-<n>` for a body of a kind of your own and `<step>-delivered-<n>` for a delivery. See [Who seals what](/reference/kinds#who-seals-what).

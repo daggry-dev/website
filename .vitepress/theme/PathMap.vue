@@ -12,7 +12,7 @@ const rows = [
     "note": "Always protected."
   },
   {
-    "code": "scripts/review-handbook.sh",
+    "code": "tools/lint.sh",
     "chips": [
       {
         "t": "never",

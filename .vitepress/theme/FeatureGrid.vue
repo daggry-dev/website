@@ -4,7 +4,7 @@ import DgIcon from './DgIcon.vue'
 // The seven features, in the fixed order, each with the problem it removes.
 const features = [
   { i: 'flow', t: 'Workflows', p: 'An agent that chooses its own process can skip the part you care about.' },
-  { i: 'person', t: 'Specialists', p: 'Instructions scattered over workflow files drift, and nobody knows which version did the work.' },
+  { i: 'person', t: 'Crew', p: 'Instructions scattered over workflow files drift, and nobody knows which version did the work.' },
   { i: 'tick', t: 'Validators', p: 'An agent that reports on its own work can report a pass that did not happen.' },
   { i: 'stop', t: 'Approvals', p: 'Some decisions are yours, and a wrong guess can waste a night.' },
   { i: 'lock', t: 'Protected paths', p: 'An agent can pass a test by changing the test.' },
@@ -28,7 +28,7 @@ const label = 'The seven features and the problem each one removes. ' + features
       </div>
     </div>
     <figcaption class="cap">
-      The seven features, each with the problem it removes: workflows, specialists, validators, approvals, protected
+      The seven features, each with the problem it removes: workflows, crew, validators, approvals, protected
       paths, catalogs and the evidence trail.
     </figcaption>
   </figure>

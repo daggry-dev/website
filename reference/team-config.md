@@ -36,7 +36,7 @@ Only `format`, always `daggry/team@1`, is required. An absent `defaults` means t
 | [`groups`](#groups) | The groups of people who can say yes, as GitHub logins. |
 | [`default_group`](#approval) | The group of `daggry/human`, and of every forced approval. |
 | [`catalogs`](#catalogs) | The catalogs that every project can use, each pinned at a digest. |
-| [`engines`](#engines) | The engines that specialists run on, their credentials and their fallbacks. |
+| [`engines`](#engines) | The engines that your crew runs on, their credentials and their fallbacks. |
 | [`registries`](#registries) | The private registries that images are pulled from, with their credentials. |
 | [`reader`](#reader) | The engine that reads what people write. |
 | [`limits`](#limits) | The number for everything that repeats. |
@@ -177,7 +177,7 @@ Keep four rules in mind.
 
 ## `engines`
 
-An engine is the coding-agent program that specialists and model validators run on. Each entry names the engine module and the credential it uses. A credential is the name of an environment variable of the control plane, never a value. See [Secrets](/reference/helm-chart#secrets). `daggry/claude-code` is the engine module that Daggry ships. Other engine modules can follow.
+An engine is the coding-agent program that your crew and model validators run on. Each entry names the engine module and the credential it uses. A credential is the name of an environment variable of the control plane, never a value. See [Secrets](/reference/helm-chart#secrets). `daggry/claude-code` is the engine module that Daggry ships. Other engine modules can follow.
 
 ```yaml
 engines:
@@ -197,7 +197,7 @@ engines:
   backup: { uses: daggry/claude-code, credential: BACKUP_CREDENTIAL }
 ```
 
-The records of a try name the engine and the model that did the work. See [Engine failure](/reference/workflow-rules#engine-failure) and [Specialists](/reference/project-config#specialists).
+The records of a try name the engine and the model that did the work. See [Engine failure](/reference/workflow-rules#engine-failure) and [Crew](/reference/project-config#crew).
 
 ## `reader`
 
@@ -285,7 +285,7 @@ A repository that is not in the installation refuses the document (`unknown-repo
 | `channels` | The channels of a run's thread, from `github-issue` and `cli`. The first is the place of record. Absent: `[github-issue, cli]`. A trigger can set its own `channels`, and the nearest one wins. See [Comments and approvals](/reference/conversation#one-thread-for-each-run). |
 | `trust_project` | Absent: `true`. With `false`, the project's own validators do not count as evidence, except its person validators. |
 
-**`trust_project: false`.** Use it for a repository whose own validators you do not accept as proof. A workflow that names one of them is then refused when the run starts. A catalog entry counts when the team config pins its catalog. A catalog list counts only when its `project/` members do. The project's person validators, areas, commands, kinds and specialists still apply. See [When a validator counts as evidence](/reference/validators#when-a-validator-counts-as-evidence).
+**`trust_project: false`.** Use it for a repository whose own validators you do not accept as proof. A workflow that names one of them is then refused when the run starts. A catalog entry counts when the team config pins its catalog. A catalog list counts only when its `project/` members do. The project's person validators, areas, commands, kinds and crew still apply. See [When a validator counts as evidence](/reference/validators#when-a-validator-counts-as-evidence).
 
 ### Who can start a run
 
@@ -370,7 +370,7 @@ A repository that is not in the installation refuses the document (`unknown-repo
 Some names depend on the repository, so Daggry checks them when a run starts and refuses the run if one fails. The others it checks when you save the document. The checks of a run are in [Start checks](/reference/workflow-rules#start-checks).
 
 - **When you save:** a group in `start`; `default_group`; a repository that the installation holds; the `uses` of an engine, which must be an engine module of Daggry.
-- **When the run's pod first starts:** the `engine` of a specialist, which must name an entry of `engines` (specialists live in the repository); the `group` of a person validator, which must name a group; an area the project config lacks; an image that cannot be resolved to a digest (`image-unresolved`), or that names a registry alias the document lacks (`unknown-origin`).
+- **When the run's pod first starts:** the `engine` of a specialist, which must name an entry of `engines` (the crew lives in the repository); the `group` of a person validator, which must name a group; an area the project config lacks; an image that cannot be resolved to a digest (`image-unresolved`), or that names a registry alias the document lacks (`unknown-origin`).
 
 A catalog workflow with a requirement that the repository lacks is not checked at all: see [Triggers](#triggers).
 

@@ -11,7 +11,7 @@ import DgIcon from './DgIcon.vue'
           <div class="dg-node warm">
             <span class="dg-who">goes in</span>
             <b>The sealed change</b>
-            <span class="dg-mono sample">run: [sh, scripts/links.sh]</span>
+            <span class="dg-mono sample">run: [sh, .daggry/scripts/links.sh]</span>
             <span>One sealed version. No agent process is running.</span>
           </div>
           <DgArrow />

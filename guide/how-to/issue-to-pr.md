@@ -9,20 +9,20 @@ The short version: you label an issue. A product manager and a software architec
 The example is software on GitHub, and it is illustrative. It leads with a catalog, a `reader`, replies in words and a merge, which come in wave 2. For the first run, use [A first set for a Rust crate](/guide/how-to/write-a-workflow#a-first-set-for-a-rust-crate). It follows `issue_to_pr`, the workflow of the example project `example/shop-web`. Daggry ships no crew and no workflow, so the flow needs four things in place first:
 
 - the workflow file, at the end of this page, and the project config in the repository: see [Set up a project](/guide/how-to/set-up-a-project);
-- five specialist folders in the repository: `product_manager`, `software_architect`, `test_engineer`, `developer` and `code_reviewer`. [Start with a crew](/guide/how-to/start-with-a-crew) has all five, complete;
+- a crew of five in `.daggry/crew/`: `product_manager`, `software_architect`, `test_engineer`, `developer` and `code_reviewer`. [Start with a crew](/guide/how-to/start-with-a-crew) has all five, complete;
 - a catalog that holds the named list of validators `devgate`, which the workflow writes as `org/devgate`: see [Share a crew and its validators across projects](/guide/how-to/use-a-catalog);
 - a team config with the groups that can approve and the label that starts a run: see [Set up a team](/guide/how-to/set-up-a-team).
 
 <TeamFlow />
 
-The flow has three lanes: what you do, what the five specialists do, and what code does. Each stage seals records in the evidence trail, and the last column names them.
+The flow has three lanes: what you do, what the crew of five does, and what code does. Each stage seals records in the evidence trail, and the last column names them.
 
 ## One evening, one issue
 
 Follow one issue from the label to the merge. Anna is a product owner and a maintainer. Ben is a maintainer. Marcus can write to the repository but is in no group. Each stage is one step of the workflow, named in code.
 
 **22:00. The label.** Anna writes the issue "Orders page: export to CSV" and adds the label `factory`. In this example, a label starts a run only when a member of `maintainers` or `product_owners` applies it, and only when that member can write to the repository. The text of the issue is the objective of the run.
-*In the trail: the run lock, which pins the workflow, the five specialists by digest and the groups with their members, and the work item with the objective.*
+*In the trail: the run lock, which pins the workflow, the crew of five by digest and the groups with their members, and the work item with the objective.*
 
 **The spec: `pm`.** The product manager writes a spec with acceptance criteria. The step lists the person validator `product_owner`, so Daggry asks the product owners on the issue. Anna replies: "Add status filtering, leave out PII." That is not a yes, so it is sealed as input and the step tries again. The second spec is a new record with a new digest, and it is not approved yet. Anna replies: "Yes, good to build on."
 *In the trail: spec v1, her input, spec v2, which names v1 and her input among what it builds on, and an approval bound to the digest of v2.*

@@ -334,7 +334,7 @@ The schema checks shape only. The loader refuses the rows that name an error cod
 
 ## The resolved view
 
-`daggry inspect <file>` prints what the loader made of a file. Run it before you commit a workflow, and read it when a step runs in an order you did not expect. It reads the project config, the specialist folders and the rubric files beside the workflow on your machine, asks the control plane for what only the team config holds, and prints each load error.
+`daggry inspect <file>` prints what the loader made of a file. Run it before you commit a workflow, and read it when a step runs in an order you did not expect. It reads the project config, the crew and the rubric files that the config names, on your machine, asks the control plane for what only the team config holds, and prints each load error.
 
 - The derived order of the steps.
 - For each reader, the step whose version it reads.

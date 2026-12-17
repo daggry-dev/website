@@ -42,8 +42,8 @@ Start with one step so that you can run the file at once. This workflow, `nightl
    areas:
      exports: { paths: ["exports/**"] }
    commands:
-     export_data:    { run: [sh, scripts/export.sh], writes: [project/exports], timeout: 600 }
-     compare_export: { run: [sh, scripts/compare-export.sh] }
+     export_data:    { run: [sh, .daggry/scripts/export.sh], writes: [project/exports], timeout: 600 }
+     compare_export: { run: [sh, .daggry/scripts/compare-export.sh] }
    validators:
      export_matches: { uses: daggry/command, runs: project/compare_export, report: document }
    ```
@@ -138,7 +138,7 @@ write:
 | Line | Meaning |
 |---|---|
 | `uses: daggry/agent` | An agent does this step. |
-| `lead: project/technical_writer` | The specialist that leads it: the folder `.daggry/specialists/technical_writer/` of your repository. |
+| `lead: project/technical_writer` | The specialist that leads it: the folder `.daggry/crew/technical_writer/` of your repository. |
 | `consumes: [daggry/work_item]` | What the step needs: here the work item, which holds the objective. Every step can read the work item, so this line is optional. |
 | `approvals: [project/docs_ok]` | What must pass: here, one named list of validators. |
 | `attempts: 3` | The most tries the step gets. |
@@ -229,7 +229,7 @@ No step asks anyone to approve this spec: the person who handed it in wrote it. 
 
 ## A first set for a Rust crate
 
-This is a complete set for a first run on a Rust crate: an issue becomes a pull request, a person approves the plan, the tests fail first, and code decides. It uses no catalog, no service and no reader. The files are illustrative. The three specialists are the architect, the test engineer and the developer of [Start with a crew](/guide/how-to/start-with-a-crew), kept in `.daggry/specialists/`. The test engineer needs `writes: [project/tests, project/app]` and the `run` tool, so that it can write a stub and run the tests: the file in [Start with a crew](/guide/how-to/start-with-a-crew) has both. That page leads with a catalog, a `reader` and replies in words, which come in wave 2: copy its specialist files and leave the catalog out. In wave 1 an agent works from the issue and has no question tool.
+This is a complete set for a first run on a Rust crate: an issue becomes a pull request, a person approves the plan, the tests fail first, and code decides. It uses no catalog, no service and no reader. The files are illustrative. The crew of three is the architect, the test engineer and the developer of [Start with a crew](/guide/how-to/start-with-a-crew), kept in `.daggry/crew/`. The test engineer needs `writes: [project/tests, project/app]` and the `run` tool, so that it can write a stub and run the tests: the file in [Start with a crew](/guide/how-to/start-with-a-crew) has both. That page leads with a catalog, a `reader` and replies in words, which come in wave 2: copy its specialist files and leave the catalog out. In wave 1 an agent works from the issue and has no question tool.
 
 The team config:
 

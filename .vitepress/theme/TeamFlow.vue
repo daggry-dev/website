@@ -36,8 +36,8 @@ const stages = [
     </div>
     <figcaption class="cap">
       The whole flow of the workflow issue_to_pr, from a labelled issue to a merged pull request, in three lanes. You
-      label the issue, approve the spec and the plan as a product owner, and approve the change as a maintainer. Five
-      specialists work in turn: the product manager writes the spec, the software architect the plan, the test engineer
+      label the issue, approve the spec and the plan as a product owner, and approve the change as a maintainer. A crew of five
+      works in turn: the product manager writes the spec, the software architect the plan, the test engineer
       a test for each criterion, the developer the work and the code reviewer a review. Validators decide on the tests and
       on the work: daggry/fails_on_baseline on the tests, then org/devgate and daggry/coverage on the sealed change after every try of
       the developer. Two effects deliver: one opens a draft pull request, and one merges the approved head after your approving review. Every stage

@@ -33,7 +33,7 @@ dev:
   attempts: 5
 ```
 
-**The project config** says what the names mean in one repository: its areas, commands and validators, and its specialists as folders beside the file. It never says which workflow runs or who is in a group. It lives in the repository, as `.daggry/project.yaml`.
+**The project config** says what the names mean in one repository: its areas, commands and validators, and its crew as folders beside the file. It never says which workflow runs or who is in a group. It lives in the repository, as `.daggry/project.yaml`.
 
 ```yaml
 # .daggry/project.yaml (excerpt)
@@ -43,10 +43,10 @@ validators:
   maintainer: { uses: daggry/human, group: maintainers }
 ```
 
-**A catalog** holds what several projects share: workflows, specialists, commands, validators and kinds. It holds no groups and no paths of your project. It is a repository of its own.
+**A catalog** holds what several projects share: workflows, crew, commands, validators and kinds. It holds no groups and no paths of your project. It is a repository of its own.
 
 ```yaml
-# catalog.yaml (excerpt)
+# .daggry/catalog.yaml (excerpt)
 validators:
   devgate: [project/core, catalog/licence_terms, daggry/no_regression]
 ```

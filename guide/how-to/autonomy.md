@@ -115,7 +115,7 @@ write:
 areas:
   docs: { paths: ["docs/**"] }
 commands:
-  scan_links: { run: [sh, scripts/links.sh] }
+  scan_links: { run: [sh, .daggry/scripts/links.sh] }
 validators:
   links:            { uses: daggry/command, runs: project/scan_links, report: document }
   docs_only:        { uses: daggry/limit, fact: files, not_in: [project/docs], max: 0 }

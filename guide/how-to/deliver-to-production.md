@@ -27,15 +27,15 @@ areas:
   manifests: { paths: ["apps/**"] }
 
 commands:
-  bump_tag: { run: [sh, scripts/bump-tag.sh], writes: [project/manifests] }
-  check_tag: { run: [sh, scripts/check-tag.sh] }
+  bump_tag: { run: [sh, .daggry/scripts/bump-tag.sh], writes: [project/manifests] }
+  check_tag: { run: [sh, .daggry/scripts/check-tag.sh] }
 
 validators:
   tag_is_valid: { uses: daggry/command, runs: project/check_tag, report: exit-code }
   core: [project/tag_is_valid]
 ```
 
-`scripts/bump-tag.sh` reads `$DAGGRY_WORK_ITEM`, takes the version from the objective and writes it into the manifest. The work item also carries `related`, the run id of the run that this one follows, and `related_revision`, the revision of its `merge_commit`. The command can write only the area `manifests`.
+`.daggry/scripts/bump-tag.sh` reads `$DAGGRY_WORK_ITEM`, takes the version from the objective and writes it into the manifest. The work item also carries `related`, the run id of the run that this one follows, and `related_revision`, the revision of its `merge_commit`. The command can write only the area `manifests`.
 
 Write `.daggry/workflows/deploy.yaml`.
 

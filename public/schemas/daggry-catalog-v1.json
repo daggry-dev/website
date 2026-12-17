@@ -23,7 +23,7 @@
       },
       "description": "Workflow files, keyed by name."
     },
-    "specialists": {
+    "crew": {
       "type": "object",
       "additionalProperties": {
         "$ref": "#/$defs/specialist"
@@ -31,7 +31,7 @@
       "propertyNames": {
         "$ref": "#/$defs/name"
       },
-      "description": "Specialist folders, keyed by name."
+      "description": "The crew: one folder for each specialist, keyed by name."
     },
     "commands": {
       "type": "object",

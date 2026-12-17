@@ -10,38 +10,38 @@ The files on this page are illustrative. To start from a complete crew and a wor
 
 ## Publish a catalog
 
-A catalog is one file, `catalog.yaml`, at the root of a repository, with the folders and scripts it names beside it.
+A catalog is one file, `.daggry/catalog.yaml`, in a repository, with the crew, workflows and scripts it names beside it in `.daggry/`.
 
 1. Create a repository for the catalog. The example is `example/factory-catalog`.
 
    ```text
    factory-catalog/
-     catalog.yaml
-     specialists/
-       developer/
-         AGENT.md
-     licence/
-       scan.sh
-     style/
-       scan.sh
+     .daggry/
+       catalog.yaml
+       crew/
+         developer/
+           AGENT.md
+       scripts/
+         licence-scan.sh
+         style-scan.sh
    ```
 
-2. Write `catalog.yaml`. Every key is a plain name. A reference to another entry of the same catalog starts with `catalog/`.
+2. Write `.daggry/catalog.yaml`. Every key is a plain name. A reference to another entry of the same catalog starts with `catalog/`.
 
    ```yaml
    format: daggry/catalog@1
-   specialists:
-     developer:     { path: specialists/developer }
+   crew:
+     developer:     { path: .daggry/crew/developer }
    commands:
-     licence_scan:  { run: [sh, licence/scan.sh] }
-     style_scan:    { run: [sh, style/scan.sh] }
+     licence_scan:  { run: [sh, .daggry/scripts/licence-scan.sh] }
+     style_scan:    { run: [sh, .daggry/scripts/style-scan.sh] }
    validators:
      licence_terms: { uses: daggry/command, runs: catalog/licence_scan, report: document }
      house_style:   { uses: daggry/command, runs: catalog/style_scan, report: document }
      devgate:       [project/core, catalog/licence_terms, daggry/no_regression]
    ```
 
-   `devgate` is a list: the project's own list `project/core`, then the licence validator, then `daggry/no_regression`, which ships with Daggry. Every `path` and `run` is relative to the catalog's repository.
+   `devgate` is a list: the project's own list `project/core`, then the licence validator, then `daggry/no_regression`, which ships with Daggry. Every `run`, `path`, `rubric` and `schema` is relative to the root of the catalog's repository.
 
 3. Commit the files.
 
@@ -65,7 +65,7 @@ catalogs:
 
 The project config takes the same two keys under `catalogs`. An alias of the team config cannot be used again there. See [catalogs](/reference/team-config#catalogs) and [catalogs](/reference/project-config#catalogs).
 
-Daggry checks each catalog digest of the team config when you run `daggry team apply`: the commit must exist in `source` and its `catalog.yaml` must load. A digest that fails either check refuses the whole apply, and nothing changes.
+Daggry checks each catalog digest of the team config when you run `daggry team apply`: the commit must exist in `source` and its `.daggry/catalog.yaml` must load. A digest that fails either check refuses the whole apply, and nothing changes.
 
 ## Use a catalog entry
 
@@ -81,7 +81,7 @@ dev:
   attempts: 5
 ```
 
-`project/developer` is the project's own specialist, the folder `.daggry/specialists/developer/`. To use the catalog's specialist, write `lead: org/developer`. See [References](/reference/names).
+`project/developer` is the project's own specialist, the folder `.daggry/crew/developer/`. To use the catalog's specialist, write `lead: org/developer`. See [References](/reference/names).
 
 A catalog cannot know your project, so a `project/` reference inside a catalog entry is something your project must have. For example, `org/devgate` needs the list `core` in `validators` and the key `canonical`.
 
@@ -91,7 +91,7 @@ Run `daggry inspect` on the workflow to see the list of what it needs from your 
 
 A change to a catalog reaches your runs only when a person accepts it. The digest in the team config fixes the content of the catalog.
 
-1. The publisher commits a change to the catalog, such as a stricter `licence/scan.sh`. The catalog has a new digest.
+1. The publisher commits a change to the catalog, such as a stricter `.daggry/scripts/licence-scan.sh`. The catalog has a new digest.
 2. Review the change.
 3. Replace the `digest` of the catalog in the team config with the new one. To try the new version beside the old one, add it under a second alias, such as `org_next`.
 

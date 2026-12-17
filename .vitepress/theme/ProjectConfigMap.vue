@@ -8,10 +8,10 @@ const rows = [
     "note": "The image every command runs in. It holds the tools. A private registry has an alias from the team config: acme/runner."
   },
   {
-    "code": "catalogs:\n  crew: { source: example/crew-catalog, digest: \"<digest>\" }",
+    "code": "catalogs:\n  shared: { source: example/crew-catalog, digest: \"<digest>\" }",
     "tone": "cool",
     "chips": [],
-    "note": "A catalog that only this project uses. Its entries are written crew/<name>."
+    "note": "A catalog that only this project uses. Its entries are written shared/<name>."
   },
   {
     "code": "areas:\n  tests:\n    paths: [\"tests/**\"]",
@@ -20,7 +20,7 @@ const rows = [
     "note": "A name for a part of the project. A step can freeze it: freeze: [project/tests]."
   },
   {
-    "code": "commands:\n  run_tests:\n    run: [sh, scripts/test.sh]\n    timeout: 600",
+    "code": "commands:\n  run_tests:\n    run: [sh, .daggry/scripts/test.sh]\n    timeout: 600",
     "tone": "cool",
     "chips": [],
     "note": "A program, defined once. A command step and a command validator name it in runs."
@@ -54,7 +54,7 @@ const rows = [
     "note": "The command validator that daggry/coverage and the other shipped validators read."
   },
   {
-    "code": ".daggry/specialists/\n  developer/AGENT.md",
+    "code": ".daggry/crew/\n  developer/AGENT.md",
     "tone": "cool",
     "chips": [],
     "note": "Who does the work of an agent step: lead: project/developer."
@@ -64,6 +64,6 @@ const rows = [
 
 <template>
   <DgRows :rows="rows" left=".daggry/project.yaml" right="what it gives a run">
-    The main sections of a project config and what each gives a run. Areas name parts of the project, and a step can freeze one. Commands define each program once, and a command step or a command validator runs one by its reference. Services are the databases or caches that a command needs, started beside it. A validator is code, a model or a person: Daggry seals a measurement, a verdict or an approval. A list of validators has a name too, and the list named <code>core</code> holds the validators your project runs wherever a step lists <code>project/core</code>. The canonical key names the command validator that the shipped validators read. A specialists folder holds who does the work of an agent step.
+    The main sections of a project config and what each gives a run. Areas name parts of the project, and a step can freeze one. Commands define each program once, and a command step or a command validator runs one by its reference. Services are the databases or caches that a command needs, started beside it. A validator is code, a model or a person: Daggry seals a measurement, a verdict or an approval. A list of validators has a name too, and the list named <code>core</code> holds the validators your project runs wherever a step lists <code>project/core</code>. The canonical key names the command validator that the shipped validators read. The crew folder holds who does the work of an agent step.
   </DgRows>
 </template>

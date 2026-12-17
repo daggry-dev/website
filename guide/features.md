@@ -13,7 +13,7 @@ A workflow is a file of steps. Each step says what does the work, what it needs,
 
 Read more: [Write a workflow](/guide/how-to/write-a-workflow)
 
-### 2. Specialists
+### 2. Crew
 
 A specialist is a named agent your project defines once, as a folder with its engine, its instructions and its skills. A step names a specialist and holds no instructions of its own.
 
@@ -39,7 +39,7 @@ Read more: [What an agent cannot change](/guide/concepts/protection)
 
 ### 6. Catalogs
 
-A catalog holds what several projects share: workflows, specialists, commands, validators (including named lists) and kinds. A project uses an entry by its reference, such as `org/devgate`.
+A catalog holds what several projects share: workflows, crew, commands, validators (including named lists) and kinds. A project uses an entry by its reference, such as `org/devgate`.
 
 Read more: [Share a crew and its validators across projects](/guide/how-to/use-a-catalog)
 

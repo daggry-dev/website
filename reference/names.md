@@ -17,7 +17,7 @@ Inside a catalog file, `catalog/<name>` means this catalog. An alias cannot be `
 Three rules apply to every reference.
 
 1. **Every reference has an origin and no version.** `developer` and `daggry/plan@1` are refused. Quotes are not needed in YAML: `approvals: [daggry/coverage, project/docs_ok]`.
-2. **A key that defines something is a plain name.** Write `validators: { docs_ok: ... }` and a folder `.daggry/specialists/developer/`. Only a value that points at a definition has an origin.
+2. **A key that defines something is a plain name.** Write `validators: { docs_ok: ... }` and a folder `.daggry/crew/developer/`. Only a value that points at a definition has an origin.
 3. **The slot fixes the sort.** A reference in `lead` must be a specialist, and one in `freeze` must be an area. Another sort is refused (`wrong-sort`). See [Slots](#slots).
 
 An origin that is not `daggry`, `project` or a catalog alias, or `catalog/` outside a catalog file, refuses the run (`unknown-origin`). A known origin that does not define the name is `unresolved-reference`.
@@ -76,8 +76,8 @@ Everything a run uses is defined in one of five places, and each place answers o
 | Place | Answers | Owner | Holds | Never holds |
 |---|---|---|---|---|
 | Workflow file (`.daggry/workflows/<name>.yaml`, or a catalog entry) | What happens in this piece of work, and what depends on what? | The workflow's author | `format`; `workflow.name`, `purpose`, `inputs`, `outputs`, `steps`; for each step `uses`, `lead` or `runs`, `consumes`, `produces`, `approvals`, `freeze`, `attempts` | A path, a command line, a person, a channel, text for an agent, a number other than `attempts` |
-| Project config (`.daggry/project.yaml`, `.daggry/specialists/`, `.daggry/workflows/`) | What is true of this repository, and what does `project/` mean in it? | The project owner | `image`, `setup`, `catalogs`, `areas`, `commands`, `services`, `validators`, `canonical`, `kinds`, `protect`; specialist folders | Which workflow runs, groups and their members, triggers, forced approvals, credentials |
-| Catalog (a workspace at a pinned commit id) | What do several projects share and pin by commit id? | A publisher: your organisation or a third party | `workflows`, `specialists`, `commands`, `validators`, `kinds`, each key a plain name | People, groups, triggers, credentials, areas |
+| Project config (`.daggry/project.yaml`, `.daggry/crew/`, `.daggry/workflows/`) | What is true of this repository, and what does `project/` mean in it? | The project owner | `image`, `setup`, `catalogs`, `areas`, `commands`, `services`, `validators`, `canonical`, `kinds`, `protect`; the crew | Which workflow runs, groups and their members, triggers, forced approvals, credentials |
+| Catalog (a workspace at a pinned commit id) | What do several projects share and pin by commit id? | A publisher: your organisation or a third party | `workflows`, `crew`, `commands`, `validators`, `kinds`, each key a plain name | People, groups, triggers, credentials, areas |
 | What Daggry ships | What has behaviour that needs code? | A release | The modules `daggry/agent`, `daggry/command`, `daggry/rubric`, `daggry/human`, `daggry/limit`, the trigger modules and the engine modules; `daggry/open_pull_request`, `daggry/merge_pull_request`; `daggry/coverage`, `daggry/no_regression`, `daggry/fails_on_baseline`; the record kinds; the output formats; the loader and `daggry inspect`; the defaults; the states | Anything of yours |
 | Team config (in the control plane) | Who can approve, what starts a run, which variables hold the credentials, what are the limits? | The team admin | `groups`, `default_group`, `catalogs`, `engines`, `registries`, `reader`, `limits`, `exclude`; in `defaults` and in an entry of `projects`, the five settings `triggers`, `start`, `require_approval`, `channels` and `trust_project` | A path of a project, a validator, a specialist |
 
@@ -106,7 +106,7 @@ A file is checked twice: for its shape when it is read, and for its names at the
 | Workflow file, project config, catalog | Every `project/` requirement of a catalog entry is met. A trigger skips a repository that fails this, and says nothing. | `daggry run`, and the run's first pod start |
 | Team config | The shape and the rules inside the document: the groups that `start` and `default_group` name, a `default_group` where `require_approval` appears. See [Names that resolve in the team config, and when](/reference/team-config#names-that-resolve-in-the-team-config-and-when). | The document is saved |
 | Team config | The names at GitHub: each login in a group (`unknown-login`) and each repository in `exclude` and `projects` (`unknown-repository`). Daggry stores the id of each, so a rename keeps its meaning. | The document is saved |
-| Team config | Each catalog digest: the commit must exist in `source` and its `catalog.yaml` must load. A failure refuses the save. | The document is applied |
+| Team config | Each catalog digest: the commit must exist in `source` and its `.daggry/catalog.yaml` must load. A failure refuses the save. | The document is applied |
 | Team config | A workflow that lists `daggry/human` when the document has no `default_group`; a specialist `engine` that the team config lacks; the `group` of a person validator; an image that cannot be resolved to a digest (`image-unresolved`). | The first pod start of the run |
 
 A trigger that cannot start a run seals `start-refused` with the error code, and posts one line where a thread exists. A run that is accepted is checked again when its lock is sealed, and ends `failed` with `run-refused` and the reason. For the errors, see [Load errors](/reference/workflow-rules#load-errors).

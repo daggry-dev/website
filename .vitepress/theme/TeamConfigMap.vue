@@ -11,7 +11,7 @@ const rows = [
     "code": "engines:\n  coder:\n    uses: daggry/claude-code\n    credential: MODEL_CREDENTIAL\n    fallback: [...]",
     "tone": "cool",
     "chips": [],
-    "note": "The engine that specialists run on, the variable that holds its credential and the engines to try when it does not answer."
+    "note": "The engine that your crew runs on, the variable that holds its credential and the engines to try when it does not answer."
   },  {
     "code": "registries:\n  acme:\n    host: registry.acme.example\n    credential: REGISTRY_CREDENTIAL",
     "tone": "cool",

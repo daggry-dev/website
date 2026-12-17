@@ -1,6 +1,6 @@
 # Catalog
 
-A catalog holds what several projects share: workflows, specialists, commands, validators and kinds, each under a name, such as `devgate`. Define a catalog file when you share definitions between repositories, and pin it in the team config or the project config. For the steps, follow [Share a crew and its validators across projects](/guide/how-to/use-a-catalog).
+A catalog holds what several projects share: workflows, crew, commands, validators and kinds, each under a name, such as `devgate`. Define a catalog file when you share definitions between repositories, and pin it in the team config or the project config. For the steps, follow [Share a crew and its validators across projects](/guide/how-to/use-a-catalog).
 
 A run reads a catalog at the pinned digest, and the run lock records the digest of every catalog entry the run uses. So the evidence trail shows the exact definition behind every reference to a catalog.
 
@@ -8,17 +8,17 @@ The files on this page are illustrative.
 
 ## What a catalog is
 
-A catalog is a workspace, such as a git repository, with one file at its root: `catalog.yaml`. The scripts and folders the file names are in the same workspace. A publisher owns it: your organisation, or a third party.
+A catalog is a workspace, such as a git repository, with one file in its `.daggry/` folder: `.daggry/catalog.yaml`. The crew, workflows, scripts and rubric files that it uses are in the same folder. A publisher owns it: your organisation, or a third party.
 
 This is the catalog of the example organisation, in the workspace `example/factory-catalog`.
 
 ```yaml
 format: daggry/catalog@1
-specialists:
-  developer:     { path: specialists/developer }
+crew:
+  developer:     { path: .daggry/crew/developer }
 commands:
-  licence_scan:  { run: [sh, licence/scan.sh] }
-  style_scan:    { run: [sh, style/scan.sh] }
+  licence_scan:  { run: [sh, .daggry/scripts/licence-scan.sh] }
+  style_scan:    { run: [sh, .daggry/scripts/style-scan.sh] }
 validators:
   licence_terms: { uses: daggry/command, runs: catalog/licence_scan, report: document }
   house_style:   { uses: daggry/command, runs: catalog/style_scan, report: document }
@@ -39,8 +39,8 @@ The file has a `format` line and up to five sections. Only `format`, always `dag
 
 | Section | An entry is | Same keys as |
 |---|---|---|
-| `workflows` | `path`: a workflow file in the catalog's workspace. Example: `issue_to_pr: { path: workflows/issue_to_pr.yaml }`. | [Workflow file](/reference/workflow-schema) |
-| `specialists` | `path`: a specialist folder in the catalog's workspace, with an `AGENT.md` and optional skills. | [specialists](/reference/project-config#specialists) |
+| `workflows` | `path`: a workflow file in the catalog's workspace. Example: `issue_to_pr: { path: .daggry/workflows/issue_to_pr.yaml }`. | [Workflow file](/reference/workflow-schema) |
+| `crew` | `path`: the folder of a specialist in the catalog's workspace, with an `AGENT.md` and optional skills. | [crew](/reference/project-config#crew) |
 | `commands` | A command: `run`, `writes`, `timeout`, `env`. | [commands](/reference/project-config#commands) |
 | `validators` | A command, model or limit validator, or a named list of validators. Never a person validator. | [validators](/reference/project-config#validators) |
 | `kinds` | A kind: `media` or `schema`, and optional `extends`. | [kinds](/reference/project-config#kinds) |
@@ -55,19 +55,19 @@ Inside a catalog file, and inside a workflow file the catalog holds, a reference
 | `catalog/` | An entry of this catalog: `runs: catalog/licence_scan`. |
 | `project/` | A requirement on the project that uses the entry: `project/core`, `project/docs`, `project/dba`. |
 
-A catalog cannot know the alias that pins it, so it cannot name an alias, and it cannot name another catalog. The schema refuses an alias in `catalog.yaml`. For a workflow file that the catalog holds, the loader refuses it (`unknown-origin`). Outside the catalog, the same entry is written with the alias (`org/licence_scan`), and the run lock records it that way.
+A catalog cannot know the alias that pins it, so it cannot name an alias, and it cannot name another catalog. The schema refuses an alias in `.daggry/catalog.yaml`. For a workflow file that the catalog holds, the loader refuses it (`unknown-origin`). Outside the catalog, the same entry is written with the alias (`org/licence_scan`), and the run lock records it that way.
 
 | Rule | Detail |
 |---|---|
 | Keys | A key of a section is a plain name: a lowercase letter, then lowercase letters, digits and `_`. |
 | Unique names | A name is used once in the file, across all sections. |
-| Paths | Every `run` and every `path` is relative to the root of the catalog's workspace, at the pinned digest. |
+| Paths | Every `run`, `path`, `rubric` and `schema` is relative to the root of the catalog's workspace, at the pinned digest. |
 | `uses` | Names a module that Daggry ships: `daggry/command`, `daggry/rubric` or `daggry/limit`. It never names a catalog entry. |
 | `runs`, `of` | Name a `catalog/` entry or a `project/` command or validator. A `project/` reference is a requirement on the project. See [What a catalog requires of a project](#what-a-catalog-requires-of-a-project). |
 | `else` | Names `daggry/human`, or a `project/` person validator, which is a requirement on the project. |
 | Lists | A list can name `catalog/` entries, `project/` entries and shipped validators such as `daggry/no_regression`, and can name `daggry/human`. `project/core` must not hold a shipped validator that the catalog's list adds, because Daggry refuses duplicates (`duplicate-validator`). |
 
-A catalog validator runs on the project's workspace, on the last sealed change, with the files of the catalog beside it and read-only. The working directory is the root of the project's workspace. `$DAGGRY_CATALOG` (see [Environment variables](/reference/project-config#environment-variables)) holds the path of the catalog's files, read-only, for a script that reads another file of the catalog, such as a list of licences. The paths in `run` are relative to the catalog's root.
+A catalog validator runs on the project's workspace, on the last sealed change, with the files of the catalog beside it and read-only. The working directory is the root of the project's workspace. `$DAGGRY_CATALOG` (see [Environment variables](/reference/project-config#environment-variables)) holds the path of the catalog's files, read-only, for a script that reads another file of the catalog, such as a list of licences. The paths in `run` are relative to the root of the catalog's workspace, not the project's: `.daggry/scripts/licence-scan.sh` is the file in `$DAGGRY_CATALOG`.
 
 Every object is closed: a key this page does not define is refused. The file uses the strict [YAML subset](/reference/workflow-rules#yaml-subset).
 
@@ -80,7 +80,7 @@ A catalog cannot know your project, so a `project/` reference inside a catalog e
 | In the catalog | Requires of the project |
 |---|---|
 | The list `devgate: [project/core, catalog/licence_terms, daggry/no_regression]` | The entry `core` in `validators` of the project config, and the validator in `canonical` for `daggry/no_regression`. |
-| A workflow with `lead: project/developer` | The specialist folder `.daggry/specialists/developer/`. |
+| A workflow with `lead: project/developer` | The specialist folder `.daggry/crew/developer/`. |
 | A command with `writes: [project/site]` | The area `site` in the project config. |
 | A limit with `in: [project/docs]` | The area `docs` in the project config. |
 | A limit with `else: project/dba` | The person validator `dba` in the project config. |
@@ -104,7 +104,7 @@ catalogs:
 ```yaml
 # .daggry/project.yaml (excerpt)
 catalogs:
-  crew: { source: example/crew-catalog, digest: "c07d5e12a98b3f46d1e0a7b5c2938f64e1d0a9b7" }
+  shared: { source: example/crew-catalog, digest: "c07d5e12a98b3f46d1e0a7b5c2938f64e1d0a9b7" }
 ```
 
 For the keys, see [catalogs](/reference/team-config#catalogs) of the team config and [catalogs](/reference/project-config#catalogs) of the project config. Both have the same two keys.
@@ -113,7 +113,7 @@ For the keys, see [catalogs](/reference/team-config#catalogs) of the team config
 |---|---|
 | The alias, such as `org` | The origin of every entry of the catalog: `org/devgate`. It is always written. |
 | `source` | The workspace that holds the catalog. |
-| `digest` | The content the team accepted. A publisher can change a catalog at any time, and your runs use the new content only after a person changes the digest. `daggry team apply` checks it: the commit must exist in `source` and its `catalog.yaml` must load, or the apply is refused. |
+| `digest` | The content the team accepted. A publisher can change a catalog at any time, and your runs use the new content only after a person changes the digest. `daggry team apply` checks it: the commit must exist in `source` and its `.daggry/catalog.yaml` must load, or the apply is refused. |
 | Where it is pinned | Both pin the same way. An alias that is in the team config cannot be used again in a project config: the run is refused (`alias-taken`). The team's entry wins, so a project cannot replace a catalog that every project uses. A person accepts a change to a project's own entry, because `.daggry/**` is always protected. |
 
 **When a catalog entry counts as evidence.** The rules are in [When a validator counts as evidence](/reference/validators#when-a-validator-counts-as-evidence).
@@ -132,10 +132,10 @@ Daggry refuses these files, among others.
 | A validator with `uses: daggry/command@1` | A reference has no version. |
 | An entry that names `project/dba`, used by a project with no `dba` | `missing-requirement`. A trigger starts no run of that workflow in that project and says nothing. `daggry run` is refused, and the first pod start ends the run with `run-refused`. |
 | `areas:` or `groups:` at the top level | An unknown key. A catalog holds no areas and no groups. |
-| A section other than `workflows`, `specialists`, `commands`, `validators` and `kinds` | An unknown key. The `validators` section holds validators and named lists. |
+| A section other than `workflows`, `crew`, `commands`, `validators` and `kinds` | An unknown key. The `validators` section holds validators and named lists. |
 | A specialist entry with no `path` | Nothing to read. |
 | `path: ../shared/developer` | Not a path inside the catalog's workspace. |
-| A command with `run: sh licence/scan.sh` | A string. A command is a list: `[sh, licence/scan.sh]`. |
+| A command with `run: sh .daggry/scripts/licence-scan.sh` | A string. A command is a list: `[sh, .daggry/scripts/licence-scan.sh]`. |
 | A validator and a command that are both named `licence_scan` | A name used twice. |
 
 The schema checks shape. The loader checks what needs the whole file or the project: a name used twice, and `missing-requirement`, which it checks when it resolves the project.
@@ -172,7 +172,7 @@ The catalog file has a published JSON Schema (draft 2020-12): [daggry-catalog-v1
       },
       "description": "Workflow files, keyed by name."
     },
-    "specialists": {
+    "crew": {
       "type": "object",
       "additionalProperties": {
         "$ref": "#/$defs/specialist"
@@ -180,7 +180,7 @@ The catalog file has a published JSON Schema (draft 2020-12): [daggry-catalog-v1
       "propertyNames": {
         "$ref": "#/$defs/name"
       },
-      "description": "Specialist folders, keyed by name."
+      "description": "The crew: one folder for each specialist, keyed by name."
     },
     "commands": {
       "type": "object",

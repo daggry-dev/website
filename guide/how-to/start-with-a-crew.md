@@ -1,14 +1,14 @@
 # Start with a crew
 
 Daggry ships no crew and no workflow, so a new team starts with nothing to run.
-Copy the five specialists and the workflow on this page into a catalog, and a labelled issue becomes a merged pull request.
+Copy the crew of five and the workflow on this page into a catalog, and a labelled issue becomes a merged pull request.
 Use them as they are for a first run, then change the instructions to fit your crew.
 
 The files are illustrative. `coder` and `reviewer` are names of engines in your team config: see [Use the crew](#use-the-crew).
 
 ## What the crew needs from your project
 
-The workflow and the specialists name four things that your project defines. Define them before the first run.
+The workflow and the crew name four things that your project defines. Define them before the first run.
 
 | Reference | Where you define it | What it is |
 |---|---|---|
@@ -25,44 +25,45 @@ A catalog holds the crew once, for every project you serve. Create a repository 
 
 ```text
 starter-crew/
-  catalog.yaml
-  specialists/
-    product_manager/AGENT.md
-    software_architect/AGENT.md
-    test_engineer/AGENT.md
-    developer/AGENT.md
-    code_reviewer/AGENT.md
-  workflows/
-    issue_to_pr.yaml
+  .daggry/
+    catalog.yaml
+    crew/
+      product_manager/AGENT.md
+      software_architect/AGENT.md
+      test_engineer/AGENT.md
+      developer/AGENT.md
+      code_reviewer/AGENT.md
+    workflows/
+      issue_to_pr.yaml
 ```
 
-Write `catalog.yaml`. It names the five specialists, the workflow, the kind of the review and the list of validators `devgate`.
+Write `.daggry/catalog.yaml`. It names the crew of five, the workflow, the kind of the review and the list of validators `devgate`.
 
 ```yaml
 format: daggry/catalog@1
-specialists:
-  product_manager:    { path: specialists/product_manager }
-  software_architect: { path: specialists/software_architect }
-  test_engineer:      { path: specialists/test_engineer }
-  developer:          { path: specialists/developer }
-  code_reviewer:      { path: specialists/code_reviewer }
+crew:
+  product_manager:    { path: .daggry/crew/product_manager }
+  software_architect: { path: .daggry/crew/software_architect }
+  test_engineer:      { path: .daggry/crew/test_engineer }
+  developer:          { path: .daggry/crew/developer }
+  code_reviewer:      { path: .daggry/crew/code_reviewer }
 workflows:
-  issue_to_pr:        { path: workflows/issue_to_pr.yaml }
+  issue_to_pr:        { path: .daggry/workflows/issue_to_pr.yaml }
 kinds:
   review:             { media: text/markdown }
 validators:
   devgate:            [project/core, daggry/no_regression]
 ```
 
-Write `workflows/issue_to_pr.yaml` as the workflow of [From a labelled issue to a merged pull request](/guide/how-to/issue-to-pr). Inside a catalog, `catalog/` names an entry of the catalog and `project/` is a requirement on the project. So each `lead` is `catalog/<specialist>`, the review kind is `catalog/review`, and the first `dev` entry of `approvals` is `catalog/devgate`.
+Write `.daggry/workflows/issue_to_pr.yaml` as the workflow of [From a labelled issue to a merged pull request](/guide/how-to/issue-to-pr). Inside a catalog, `catalog/` names an entry of the catalog and `project/` is a requirement on the project. So each `lead` is `catalog/<specialist>`, the review kind is `catalog/review`, and the first `dev` entry of `approvals` is `catalog/devgate`.
 
-## The five specialists
+## The crew of five
 
-Each specialist is a folder with an `AGENT.md`. The settings come first, and the instructions follow in plain text. The run supplies the task: the objective, which every specialist reads as data and never as a rule. For the settings, see [Specialists](/reference/project-config#specialists).
+Each specialist is a folder with an `AGENT.md`. The settings come first, and the instructions follow in plain text. The run supplies the task: the objective, which every specialist reads as data and never as a rule. For the settings, see [Crew](/reference/project-config#crew).
 
 ### Product manager
 
-Writes the spec from the objective. Save it as `specialists/product_manager/AGENT.md`.
+Writes the spec from the objective. Save it as `.daggry/crew/product_manager/AGENT.md`.
 
 ```markdown
 ---
@@ -91,7 +92,7 @@ Hand in the spec with `submit`. Do not write to the repository.
 
 ### Software architect
 
-Writes the plan from the spec, or from the issue when the workflow has no spec. Save it as `specialists/software_architect/AGENT.md`.
+Writes the plan from the spec, or from the issue when the workflow has no spec. Save it as `.daggry/crew/software_architect/AGENT.md`.
 
 ```markdown
 ---
@@ -118,7 +119,7 @@ Hand in the plan with `submit`. Do not write to the repository.
 
 ### Test engineer
 
-Writes one failing test for each criterion. Save it as `specialists/test_engineer/AGENT.md`.
+Writes one failing test for each criterion. Save it as `.daggry/crew/test_engineer/AGENT.md`.
 
 ```markdown
 ---
@@ -152,7 +153,7 @@ The test engineer writes the stub in `project/app` and runs the tests to see the
 
 ### Developer
 
-Writes the code until the frozen tests pass. Save it as `specialists/developer/AGENT.md`.
+Writes the code until the frozen tests pass. Save it as `.daggry/crew/developer/AGENT.md`.
 
 ```markdown
 ---
@@ -180,7 +181,7 @@ Work from the plan and the frozen tests. You have no question tool.
 
 ### Code reviewer
 
-Reads the whole change and writes a review. Save it as `specialists/code_reviewer/AGENT.md`.
+Reads the whole change and writes a review. Save it as `.daggry/crew/code_reviewer/AGENT.md`.
 
 ```markdown
 ---
@@ -209,7 +210,7 @@ maintainer do. Hand in the review with `submit`. Do not write to the repository.
 
 Name the engines, pin the catalog, then start a run with the label.
 
-The specialists use two engines. `coder` runs the product manager, the architect, the test engineer and the developer. `reviewer` runs the code reviewer. 
+The crew uses two engines. `coder` runs the product manager, the architect, the test engineer and the developer. `reviewer` runs the code reviewer. 
 
 ```yaml
 # the team config (excerpt)

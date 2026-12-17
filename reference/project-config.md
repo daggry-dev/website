@@ -2,7 +2,7 @@
 
 The project config is one YAML file in the workspace, `.daggry/project.yaml`. It says what is true of one repository: its areas, commands, validators and kinds, and the paths no agent can change. To write your first file, follow [Set up a project](/guide/how-to/set-up-a-project).
 
-Daggry uses only what this file names, with two conventions: the folders `specialists/` and `workflows/` beside it. It never finds a script or a path by its folder or file name. A run reads the file from the baseline, the head of the default branch when the run's pod first starts, and pins what it read in the run lock, the record after the work item. An agent's edit to the file changes nothing for its own run.
+Daggry assumes one folder in the workspace, `.daggry/`. In it, Daggry finds this file and the folders `crew/` and `workflows/` by their place. Every other path, inside `.daggry/` or outside it, is one that a config names: Daggry never finds a script, a rubric or a file by its folder or file name. A run reads the file from the baseline, the head of the default branch when the run's pod first starts, and pins what it read in the run lock, the record after the work item. An agent's edit to the file changes nothing for its own run.
 
 The files on this page are illustrative. `engine: coder` names an entry of `engines` in your team config, the coding-agent engine a specialist or a rubric uses.
 
@@ -15,7 +15,7 @@ The smallest file that lets a workflow list a validator in `approvals` defines o
 ```yaml
 format: daggry/project@1
 commands:
-  run_tests: { run: [sh, scripts/test.sh] }
+  run_tests: { run: [sh, .daggry/scripts/test.sh] }
 validators:
   test: { uses: daggry/command, runs: project/run_tests }
 ```
@@ -36,7 +36,7 @@ Only `format` is required. The other keys are optional.
 | [`kinds`](#kinds) | Kinds of your own, such as `review`. |
 | [`protect`](#protect) | Areas that no step can change. |
 
-Two folders beside the file complete it: [`specialists/`](#specialists) holds the project's specialists, and `workflows/` holds its [workflow files](/reference/workflow-schema).
+Two folders beside the file complete it: [`crew/`](#crew) holds the project's crew, and `workflows/` holds its [workflow files](/reference/workflow-schema). Keep every other file that only Daggry uses in the same folder: the scripts that your commands run in `scripts/`, the rubric files of your model validators in `rubrics/`, and the JSON Schema files of your own kinds in `schemas/`. `.daggry/**` is always protected, so no agent can change any of them. A script that your developers or your CI also run stays where the project keeps it, and Daggry protects it too, because a command's `run` names it.
 
 Every key of a section is a name: a lowercase letter, then lowercase letters, digits and `_`. A workflow writes it with the origin `project`, as in `project/developer`. Names are unique across the sections of one project. See [Unique names](/reference/names#unique-names).
 
@@ -70,7 +70,7 @@ Add a catalog that only this project uses, with no change to the team config. A 
 
 ```yaml
 catalogs:
-  crew: { source: example/crew-catalog, digest: "9f2c0d1e7a3b4c5d6e7f8091a2b3c4d5e6f70812" }
+  shared: { source: example/crew-catalog, digest: "9f2c0d1e7a3b4c5d6e7f8091a2b3c4d5e6f70812" }
 ```
 
 | Key | Required | Meaning |
@@ -78,7 +78,7 @@ catalogs:
 | `source` | yes | The workspace that holds the catalog. |
 | `digest` | yes | The commit id that the catalog is pinned at, as 40 or 64 lowercase hexadecimal digits. Runs read the catalog at this commit and at no other. |
 
-The key is the alias, and the alias is the origin of the entries: `crew/devgate`. The alias follows the rules of a [team alias](/reference/team-config#catalogs): a name that is not `daggry`, `project` or `catalog`. The catalogs of the team config apply to every project, and these apply to this project only. An alias that the team config already holds refuses the run (`alias-taken`): choose another alias. Daggry checks `digest` when the run's pod first starts and loads the project config, by the rule of the team entry: it must be a commit id, the commit must exist in `source`, and its `catalog.yaml` must load. A new digest is a change to a file in `.daggry/`, so a person accepts it. See [Protected paths](/reference/protected-paths#protected-paths).
+The key is the alias, and the alias is the origin of the entries: `shared/devgate`. The alias follows the rules of a [team alias](/reference/team-config#catalogs): a name that is not `daggry`, `project` or `catalog`. The catalogs of the team config apply to every project, and these apply to this project only. An alias that the team config already holds refuses the run (`alias-taken`): choose another alias. Daggry checks `digest` when the run's pod first starts and loads the project config, by the rule of the team entry: it must be a commit id, the commit must exist in `source`, and its `.daggry/catalog.yaml` must load. A new digest is a change to a file in `.daggry/`, so a person accepts it. See [Protected paths](/reference/protected-paths#protected-paths).
 
 ## `areas`
 
@@ -105,18 +105,16 @@ An area on its own grants and limits nothing. These places use an area.
 | A limit | `in`, `not_in`. See [A limit](/reference/validators#a-limit). | `project/docs` | The limit counts only the changed paths inside, or outside, the areas. |
 | The project | `protect`. See [protect](#protect). | `project/docs` | No step can change a path the area holds. |
 
-An area named `rubrics` is always protected, with no entry in `protect`. Put the rubric files of your model validators there: a rubric changes only through a pull request that a person reviews.
-
 Areas can overlap. An area that this section lacks is refused: for a step or a specialist, the run is refused when it starts. For how these limits work together, see [What a step can write](/reference/protected-paths#what-a-step-can-write).
 
-## `specialists`
+## `crew`
 
-A specialist is a member of your crew that you define once: who it is, how it works, which engine it runs on and what it can write. An agent step names a specialist in `lead` and holds no instructions of its own. A specialist is a folder, not a key of this file: `.daggry/specialists/<name>/`, with an `AGENT.md` and optional skills.
+The crew is what your project defines to do the work of its agent steps. Each specialist is defined once: who it is, how it works, which engine it runs on and what it can write. An agent step names a specialist in `lead` and holds no instructions of its own. A specialist is a folder, not a key of this file: `.daggry/crew/<name>/`, with an `AGENT.md` and optional skills.
 
 ```text
 .daggry/
   project.yaml
-  specialists/
+  crew/
     developer/
       AGENT.md
       skills/
@@ -152,16 +150,16 @@ Ask in the thread when the plan leaves a choice open.
 | `engine` | yes | The name of an entry of `engines` in the [Team config](/reference/team-config#engines). |
 | `skills` | no | The skills the specialist can use, each a folder under `skills/` with a `SKILL.md`. |
 | `tools` | no | The tools the specialist can use. It narrows what the specialist does. The limit that code enforces is `writes`. The values are those the engine module defines. For `daggry/claude-code` they are `read`, `search`, `edit` and `run`, and `run` runs commands. |
-| `delegates` | no | Other specialists this one can hand part of its step to. |
+| `delegates` | no | Others in the crew that this one can hand part of its step to. |
 | `writes` | no | Area references. What the specialist can write, in a step that produces `daggry/change`. In any other step its writes are discarded when the step ends. |
 | `timeout` | no | The longest one try of a step can run, in seconds. At most the team's `limits.timeout`. |
 | `max_spend` | no | The most one try of a step can spend, as a whole number in the team's `limits.unit`. At most the team's `limits.max_spend`. |
 
 A specialist follows these rules.
 
-- **Instructions say how, the objective says what.** The folder describes how this member of the crew always works. The run supplies the task: its objective, sealed when the run starts.
+- **Instructions say how, the objective says what.** The folder describes how this specialist always works. The run supplies the task: its objective, sealed when the run starts.
 - **The workflow names the lead.** Whether the lead works alone, uses a subagent or hands part of the step to a delegate is the specialist's own business. The workflow never sees it, and every record still carries the lead's name.
-- **`project/developer` is always this folder.** `lead: project/developer` is `.daggry/specialists/developer/` of the project. `lead: org/developer` is a specialist of the catalog `org`, in a folder of the same form. See [The origin rule](/reference/names#the-origin-rule) and [Catalog](/reference/catalog).
+- **`project/developer` is always this folder.** `lead: project/developer` is `.daggry/crew/developer/` of the project. `lead: org/developer` is a specialist of the catalog `org`, in a folder of the same form. See [The origin rule](/reference/names#the-origin-rule) and [Catalog](/reference/catalog).
 - **No agent can change a specialist.** Daggry reads the folder from the baseline, and `.daggry/**` is always protected. A specialist cannot rewrite its own `AGENT.md` or a skill during a run. A change takes effect in the next run, once a person has accepted it into the workspace. See [Protected paths](/reference/protected-paths#protected-paths).
 - **The trail names the specialist.** The run lock pins each specialist a run uses, with the digest of its whole folder: `AGENT.md` and every skill. Every record an agent step seals carries the specialist's reference (`project/developer`) and that digest. See [Stamped keys](/reference/envelope#stamped-keys).
 
@@ -173,14 +171,14 @@ How to build, test and lint the project is defined here and nowhere else. A work
 
 ```yaml
 commands:
-  export_data: { run: [sh, scripts/export.sh], writes: [project/exports], timeout: 600 }
+  export_data: { run: [sh, .daggry/scripts/export.sh], writes: [project/exports], timeout: 600 }
 ```
 
 Only `run` is required.
 
 | Key | Type | Meaning |
 |---|---|---|
-| `run` | command | What runs: the program and its arguments. The files it names are protected paths. |
+| `run` | command | What runs: the program and its arguments. The files it names are protected paths, wherever they are. |
 | `writes` | array of area references | What the command can write, in a step that produces `daggry/change`. Ignored when a validator runs the command. |
 | `timeout` | integer | The longest the command can run, in seconds. At most the team's `limits.timeout`. A command that runs longer is stopped: in a step, the step fails; in a validator, the measurement is `fail`. |
 | `env` | array of names | The secrets that the command receives, as names of variables in the control plane's environment. The file holds names, never values. See [Secrets](#secrets). |
@@ -231,7 +229,7 @@ services:
     ready: [pg_isready, -U, test]
     env: { POSTGRES_USER: test, POSTGRES_PASSWORD: test, POSTGRES_DB: app }
 commands:
-  test: { run: [sh, scripts/test.sh] }
+  test: { run: [sh, .daggry/scripts/test.sh] }
 ```
 
 `image` names the image of the service. See [Set up a project](/guide/how-to/set-up-a-project#add-a-service) for the whole example.
@@ -262,7 +260,7 @@ The key `uses` names the module, and the entry has the keys of that module and n
 validators:
   test:           { uses: daggry/command, runs: project/run_tests, report: junit, report_file: reports/junit.xml }
   tlc:            { uses: daggry/command, runs: project/run_tlc, subjects: [project/tla_spec] }
-  plain_language: { uses: daggry/rubric, rubric: rubrics/plain-language.md, engine: coder, criterion: AC-3 }
+  plain_language: { uses: daggry/rubric, rubric: .daggry/rubrics/plain-language.md, engine: coder, criterion: AC-3 }
   maintainer:     { uses: daggry/human, group: maintainers }
   no_skips:       { uses: daggry/limit, of: project/test, fact: findings.skip, max: 0 }
   core:           [project/test, project/no_skips]
@@ -373,7 +371,7 @@ kinds:
 | `schema` | A JSON Schema file that describes the body, as a path in the workspace. Daggry validates each body against it. |
 | `extends` | The kind this one adds fields to: `daggry/spec`, `daggry/plan` or another kind of the project or a catalog. Never `daggry/change`. |
 
-A kind has `media` or `schema`, never both. A kind with `extends` keeps every field of its base and adds its own: another project defines `migration_plan: { extends: daggry/plan, schema: schemas/migration-plan.json }`. For the rules, see [Kinds of your own](/reference/kinds#kinds-of-your-own).
+A kind has `media` or `schema`, never both. A kind with `extends` keeps every field of its base and adds its own: another project defines `migration_plan: { extends: daggry/plan, schema: .daggry/schemas/migration-plan.json }`. For the rules, see [Kinds of your own](/reference/kinds#kinds-of-your-own).
 
 ## `protect`
 
@@ -419,7 +417,7 @@ Other sorts of work use the same names. A handbook or a dataset in a git reposit
 
 | Rule | Detail |
 |---|---|
-| Path | `.daggry/project.yaml` in the workspace, with `.daggry/specialists/` and `.daggry/workflows/` beside it. |
+| Path | `.daggry/project.yaml` in the workspace. The folders beside it are in [The file](#the-file). |
 | Read from | The baseline. Never the working copy of a step. |
 | Protected | `.daggry/**` is always protected. A step that edits the file has its edit put back and recorded. |
 | Checked | The shape when Daggry reads the file, and every reference when a run starts. See [When each check runs](/reference/names#when-each-check-runs). |
@@ -445,12 +443,12 @@ areas:
   migrations: { paths: ["db/migrations/**"] }
 commands:
   install:           { run: [npm, ci], env: [NPM_TOKEN] }
-  run_tests:         { run: [sh, scripts/test.sh], timeout: 600 }
-  scan_links:        { run: [sh, scripts/links.sh] }
-  export_data:       { run: [sh, scripts/export.sh], writes: [project/exports], timeout: 600 }
-  compare_export:    { run: [sh, scripts/compare-export.sh] }
-  run_tlc:           { run: [sh, scripts/tlc.sh] }
-  trace_conformance: { run: [sh, scripts/trace.sh] }
+  run_tests:         { run: [sh, .daggry/scripts/test.sh], timeout: 600 }
+  scan_links:        { run: [sh, .daggry/scripts/links.sh] }
+  export_data:       { run: [sh, .daggry/scripts/export.sh], writes: [project/exports], timeout: 600 }
+  compare_export:    { run: [sh, .daggry/scripts/compare-export.sh] }
+  run_tlc:           { run: [sh, .daggry/scripts/tlc.sh] }
+  trace_conformance: { run: [sh, .daggry/scripts/trace.sh] }
 validators:
   test:             { uses: daggry/command, runs: project/run_tests, report: junit, report_file: reports/junit.xml }
   links:            { uses: daggry/command, runs: project/scan_links, report: document }
@@ -474,7 +472,7 @@ kinds:
   tla_spec: { media: text/x-tla }
 ```
 
-The specialists are seven folders beside the file: `product_manager`, `software_architect`, `test_engineer`, `developer`, `code_reviewer`, `technical_writer` and `formal_methods_engineer`.
+`.daggry/crew/` holds a crew of seven: `product_manager`, `software_architect`, `test_engineer`, `developer`, `code_reviewer`, `technical_writer` and `formal_methods_engineer`.
 
 ### A handbook
 
@@ -494,10 +492,10 @@ areas:
 
 commands:
   review_handbook:
-    run: [sh, scripts/review-handbook.sh]
+    run: [sh, .daggry/scripts/review-handbook.sh]
     timeout: 300
   scan_citations:
-    run: [sh, scripts/scan-citations.sh]
+    run: [sh, .daggry/scripts/scan-citations.sh]
 
 validators:
   review:
@@ -546,7 +544,7 @@ areas:
 
 commands:
   sync:       { run: [uv, sync, --frozen] }
-  run_pytest: { run: [sh, scripts/test.sh], timeout: 900 }
+  run_pytest: { run: [sh, .daggry/scripts/test.sh], timeout: 900 }
 
 validators:
   test:
@@ -563,7 +561,7 @@ canonical: project/test
 protect: [project/config]
 ```
 
-`scripts/test.sh` runs `uv run --frozen --no-sync pytest --junitxml=reports/junit.xml`. The script is protected as the file of a command. See [What to protect](#what-to-protect). A workflow lists the shipped validator `daggry/no_regression` after `project/core`, so that it reads the measurement of `project/test` before it. To add a code-coverage floor, define a second command that writes a Cobertura report, a validator with `report: cobertura`, and a limit on `metrics.line_coverage`: one command gives one report.
+`.daggry/scripts/test.sh` runs `uv run --frozen --no-sync pytest --junitxml=reports/junit.xml`. `.daggry/**` protects the script, as it protects every file in the folder. A workflow lists the shipped validator `daggry/no_regression` after `project/core`, so that it reads the measurement of `project/test` before it. To add a code-coverage floor, define a second command that writes a Cobertura report, a validator with `report: cobertura`, and a limit on `metrics.line_coverage`: one command gives one report.
 
 ### Software project: Rust
 
@@ -584,7 +582,7 @@ areas:
 
 commands:
   build_release:
-    run: [sh, scripts/build-release.sh]
+    run: [sh, .daggry/scripts/build-release.sh]
     writes: [project/dist]
     timeout: 1800
   cargo_test:
@@ -593,9 +591,9 @@ commands:
   cargo_clippy:
     run: [cargo, clippy, --workspace, --, -D, warnings]
   scan_build:
-    run: [sh, scripts/scan-build.sh]
+    run: [sh, .daggry/scripts/scan-build.sh]
   scan_changelog:
-    run: [sh, scripts/scan-changelog.sh]
+    run: [sh, .daggry/scripts/scan-changelog.sh]
 
 validators:
   test:
@@ -635,8 +633,8 @@ Daggry refuses these files, among others.
 |---|---|
 | No `format` key, or `format: daggry/project@2` | Missing `format`, or a version Daggry does not know. |
 | `validatrs:` at the top level | An unknown key: a misspelt `validators`. |
-| A command with `run: sh scripts/test.sh --all` | A string. A command is a list: `[sh, scripts/test.sh, --all]`. |
-| A validator with `run: [sh, scripts/test.sh]` | An unknown key. `run` belongs in `commands`, and a validator names the command in `runs`. |
+| A command with `run: sh .daggry/scripts/test.sh --all` | A string. A command is a list: `[sh, .daggry/scripts/test.sh, --all]`. |
+| A validator with `run: [sh, .daggry/scripts/test.sh]` | An unknown key. `run` belongs in `commands`, and a validator names the command in `runs`. |
 | `uses: daggry/command` with no `runs` | Nothing to run. |
 | A validator with `uses: daggry/tester` | An unknown module. |
 | A validator with `uses: project/command` | Schema. `uses` names a module of `daggry`. |

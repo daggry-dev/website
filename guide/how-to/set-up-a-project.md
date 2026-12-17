@@ -4,7 +4,7 @@ Daggry measures work against the rules your repository gives it.
 The project config is the file `.daggry/project.yaml`, with folders beside it. It says how the project is measured, who is on its crew, which paths have a name and which paths no agent can change.
 You set up a project once, and add to it when a workflow needs a new name.
 
-Daggry uses only what `.daggry/` names: it never looks for a script by folder or file name. A run reads `.daggry/` from the head of the default branch when it starts, and seals what your validators report, so the evidence trail shows which rule each result was measured against.
+Daggry finds only `crew/` and `workflows/` by their place in `.daggry/`. It reads a script or a rubric file only where a `run` or a `rubric` names it. A run reads `.daggry/` from the head of the default branch when it starts, and seals what your validators report, so the evidence trail shows which rule each result was measured against.
 
 The files on this page are illustrative. `engine: coder` names an entry of `engines` in your team config, the coding-agent engine a specialist uses.
 
@@ -12,13 +12,13 @@ The files on this page are illustrative. `engine: coder` names an entry of `engi
 
 Start with the smallest file that is useful. It defines one command and one validator that runs it.
 
-1. Write the script `scripts/test.sh`. It exits with 0 when the work is good.
+1. Write the script `.daggry/scripts/test.sh`. It exits with 0 when the work is good.
 2. Create `.daggry/project.yaml`. `commands.test` names the script, and `validators.tests_pass` makes it a validator. A command and a validator cannot share a name, so name the validator for what it decides. Define how to build, test and lint the project in `commands`, with the names `build`, `test` and `lint`. Daggry and your agents find them there, and a workflow holds only the reference, such as `project/test`.
 
    ```yaml
    format: daggry/project@1
    commands:
-     test: { run: [sh, scripts/test.sh] }
+     test: { run: [sh, .daggry/scripts/test.sh] }
    validators:
      tests_pass: { uses: daggry/command, runs: project/test }
    ```
@@ -43,22 +43,22 @@ services:
     ready: [pg_isready, -U, test]
     env: { POSTGRES_USER: test, POSTGRES_PASSWORD: test, POSTGRES_DB: app }
 commands:
-  test: { run: [sh, scripts/test.sh] }
+  test: { run: [sh, .daggry/scripts/test.sh] }
 ```
 
 `image` names the image of the service, in the same form as the project's own image. You need no approval from the team admin. Daggry starts the service in the run's pod, as a sidecar with its own entrypoint, when the first command runs, and keeps it until the run ends. A command starts only when `ready` exits with 0. A service restarts only when the pod does, and then it is empty, so reset its state yourself: run the migrations in `setup`. The script reaches the service on `localhost` and the port of the image, here `postgresql://test:test@localhost:5432/app`. The `env` values are plain text in the repository: use a throwaway password, never a secret. For every key, see [`services`](/reference/project-config#services).
 
 <FileTree kind="project" />
 
-Put the project config, a workflow and a specialist under `.daggry/`, and the validator script in the repository.
+Put the project config, a workflow, a specialist and the validator script under `.daggry/`. Daggry protects all of `.daggry/`, so no agent can change any of it. A person changes it through a pull request.
 
 ## Add the crew
 
-An agent step names a specialist, and no specialist ships with Daggry. So add one folder for each specialist your workflows name. A step with `lead: project/developer` needs the folder `.daggry/specialists/developer/`.
+An agent step names a specialist, and no specialist ships with Daggry. So add one folder in `.daggry/crew/` for each specialist your workflows name. A step with `lead: project/developer` needs the folder `.daggry/crew/developer/`.
 
 ```text
 .daggry/
-  specialists/
+  crew/
     developer/
       AGENT.md
       skills/
@@ -95,7 +95,7 @@ Ask in the thread when the plan leaves a choice open.
 
 Instructions say who the specialist is and how it always works. What to do comes from the objective of each run, so one crew serves many kinds of work.
 
-No agent can rewrite a specialist. Everything under `.daggry/` is a protected path, and the run lock pins the digest of each specialist folder, so a changed instruction or skill shows in the next run's trail. For every setting, see [Specialists](/reference/project-config#specialists).
+No agent can rewrite a specialist. Everything under `.daggry/` is a protected path, and the run lock pins the digest of each specialist folder, so a changed instruction or skill shows in the next run's trail. For every setting, see [Crew](/reference/project-config#crew).
 
 ::: details How do I try a specialist?
 Run a workflow with one agent step that names it, on a scratch project. A name that matches no folder refuses the run. The second line of `daggry logs <run-id>` is the run lock, which pins the specialist, and every record the step seals carries its name. See [Add an agent step](/guide/how-to/write-a-workflow#add-an-agent-step).
@@ -112,7 +112,7 @@ areas:
   tests:   { paths: ["tests/**"] }
   exports: { paths: ["exports/**"] }
 commands:
-  export_data: { run: [sh, scripts/export.sh], writes: [project/exports], timeout: 600 }
+  export_data: { run: [sh, .daggry/scripts/export.sh], writes: [project/exports], timeout: 600 }
 validators:
   maintainer: { uses: daggry/human, group: maintainers }
 ```
@@ -127,7 +127,7 @@ A name means one thing in a project: a specialist, a validator, an area or a com
 
 Protect a file that decides what "good" means, such as a style guide your validator reads. An agent that could edit it could pass by weakening the rule.
 
-Daggry always protects `.daggry/**`. It also protects the files that the `run` of each of your commands names, such as `scripts/test.sh`. To protect more, define an area for the paths and list it in `protect`.
+Daggry always protects `.daggry/**`. It also protects the files that the `run` of each of your commands names, wherever they are. To protect more, define an area for the paths and list it in `protect`.
 
 ```yaml
 # .daggry/project.yaml (excerpt)

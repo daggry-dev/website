@@ -35,7 +35,7 @@ Define the command once in `commands`. The validator names it in `runs`.
 ```yaml
 # .daggry/project.yaml (excerpt)
 commands:
-  compare_export: { run: [sh, scripts/compare-export.sh] }
+  compare_export: { run: [sh, .daggry/scripts/compare-export.sh] }
 validators:
   export_matches: { uses: daggry/command, runs: project/compare_export, report: document }
 ```
@@ -96,13 +96,13 @@ A model validator decides one criterion that no command can decide, such as "the
 ```yaml
 # .daggry/project.yaml (excerpt)
 validators:
-  plain_language: { uses: daggry/rubric, rubric: rubrics/plain-language.md, engine: coder, criterion: AC-3 }
+  plain_language: { uses: daggry/rubric, rubric: .daggry/rubrics/plain-language.md, engine: coder, criterion: AC-3 }
 ```
 
 | Key | Required | Meaning |
 |---|---|---|
 | `uses` | yes | `daggry/rubric`. |
-| `rubric` | yes | The path of the rubric file. |
+| `rubric` | yes | The path of the rubric file, relative to the root of the workspace. In a catalog, relative to the root of the catalog's workspace. |
 | `engine` | yes | The name of an entry of `engines` in the team config. |
 | `criterion` | no | The id of one criterion of the plan, such as `AC-3`. The validator decides that criterion and no other. Absent: the model decides on the change as a whole and receives its diff. |
 | `subjects` | no | The kinds it decides on. Absent: the one kind the step produces. |
@@ -113,7 +113,7 @@ List it after the command validators. When `criterion` is set, the step must hol
 - **It answers `pass` or `fail`.** It must cite text that it quotes from the trail or the diff. Code confirms that each quotation exists in that text. It does not confirm that the quotation supports the pass, so a rubric alone never decides a step. A finding that code cannot confirm is advice, and no pass rests on it.
 - **It runs in the control plane.** The credential of its engine stays there, and the cost is sealed as `usage`.
 - **Its answer has the class `assessed`.** The rubric file is read from the baseline.
-- **A rubric is a file in a repository.** It lives in the project, in the area `rubrics` (protected by default, so it changes only through a pull request that a person reviews), or in a catalog that the team or the project pins by digest. A model validator counts as evidence like any other validator: see [When a validator counts as evidence](#when-a-validator-counts-as-evidence).
+- **A rubric is a file in a repository.** It lives in the project, in `.daggry/rubrics/` (protected with the rest of `.daggry/`, so it changes only through a pull request that a person reviews; a rubric elsewhere is protected only if an area in `protect` holds it), or in a catalog that the team or the project pins by digest. A model validator counts as evidence like any other validator: see [When a validator counts as evidence](#when-a-validator-counts-as-evidence).
 - **It runs again on an update from the base.** A `fail` on the result is a finding that sends the work back, like any other non-pass.
 
 A rubric is advice that a person chose to count. It is never the only validator of a step.
@@ -260,8 +260,8 @@ Most validators decide on the change and need neither key. These two use them.
 ```yaml
 # .daggry/project.yaml (excerpt)
 commands:
-  run_tlc:   { run: [sh, scripts/tlc.sh] }
-  trace_conformance: { run: [sh, scripts/trace.sh] }
+  run_tlc:   { run: [sh, .daggry/scripts/tlc.sh] }
+  trace_conformance: { run: [sh, .daggry/scripts/trace.sh] }
 validators:
   tlc:            { uses: daggry/command, runs: project/run_tlc, subjects: [project/tla_spec] }
   trace_conforms: { uses: daggry/command, runs: project/trace_conformance, report: document, reads: [project/tla_spec] }

@@ -12,11 +12,10 @@ No workflow, no step and no `writes` widens the set, and no grant opens a protec
 
 | Protected | Why |
 |---|---|
-| `.daggry/**` | The project config, `.daggry/project.yaml`, the workflows under `.daggry/workflows/`, the specialists under `.daggry/specialists/`, and anything else under `.daggry/`. |
+| `.daggry/**` | The project config, `.daggry/project.yaml`, the workflows under `.daggry/workflows/`, the crew under `.daggry/crew/`, your scripts and rubric files, and anything else under `.daggry/`. |
 | `**/AGENTS.md`, `.agents/**`, `**/SKILL.md` | Instruction files and skills for agents. |
 | Engine-specific instruction files and config directories | The same, for each supported engine. For `daggry/claude-code`: `**/CLAUDE.md`, `**/CLAUDE.local.md` and `.claude/**`. See [Modules](/reference/platform#modules). |
 | `**/.mcp.json` | Tool-server configuration. |
-| Rubric files | The area `rubrics`, when the project defines one. It is protected with no entry in `protect`. A rubric is read from the baseline. See [A model validator](/reference/validators#a-model-validator). |
 | Frozen paths | Every path of the areas of a `freeze`, from the end of that step. See [Frozen paths](#frozen-paths). |
 | The files of a command you define | The files that the `run` of a command in the baseline's [Project config](/reference/project-config) names. A validator runs a command, so its files are covered. See [What a project adds](#what-a-project-adds). |
 | `**/.gitmodules`, `**/.gitattributes`, `**/.mailmap` | They change how git reads the repository. |
@@ -35,7 +34,7 @@ A project config has wide permissions: it names its image, its services and its 
 
 A [Project config](/reference/project-config) adds to the protected set in two ways, and both start from a name in the project config. It never removes a path from it.
 
-- **The files a command you define runs.** Every string in the `run` of a command in `commands`, setup commands included, that is the path of a file in the baseline is a protected path. You list nothing. With `run: [sh, scripts/test.sh]` the script `scripts/test.sh` is protected, and so is the file of any other string in the list that is a path in the baseline.
+- **The files a command you define runs.** Every string in the `run` of a command in `commands`, setup commands included, that is the path of a file in the baseline is a protected path. You list nothing. With `run: [sh, tools/lint.sh]` the script `tools/lint.sh` is protected, and so is the file of any other string in the list that is a path in the baseline. A script under `.daggry/` is protected already.
 - **The areas the project lists.** `protect` lists areas, such as `protect: [project/style]`. An area holds the globs. See [protect](/reference/project-config#protect).
 
 The default covers the files a command line names, not the files those programs read. A script that reads a rules file does not protect the rules file. Define an area for such a file and list it in `protect`.
